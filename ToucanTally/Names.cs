@@ -20,12 +20,22 @@ internal sealed class Names
     private readonly ExcelSheet<Status>? statuses = Plugin.DataManager.GetExcelSheet<Status>();
     private readonly ExcelSheet<Item>? items = Plugin.DataManager.GetExcelSheet<Item>();
     private readonly ExcelSheet<Addon>? addon = Plugin.DataManager.GetExcelSheet<Addon>();
+    private readonly ExcelSheet<Addon>? addonEnglish = Plugin.DataManager.GetExcelSheet<Addon>(ClientLanguage.English);
 
-    public string Resist => AddonText(AddonResist, "Resist");
-    public string Miss => AddonText(AddonMiss, "Miss");
-    public string Dodge => AddonText(AddonDodge, "Dodge");
-    public string Invulnerable => AddonText(AddonInvulnerable, "Invulnerable");
-    public string Mp => AddonText(AddonMp, "MP");
+    public Names()
+    {
+        Resist = AddonText(AddonResist, "Resist");
+        Miss = AddonText(AddonMiss, "Miss");
+        Dodge = AddonText(AddonDodge, "Dodge");
+        Invulnerable = AddonText(AddonInvulnerable, "Invulnerable");
+        Mp = AddonText(AddonMp, "MP");
+    }
+
+    public string Resist { get; }
+    public string Miss { get; }
+    public string Dodge { get; }
+    public string Invulnerable { get; }
+    public string Mp { get; }
 
     /// <summary>
     /// The game data has no general word for a heal-over-time tick or for a killing blow, so these are not
@@ -48,10 +58,21 @@ internal sealed class Names
         _ => "Killing blow",
     };
 
-    private string AddonText(uint row, string fallback)
+    /// <summary>
+    /// Reads an Addon row in the client language. The row is first checked against its English text, so a row
+    /// that moved in a patch is logged and shows the English word instead of an unrelated text.
+    /// </summary>
+    private string AddonText(uint row, string english)
     {
+        var check = addonEnglish?.GetRowOrDefault(row)?.Text.ExtractText().Trim();
+        if (!string.Equals(check, english, System.StringComparison.OrdinalIgnoreCase))
+        {
+            Plugin.Log.Verbose($"Addon row {row} reads \"{check}\" instead of \"{english}\"; using the English word.");
+            return english;
+        }
+
         var text = addon?.GetRowOrDefault(row)?.Text.ExtractText();
-        return string.IsNullOrWhiteSpace(text) ? fallback : text.Trim();
+        return string.IsNullOrWhiteSpace(text) ? english : text.Trim();
     }
 
     public string ActionName(ActionType kind, uint id)
