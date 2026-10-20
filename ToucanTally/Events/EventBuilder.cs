@@ -99,7 +99,7 @@ internal sealed unsafe class EventBuilder
         return new CombatEvent
         {
             Category = EventCategory.KillingBlow,
-            Label = "Killing blow",
+            Label = names.KillingBlow,
             Actor = targetName,
             IconId = names.ActionIcon(ActionType.Action, actionId),
         };
@@ -166,7 +166,7 @@ internal sealed unsafe class EventBuilder
         {
             var statusId = tick ? statuses.OnPlayer() : 0;
             var label = tick
-                ? (statusId == 0 ? "Regen" : names.StatusName(statusId))
+                ? (statusId == 0 ? names.Regen : names.StatusName(statusId))
                 : names.ActionName(actionKind, actionId);
             return new CombatEvent
             {
@@ -204,7 +204,7 @@ internal sealed unsafe class EventBuilder
         return new CombatEvent
         {
             Category = category,
-            Label = actionId == 0 ? "MP" : names.ActionName(actionKind, actionId),
+            Label = actionId == 0 ? names.Mp : names.ActionName(actionKind, actionId),
             Amount = (uint)amount,
             IconId = names.ActionIcon(actionKind, actionId),
         };
@@ -214,12 +214,13 @@ internal sealed unsafe class EventBuilder
     {
         var word = kind switch
         {
-            FlyTextKind.Dodge or FlyTextKind.NamedDodge => "Dodge",
-            FlyTextKind.Invulnerable => "Invulnerable",
-            FlyTextKind.Resist or FlyTextKind.FullyResisted => "Resist",
-            _ => "Miss",
+            FlyTextKind.Dodge or FlyTextKind.NamedDodge => names.Dodge,
+            FlyTextKind.Invulnerable => names.Invulnerable,
+            FlyTextKind.Resist or FlyTextKind.FullyResisted => names.Resist,
+            _ => names.Miss,
         };
-        var label = $"{word} {names.ActionName(actionKind, actionId)}".Trim();
+        var name = names.ActionName(actionKind, actionId);
+        var label = $"{word} {name}".Trim();
 
         if (fromPlayer && !onPlayer)
         {
@@ -227,6 +228,7 @@ internal sealed unsafe class EventBuilder
             {
                 Category = EventCategory.OutgoingMiss,
                 Label = label,
+                Name = name,
                 IconId = names.ActionIcon(actionKind, actionId),
             };
         }
@@ -237,6 +239,7 @@ internal sealed unsafe class EventBuilder
             {
                 Category = EventCategory.IncomingMiss,
                 Label = label,
+                Name = name,
                 Actor = Name(source),
                 ActorRole = Actors.RoleOf(source),
                 IconId = names.ActionIcon(actionKind, actionId),
@@ -261,10 +264,12 @@ internal sealed unsafe class EventBuilder
             _ => EventCategory.DebuffFade,
         };
         var sign = kind is FlyTextKind.Buff or FlyTextKind.Debuff ? "+" : "-";
+        var name = names.StatusName(statusId);
         return new CombatEvent
         {
             Category = category,
-            Label = $"{sign} {names.StatusName(statusId)}",
+            Label = $"{sign} {name}",
+            Name = name,
             IconId = names.StatusIcon(statusId),
         };
     }

@@ -79,6 +79,7 @@ internal sealed class Aggregator
         {
             Category = first.Category,
             Label = first.Label,
+            Name = first.Name,
             Actor = first.Actor,
             ActorRole = first.ActorRole,
             Amount = batch.Amount,

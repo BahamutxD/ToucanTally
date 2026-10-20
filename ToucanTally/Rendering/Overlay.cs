@@ -174,7 +174,7 @@ internal sealed class Overlay : IDisposable
             return true;
         }
 
-        var name = PlainName(combatEvent.Label);
+        var name = combatEvent.Name ?? combatEvent.Label;
         foreach (var filter in configuration.SpellFilters)
         {
             if (!string.Equals(filter.Name, name, StringComparison.OrdinalIgnoreCase))
@@ -189,25 +189,6 @@ internal sealed class Overlay : IDisposable
         }
 
         return false;
-    }
-
-    private static readonly string[] LabelPrefixes = ["+ ", "- ", "Miss ", "Dodge ", "Invulnerable ", "Resist "];
-
-    /// <summary>
-    /// Removes the "+ " or "- " in front of a buff name and the "Miss " in front of a missed skill, so the Filters
-    /// page can match on the plain name.
-    /// </summary>
-    private static string PlainName(string label)
-    {
-        foreach (var prefix in LabelPrefixes)
-        {
-            if (label.StartsWith(prefix, StringComparison.Ordinal))
-            {
-                return label[prefix.Length..];
-            }
-        }
-
-        return label;
     }
 
     /// <summary>

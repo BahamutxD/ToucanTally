@@ -12,6 +12,12 @@ internal sealed class CombatEvent
     public string Label { get; init; } = string.Empty;
 
     /// <summary>
+    /// The plain action or status name when the label puts a word or sign in front of it, such as a miss or a buff.
+    /// The Filters page matches on this. Null when the label is the plain name.
+    /// </summary>
+    public string? Name { get; init; }
+
+    /// <summary>
     /// The other actor's name: 
     /// - the healer on incoming heals;
     /// - the enemy on incoming damage;
