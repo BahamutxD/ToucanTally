@@ -126,7 +126,8 @@ internal sealed class DebugWindow : Window
             return;
         }
 
-        if (ImGui.BeginTable("settings", 2, ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg))
+        using var table = ImRaii.Table("settings", 2, ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg);
+        if (table)
         {
             foreach (var (name, value) in GameSettings.Current())
             {
@@ -136,8 +137,6 @@ internal sealed class DebugWindow : Window
                 ImGui.TableNextColumn();
                 ImGui.TextUnformatted(value);
             }
-
-            ImGui.EndTable();
         }
     }
 
@@ -194,7 +193,8 @@ internal sealed class DebugWindow : Window
         ImGui.SetNextItemWidth(200);
         ImGui.InputText("Filter", ref filter, 128);
 
-        if (ImGui.BeginChild("lines", new Vector2(0, 0), true))
+        using var child = ImRaii.Child("lines", new Vector2(0, 0), true);
+        if (child)
         {
             foreach (var line in plugin.EventLog.Snapshot())
             {
@@ -211,7 +211,5 @@ internal sealed class DebugWindow : Window
                 ImGui.SetScrollHereY(1.0f);
             }
         }
-
-        ImGui.EndChild();
     }
 }

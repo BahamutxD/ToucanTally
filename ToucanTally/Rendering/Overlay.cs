@@ -83,19 +83,24 @@ internal sealed class Overlay : IDisposable
 
         ImGui.SetNextWindowPos(viewport.Pos);
         ImGui.SetNextWindowSize(viewport.Size);
-        if (ImGui.Begin("ToucanTally##overlay", OverlayFlags))
+        try
         {
-            var drawList = ImGui.GetWindowDrawList();
-            foreach (var area in configuration.Areas)
+            if (ImGui.Begin("ToucanTally##overlay", OverlayFlags))
             {
-                if (runtimes.TryGetValue(area.Id, out var runtime))
+                var drawList = ImGui.GetWindowDrawList();
+                foreach (var area in configuration.Areas)
                 {
-                    runtime.Draw(area, configuration, fonts, drawList, viewport.Pos, viewport.Size, deltaSeconds);
+                    if (runtimes.TryGetValue(area.Id, out var runtime))
+                    {
+                        runtime.Draw(area, configuration, fonts, drawList, viewport.Pos, viewport.Size, deltaSeconds);
+                    }
                 }
             }
         }
-
-        ImGui.End();
+        finally
+        {
+            ImGui.End();
+        }
 
         if (MoveMode)
         {
@@ -219,24 +224,29 @@ internal sealed class Overlay : IDisposable
             ImGui.SetNextWindowPos(viewportPos + new Vector2(area.X * viewportSize.X, area.Y * viewportSize.Y - titleHeight), ImGuiCond.Appearing);
             ImGui.SetNextWindowSize(new Vector2(area.Width, area.Height + titleHeight), ImGuiCond.Appearing);
             ImGui.SetNextWindowBgAlpha(0.35f);
-            if (ImGui.Begin($"{area.Name}##move{area.Id}", MoveBoxFlags))
+            try
             {
-                ImGui.TextDisabled("Drag to move. Drag the corner to resize.");
-                var pos = ImGui.GetWindowPos() + new Vector2(0, titleHeight);
-                var size = ImGui.GetWindowSize() - new Vector2(0, titleHeight);
-                var x = (pos.X - viewportPos.X) / viewportSize.X;
-                var y = (pos.Y - viewportPos.Y) / viewportSize.Y;
-                if (MathF.Abs(x - area.X) > 0.0005f || MathF.Abs(y - area.Y) > 0.0005f || MathF.Abs(size.X - area.Width) > 0.5f || MathF.Abs(size.Y - area.Height) > 0.5f)
+                if (ImGui.Begin($"{area.Name}##move{area.Id}", MoveBoxFlags))
                 {
-                    area.X = x;
-                    area.Y = y;
-                    area.Width = size.X;
-                    area.Height = size.Y;
-                    changed = true;
+                    ImGui.TextDisabled("Drag to move. Drag the corner to resize.");
+                    var pos = ImGui.GetWindowPos() + new Vector2(0, titleHeight);
+                    var size = ImGui.GetWindowSize() - new Vector2(0, titleHeight);
+                    var x = (pos.X - viewportPos.X) / viewportSize.X;
+                    var y = (pos.Y - viewportPos.Y) / viewportSize.Y;
+                    if (MathF.Abs(x - area.X) > 0.0005f || MathF.Abs(y - area.Y) > 0.0005f || MathF.Abs(size.X - area.Width) > 0.5f || MathF.Abs(size.Y - area.Height) > 0.5f)
+                    {
+                        area.X = x;
+                        area.Y = y;
+                        area.Width = size.X;
+                        area.Height = size.Y;
+                        changed = true;
+                    }
                 }
             }
-
-            ImGui.End();
+            finally
+            {
+                ImGui.End();
+            }
         }
 
         if (changed)

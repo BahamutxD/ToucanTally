@@ -3,6 +3,7 @@ using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.GameFonts;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Dalamud.Utility;
 using ToucanTally.Events;
@@ -47,18 +48,20 @@ internal sealed class ConfigWindow : Window
 
     public override void Draw()
     {
-        if (!ImGui.BeginTabBar("tabs"))
+        using (var tabBar = ImRaii.TabBar("tabs"))
         {
-            return;
-        }
+            if (!tabBar)
+            {
+                return;
+            }
 
-        Tab("General", DrawGeneral);
-        Tab("Areas", DrawAreas);
-        Tab("Events", DrawEvents);
-        Tab("Modifiers", DrawModifiers);
-        Tab("Filters", DrawFilters);
-        Tab("About", DrawAbout);
-        ImGui.EndTabBar();
+            Tab("General", DrawGeneral);
+            Tab("Areas", DrawAreas);
+            Tab("Events", DrawEvents);
+            Tab("Modifiers", DrawModifiers);
+            Tab("Filters", DrawFilters);
+            Tab("About", DrawAbout);
+        }
 
         DrawDeleteAreaModal();
         DrawResetModal();
@@ -71,7 +74,8 @@ internal sealed class ConfigWindow : Window
             ImGui.OpenPopup(DeleteAreaPopup);
         }
 
-        if (!ImGui.BeginPopupModal(DeleteAreaPopup, ImGuiWindowFlags.AlwaysAutoResize))
+        using var popup = ImRaii.PopupModal(DeleteAreaPopup, ImGuiWindowFlags.AlwaysAutoResize);
+        if (!popup)
         {
             return;
         }
@@ -81,7 +85,6 @@ internal sealed class ConfigWindow : Window
         {
             areaToDelete = null;
             ImGui.CloseCurrentPopup();
-            ImGui.EndPopup();
             return;
         }
 
@@ -102,8 +105,6 @@ internal sealed class ConfigWindow : Window
             areaToDelete = null;
             ImGui.CloseCurrentPopup();
         }
-
-        ImGui.EndPopup();
     }
 
     private void DrawResetModal()
@@ -113,7 +114,8 @@ internal sealed class ConfigWindow : Window
             ImGui.OpenPopup(ResetPopup);
         }
 
-        if (!ImGui.BeginPopupModal(ResetPopup, ImGuiWindowFlags.AlwaysAutoResize))
+        using var popup = ImRaii.PopupModal(ResetPopup, ImGuiWindowFlags.AlwaysAutoResize);
+        if (!popup)
         {
             return;
         }
@@ -137,8 +139,6 @@ internal sealed class ConfigWindow : Window
             resetRequested = false;
             ImGui.CloseCurrentPopup();
         }
-
-        ImGui.EndPopup();
     }
 
     private void DeleteArea(ScrollAreaConfig area)
@@ -157,10 +157,10 @@ internal sealed class ConfigWindow : Window
 
     private static void Tab(string name, Action body)
     {
-        if (ImGui.BeginTabItem(name))
+        using var tabItem = ImRaii.TabItem(name);
+        if (tabItem)
         {
             body();
-            ImGui.EndTabItem();
         }
     }
 
@@ -193,18 +193,19 @@ internal sealed class ConfigWindow : Window
 
         ImGui.Separator();
         ImGui.TextUnformatted("Numbers and names");
-        if (ImGui.BeginCombo("Number format", configuration.Numbers.ToString()))
+        using (var combo = ImRaii.Combo("Number format", configuration.Numbers.ToString()))
         {
-            foreach (var format in Enum.GetValues<NumberFormat>())
+            if (combo)
             {
-                if (ImGui.Selectable(format.ToString(), format == configuration.Numbers))
+                foreach (var format in Enum.GetValues<NumberFormat>())
                 {
-                    configuration.Numbers = format;
-                    changed = true;
+                    if (ImGui.Selectable(format.ToString(), format == configuration.Numbers))
+                    {
+                        configuration.Numbers = format;
+                        changed = true;
+                    }
                 }
             }
-
-            ImGui.EndCombo();
         }
 
         var shortThrottle = configuration.ShortThrottleText;
@@ -282,39 +283,40 @@ internal sealed class ConfigWindow : Window
     {
         var configuration = plugin.Configuration;
 
-        ImGui.BeginChild("areaList", new Vector2(180, 0), true);
-        foreach (var area in configuration.Areas)
+        using (ImRaii.Child("areaList", new Vector2(180, 0), true))
         {
-            if (ImGui.Selectable($"{area.Name}##{area.Id}", area.Id == selectedArea))
+            foreach (var area in configuration.Areas)
             {
+                if (ImGui.Selectable($"{area.Name}##{area.Id}", area.Id == selectedArea))
+                {
+                    selectedArea = area.Id;
+                }
+            }
+
+            ImGui.Separator();
+            if (ImGui.Button("Add"))
+            {
+                var area = new ScrollAreaConfig { Name = $"Area {configuration.Areas.Count + 1}" };
+                configuration.Areas.Add(area);
                 selectedArea = area.Id;
+                plugin.SaveConfiguration();
             }
         }
 
-        ImGui.Separator();
-        if (ImGui.Button("Add"))
-        {
-            var area = new ScrollAreaConfig { Name = $"Area {configuration.Areas.Count + 1}" };
-            configuration.Areas.Add(area);
-            selectedArea = area.Id;
-            plugin.SaveConfiguration();
-        }
-
-        ImGui.EndChild();
         ImGui.SameLine();
 
-        ImGui.BeginChild("areaEdit", new Vector2(0, 0), false);
-        var selected = configuration.Areas.FirstOrDefault(a => a.Id == selectedArea);
-        if (selected != null)
+        using (ImRaii.Child("areaEdit", new Vector2(0, 0), false))
         {
-            DrawArea(selected);
+            var selected = configuration.Areas.FirstOrDefault(a => a.Id == selectedArea);
+            if (selected != null)
+            {
+                DrawArea(selected);
+            }
+            else
+            {
+                ImGui.TextDisabled("Select an area.");
+            }
         }
-        else
-        {
-            ImGui.TextDisabled("Select an area.");
-        }
-
-        ImGui.EndChild();
     }
 
     private void DrawArea(ScrollAreaConfig area)
@@ -383,7 +385,7 @@ internal sealed class ConfigWindow : Window
     private bool DrawStyle(string id, TextStyle style)
     {
         var changed = false;
-        ImGui.PushID(id);
+        using var pushedId = ImRaii.PushId(id);
 
         var inherit = style.InheritFont;
         if (ImGui.Checkbox("Use master font", ref inherit))
@@ -432,7 +434,6 @@ internal sealed class ConfigWindow : Window
             }
         }
 
-        ImGui.PopID();
         return changed;
     }
 
@@ -441,7 +442,8 @@ internal sealed class ConfigWindow : Window
         var configuration = plugin.Configuration;
         var changed = false;
 
-        if (!ImGui.BeginTable("events", 7, ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit))
+        using var table = ImRaii.Table("events", 7, ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit);
+        if (!table)
         {
             return;
         }
@@ -462,7 +464,7 @@ internal sealed class ConfigWindow : Window
                 continue;
             }
 
-            ImGui.PushID(category.ToString());
+            using var rowId = ImRaii.PushId(category.ToString());
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
             ImGui.TextUnformatted(Label(category));
@@ -478,18 +480,19 @@ internal sealed class ConfigWindow : Window
             ImGui.TableNextColumn();
             var current = configuration.Areas.FirstOrDefault(a => a.Id == setting.AreaId)?.Name ?? "?";
             ImGui.SetNextItemWidth(-1);
-            if (ImGui.BeginCombo("##area", current))
+            using (var combo = ImRaii.Combo("##area", current))
             {
-                foreach (var area in configuration.Areas)
+                if (combo)
                 {
-                    if (ImGui.Selectable($"{area.Name}##{area.Id}", area.Id == setting.AreaId))
+                    foreach (var area in configuration.Areas)
                     {
-                        setting.AreaId = area.Id;
-                        changed = true;
+                        if (ImGui.Selectable($"{area.Name}##{area.Id}", area.Id == setting.AreaId))
+                        {
+                            setting.AreaId = area.Id;
+                            changed = true;
+                        }
                     }
                 }
-
-                ImGui.EndCombo();
             }
 
             ImGui.TableNextColumn();
@@ -520,11 +523,7 @@ internal sealed class ConfigWindow : Window
                 setting.MinAmount = Math.Max(0, min);
                 changed = true;
             }
-
-            ImGui.PopID();
         }
-
-        ImGui.EndTable();
 
         if (changed)
         {
@@ -538,7 +537,8 @@ internal sealed class ConfigWindow : Window
         var changed = false;
 
         ImGui.TextDisabled("A modifier colours the number, adds its text after the name, and can make the line sticky.");
-        if (!ImGui.BeginTable("modifiers", 4, ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit))
+        using var table = ImRaii.Table("modifiers", 4, ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit);
+        if (!table)
         {
             return;
         }
@@ -556,7 +556,7 @@ internal sealed class ConfigWindow : Window
                 continue;
             }
 
-            ImGui.PushID(modifier.ToString());
+            using var rowId = ImRaii.PushId(modifier.ToString());
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
             ImGui.TextUnformatted(modifier.ToString());
@@ -587,11 +587,7 @@ internal sealed class ConfigWindow : Window
                 setting.Sticky = sticky;
                 changed = true;
             }
-
-            ImGui.PopID();
         }
-
-        ImGui.EndTable();
 
         if (changed)
         {
@@ -653,50 +649,49 @@ internal sealed class ConfigWindow : Window
         ImGui.TextWrapped("Hide below: numbers smaller than this do not show. 0 shows every number.");
         ImGui.Spacing();
 
-        if (ImGui.BeginTable("filters", 4, ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit))
+        using (var table = ImRaii.Table("filters", 4, ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit))
         {
-            ImGui.TableSetupColumn("Skill or status", ImGuiTableColumnFlags.WidthStretch);
-            ImGui.TableSetupColumn("Hide always", ImGuiTableColumnFlags.WidthFixed, 80);
-            ImGui.TableSetupColumn("Hide below", ImGuiTableColumnFlags.WidthFixed, 90);
-            ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, 70);
-            ImGui.TableHeadersRow();
-
-            for (var i = configuration.SpellFilters.Count - 1; i >= 0; i--)
+            if (table)
             {
-                var filter = configuration.SpellFilters[i];
-                ImGui.PushID(i);
-                ImGui.TableNextRow();
-                ImGui.TableNextColumn();
-                ImGui.TextUnformatted(filter.Name);
+                ImGui.TableSetupColumn("Skill or status", ImGuiTableColumnFlags.WidthStretch);
+                ImGui.TableSetupColumn("Hide always", ImGuiTableColumnFlags.WidthFixed, 80);
+                ImGui.TableSetupColumn("Hide below", ImGuiTableColumnFlags.WidthFixed, 90);
+                ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, 70);
+                ImGui.TableHeadersRow();
 
-                ImGui.TableNextColumn();
-                var hide = filter.Hide;
-                if (ImGui.Checkbox("##hide", ref hide))
+                for (var i = configuration.SpellFilters.Count - 1; i >= 0; i--)
                 {
-                    filter.Hide = hide;
-                    changed = true;
-                }
+                    var filter = configuration.SpellFilters[i];
+                    using var rowId = ImRaii.PushId(i);
+                    ImGui.TableNextRow();
+                    ImGui.TableNextColumn();
+                    ImGui.TextUnformatted(filter.Name);
 
-                ImGui.TableNextColumn();
-                var min = filter.MinAmount;
-                ImGui.SetNextItemWidth(-1);
-                if (ImGui.InputInt("##min", ref min, 0, 0))
-                {
-                    filter.MinAmount = Math.Max(0, min);
-                    changed = true;
-                }
+                    ImGui.TableNextColumn();
+                    var hide = filter.Hide;
+                    if (ImGui.Checkbox("##hide", ref hide))
+                    {
+                        filter.Hide = hide;
+                        changed = true;
+                    }
 
-                ImGui.TableNextColumn();
-                if (ImGui.SmallButton("Remove"))
-                {
-                    configuration.SpellFilters.RemoveAt(i);
-                    changed = true;
-                }
+                    ImGui.TableNextColumn();
+                    var min = filter.MinAmount;
+                    ImGui.SetNextItemWidth(-1);
+                    if (ImGui.InputInt("##min", ref min, 0, 0))
+                    {
+                        filter.MinAmount = Math.Max(0, min);
+                        changed = true;
+                    }
 
-                ImGui.PopID();
+                    ImGui.TableNextColumn();
+                    if (ImGui.SmallButton("Remove"))
+                    {
+                        configuration.SpellFilters.RemoveAt(i);
+                        changed = true;
+                    }
+                }
             }
-
-            ImGui.EndTable();
         }
 
         if (changed)
@@ -708,7 +703,8 @@ internal sealed class ConfigWindow : Window
     private static bool FontCombo<T>(string label, T owner, Action<T, GameFontFamily> set, GameFontFamily current)
     {
         var changed = false;
-        if (ImGui.BeginCombo(label, current.ToString()))
+        using var combo = ImRaii.Combo(label, current.ToString());
+        if (combo)
         {
             foreach (var font in Fonts)
             {
@@ -718,8 +714,6 @@ internal sealed class ConfigWindow : Window
                     changed = true;
                 }
             }
-
-            ImGui.EndCombo();
         }
 
         return changed;
@@ -734,7 +728,8 @@ internal sealed class ConfigWindow : Window
         where T : struct, Enum
     {
         var changed = false;
-        if (ImGui.BeginCombo(label, current.ToString()))
+        using var combo = ImRaii.Combo(label, current.ToString());
+        if (combo)
         {
             foreach (var value in Enum.GetValues<T>())
             {
@@ -744,8 +739,6 @@ internal sealed class ConfigWindow : Window
                     changed = true;
                 }
             }
-
-            ImGui.EndCombo();
         }
 
         return changed;
