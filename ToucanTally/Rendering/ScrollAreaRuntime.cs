@@ -220,13 +220,12 @@ internal sealed class ScrollAreaRuntime
         var handle = fonts.Get(family, atlasSize);
         using var pushed = handle?.Push();
 
-        var font = ImGui.GetFont();
-        var scale = drawSize / ImGui.GetFontSize();
+        var text = new TextFonts(ImGui.GetFont(), FallbackFont(content, family, handle != null, atlasSize, fonts));
 
         var textWidth = 0f;
         foreach (var segment in content.Segments)
         {
-            textWidth += ImGui.CalcTextSize(segment.Text).X * scale;
+            textWidth += text.Width(segment.Text, drawSize);
         }
 
         var iconSize = content.IconId != 0 && area.ShowIcons ? drawSize : 0f;
@@ -274,14 +273,45 @@ internal sealed class ScrollAreaRuntime
 
         foreach (var segment in content.Segments)
         {
-            DrawSegment(drawList, font, drawSize, new Vector2(cursor, top), segment, alpha, outlineOffset, outlineColor);
-            cursor += ImGui.CalcTextSize(segment.Text).X * scale;
+            DrawSegment(drawList, text, drawSize, new Vector2(cursor, top), segment, alpha, outlineOffset, outlineColor);
+            cursor += text.Width(segment.Text, drawSize);
         }
 
         if (content.SubLine is { } subLine)
         {
             var subSize = drawSize * SubLineScale;
-            DrawSegment(drawList, font, subSize, new Vector2(textX, top + drawSize), subLine, alpha, outlineOffset * SubLineScale, outlineColor);
+            DrawSegment(drawList, text, subSize, new Vector2(textX, top + drawSize), subLine, alpha, outlineOffset * SubLineScale, outlineColor);
+        }
+    }
+
+    /// <summary>
+    /// Axis at the same size if the chosen font is missing a character in this text, otherwise null. This way Axis
+    /// is only loaded when a text needs it.
+    /// </summary>
+    private static ImFontPtr? FallbackFont(ComposedLine content, GameFontFamily family, bool primaryLoaded, float atlasSize, FontService fonts)
+    {
+        // Until the game font has loaded, the text is drawn in Dalamud's default font, so there is nothing to fill in.
+        if (!primaryLoaded || family == GameFontFamily.Axis)
+        {
+            return null;
+        }
+
+        var primary = ImGui.GetFont();
+        var missing = content.SubLine is { } sub && TextFonts.Lacks(primary, sub.Text);
+        foreach (var segment in content.Segments)
+        {
+            missing = missing || TextFonts.Lacks(primary, segment.Text);
+        }
+
+        // Axis takes a frame or two to load the first time. The text shows "?" until then.
+        if (!missing || fonts.Get(GameFontFamily.Axis, atlasSize) is not { } axis)
+        {
+            return null;
+        }
+
+        using (axis.Push())
+        {
+            return ImGui.GetFont();
         }
     }
 
@@ -289,18 +319,20 @@ internal sealed class ScrollAreaRuntime
     /// Draws one coloured piece of text. The black outline is the same text drawn eight times underneath, each
     /// copy shifted a little in a different direction.
     /// </summary>
-    private static void DrawSegment(ImDrawListPtr drawList, ImFontPtr font, float size, Vector2 position, Segment segment, float alpha, float outlineOffset, uint outlineColor)
+    private static void DrawSegment(ImDrawListPtr drawList, TextFonts text, float size, Vector2 position, Segment segment, float alpha, float outlineOffset, uint outlineColor)
     {
+        Span<Vector2> offsets = stackalloc Vector2[OutlineOffsets.Length];
+        var count = 0;
         if (outlineOffset > 0)
         {
             foreach (var dir in OutlineOffsets)
             {
-                drawList.AddText(font, size, position + dir * outlineOffset, outlineColor, segment.Text);
+                offsets[count++] = dir * outlineOffset;
             }
         }
 
         var color = segment.Color with { W = segment.Color.W * alpha };
-        drawList.AddText(font, size, position, ImGui.ColorConvertFloat4ToU32(color), segment.Text);
+        text.Draw(drawList, segment.Text, size, position, ImGui.ColorConvertFloat4ToU32(color), offsets[..count], outlineColor);
     }
 
     private static readonly Vector2[] OutlineOffsets =

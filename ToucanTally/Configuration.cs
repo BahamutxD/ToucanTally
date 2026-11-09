@@ -182,6 +182,15 @@ public class Configuration : IPluginConfiguration
             });
         }
 
+        // Meidinger only has digits and a few symbols and is no longer in the font list. Move anyone still using it
+        // to MiedingerMid.
+        Master.Font = ReplaceNumbersOnlyFont(Master.Font);
+        foreach (var area in Areas)
+        {
+            area.Normal.Font = ReplaceNumbersOnlyFont(area.Normal.Font);
+            area.Sticky.Font = ReplaceNumbersOnlyFont(area.Sticky.Font);
+        }
+
         var outgoing = Areas[0].Id;
         var incoming = Areas.Count > 1 ? Areas[1].Id : outgoing;
         var notifications = Areas.Count > 2 ? Areas[2].Id : outgoing;
@@ -208,6 +217,11 @@ public class Configuration : IPluginConfiguration
         EnsureModifier(Modifier.Parried, "Parried", new Vector4(0.7f, 0.8f, 1, 1));
         EnsureModifier(Modifier.Resisted, "Resisted", new Vector4(0.7f, 0.7f, 0.7f, 1));
         EnsureModifier(Modifier.Overheal, "Overheal", new Vector4(0.6f, 0.75f, 0.6f, 1));
+    }
+
+    private static GameFontFamily ReplaceNumbersOnlyFont(GameFontFamily font)
+    {
+        return font == GameFontFamily.Meidinger ? GameFontFamily.MiedingerMid : font;
     }
 
     private void Ensure(EventCategory category, Guid areaId, Vector4 color, bool sticky = false)

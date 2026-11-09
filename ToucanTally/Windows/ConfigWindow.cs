@@ -12,11 +12,11 @@ namespace ToucanTally.Windows;
 
 internal sealed class ConfigWindow : Window
 {
+    // No Meidinger: it only has digits and a few symbols, so all other text shows as "?".
     private static readonly GameFontFamily[] Fonts =
     [
         GameFontFamily.Axis,
         GameFontFamily.Jupiter,
-        GameFontFamily.Meidinger,
         GameFontFamily.MiedingerMid,
         GameFontFamily.TrumpGothic,
     ];
