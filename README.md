@@ -22,9 +22,13 @@ Every text has the icon of the skill or status that caused it. Some examples:
 | You heal a party member | `+5,412 Clemency` |
 | An enemy hits you | `-12,338 attack`, with the enemy's name underneath |
 | Someone heals you | `+21,093 Eukrasian Diagnosis` |
+| Several heals of one spell land together | `+31,200 Medica II (8 hits)` |
+| Your heal-over-time ticks on a party member | `+1,240 Regen` |
 | You gain or lose a buff | `+ Sprint`, `- Sprint` |
 | You use an ability | `Bloodwhetting` |
 | You kill something | `Killing blow`, with the enemy's name underneath |
+
+Crit heals keep the heal colour (green by default) but are still sticky. Damage that did nothing (0) is not shown.
 
 Crits, crit direct hits and killing blows are sticky. They zoom in big in the middle of their box, stay there
 for a moment over the scrolling text, and then fade out.

@@ -16,6 +16,7 @@ internal sealed class Aggregator
         public uint Overheal;
         public int Hits;
         public int Crits;
+        public bool MixedActors;
         public float Age;
     }
 
@@ -35,6 +36,11 @@ internal sealed class Aggregator
         {
             batch = new Batch { First = combatEvent, Window = window };
             batches[key] = batch;
+        }
+
+        if (batch.Hits > 0 && combatEvent.Actor != batch.First.Actor)
+        {
+            batch.MixedActors = true;
         }
 
         batch.Amount += combatEvent.Amount;
@@ -82,14 +88,15 @@ internal sealed class Aggregator
             LabelIsSkill = first.LabelIsSkill,
             IsAutoAttack = first.IsAutoAttack,
             Name = first.Name,
-            Actor = first.Actor,
-            ActorRole = first.ActorRole,
+            Actor = batch.MixedActors ? string.Empty : first.Actor,
+            ActorRole = batch.MixedActors ? Role.None : first.ActorRole,
             Amount = batch.Amount,
             Overheal = batch.Overheal,
             IconId = first.IconId,
             Modifier = modifier,
             Hits = batch.Hits,
             Crits = batch.Crits,
+            IsTick = first.IsTick,
         };
     }
 }

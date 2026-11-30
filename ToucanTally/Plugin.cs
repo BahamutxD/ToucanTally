@@ -61,6 +61,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
     [PluginService] internal static IGameInteropProvider GameInteropProvider { get; private set; } = null!;
     [PluginService] internal static IFlyTextGui FlyTextGui { get; private set; } = null!;
+    [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
     [PluginService] internal static IGameConfig GameConfig { get; private set; } = null!;
     [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
@@ -76,6 +77,7 @@ public sealed class Plugin : IDalamudPlugin
     internal Names Names { get; }
     internal StatusMemory StatusMemory { get; }
     internal HealMemory HealMemory { get; }
+    internal HpTracker HpTracker { get; }
     internal EventBuilder EventBuilder { get; }
     internal Overlay Overlay { get; }
     internal GameSettings GameSettings { get; }
@@ -95,7 +97,8 @@ public sealed class Plugin : IDalamudPlugin
         Names = new Names();
         StatusMemory = new StatusMemory();
         HealMemory = new HealMemory();
-        EventBuilder = new EventBuilder(Names, StatusMemory, HealMemory);
+        HpTracker = new HpTracker();
+        EventBuilder = new EventBuilder(Names, StatusMemory, HealMemory, HpTracker);
         Overlay = new Overlay(this);
         GameSettings = new GameSettings(EventLog);
         ScreenLogHook = new ScreenLogHook(this);
@@ -133,6 +136,7 @@ public sealed class Plugin : IDalamudPlugin
         ActionEffectHook.Dispose();
         ScreenLogHook.Dispose();
         GameSettings.Dispose();
+        HpTracker.Dispose();
         Overlay.Dispose();
     }
 

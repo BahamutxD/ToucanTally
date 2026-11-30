@@ -130,9 +130,16 @@ internal sealed class Overlay : IDisposable
             // How long to wait for more hits of the same skill before showing them as one text, for example
             // "18,210 Overpower (5 hits)" for an AoE. Zero shows every hit on its own.
             var window = setting.ThrottleSeconds;
-            if (configuration.MergeAoe && combatEvent.Category is EventCategory.OutgoingDamage or EventCategory.OutgoingHeal)
+            if (configuration.MergeAoe && combatEvent.Category is EventCategory.OutgoingDamage)
             {
                 window = MathF.Max(window, configuration.AoeMergeSeconds);
+            }
+
+            // Heals of the same spell or heal-over-time that land together (an AoE heal, ticks on the whole party)
+            // are shown as one text with the total.
+            if (configuration.MergeHeals && combatEvent.Category is EventCategory.OutgoingHeal or EventCategory.IncomingHeal)
+            {
+                window = MathF.Max(window, configuration.HealMergeSeconds);
             }
 
             aggregator.Add(combatEvent, window, ready);
@@ -170,6 +177,11 @@ internal sealed class Overlay : IDisposable
         }
 
         if (combatEvent.Amount > 0 && combatEvent.Amount < setting.MinAmount)
+        {
+            return true;
+        }
+
+        if (!configuration.ShowOutgoingHots && combatEvent.IsTick && combatEvent.Category == EventCategory.OutgoingHeal)
         {
             return true;
         }

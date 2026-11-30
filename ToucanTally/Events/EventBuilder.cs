@@ -16,12 +16,14 @@ internal sealed unsafe class EventBuilder
     private readonly Names names;
     private readonly StatusMemory statuses;
     private readonly HealMemory heals;
+    private readonly HpTracker hp;
 
-    public EventBuilder(Names names, StatusMemory statuses, HealMemory heals)
+    public EventBuilder(Names names, StatusMemory statuses, HealMemory heals, HpTracker hp)
     {
         this.names = names;
         this.statuses = statuses;
         this.heals = heals;
+        this.hp = hp;
     }
 
     public CombatEvent? FromScreenLog(
@@ -107,13 +109,21 @@ internal sealed unsafe class EventBuilder
 
     private CombatEvent? Damage(FlyTextKind kind, ScreenLogOption option, ActionType actionKind, uint actionId, int amount, BattleChara* source, BattleChara* target, bool fromPlayer, bool onPlayer, bool dotTick)
     {
+        // Nothing was dealt, so there is nothing to show. (It used to leave only the enemy's name on screen.)
+        if (amount <= 0)
+        {
+            return null;
+        }
+
         var modifier = DamageModifier(kind, option);
         var autoAttack = kind is FlyTextKind.AutoAttackOrDot or FlyTextKind.AutoAttackOrDotDh or FlyTextKind.AutoAttackOrDotCrit or FlyTextKind.AutoAttackOrDotCritDh
             && actionKind != ActionType.None && source != target;
 
         if (dotTick)
         {
-            var statusId = statuses.AppliedOn(EntityId(target));
+            // Ticks carry no source, so ticks of other players' DoTs on the same enemy look the same. Only show it
+            // when one of your own damage-over-time effects is really on that enemy.
+            var (statusId, appliedBy) = statuses.ActiveDot(EntityId(target), LocalPlayerId());
             if (statusId == 0)
             {
                 return null;
@@ -124,7 +134,8 @@ internal sealed unsafe class EventBuilder
                 Category = EventCategory.OutgoingDamage,
                 Label = names.StatusName(statusId),
                 Amount = (uint)amount,
-                IconId = TickIcon(statuses.ActionAppliedOn(EntityId(target)), statusId),
+                IconId = TickIcon(appliedBy, statusId),
+                IsTick = true,
             };
         }
 
@@ -171,27 +182,49 @@ internal sealed unsafe class EventBuilder
 
     private CombatEvent? Heal(FlyTextKind kind, ActionType actionKind, uint actionId, int amount, BattleChara* source, BattleChara* target, bool fromPlayer, bool onPlayer)
     {
+        if (amount <= 0)
+        {
+            return null;
+        }
+
         var crit = kind == FlyTextKind.HealingCrit;
-        var tick = actionKind == ActionType.None && actionId == 0;
-        var overheal = tick ? 0 : heals.Take(EntityId(target), actionId, (uint)amount);
+        var targetId = EntityId(target);
+        var healed = (uint)amount;
+
+        // The server's action result for this heal, if there was one: it knows the overheal, and it knows which action
+        // it was for heals where the flying text does not say (delayed heals, such as ground effects).
+        var hasAction = actionKind != ActionType.None || actionId != 0;
+        var overheal = 0u;
+        if (heals.TryTake(targetId, hasAction ? actionId : 0, healed, out var recall))
+        {
+            overheal = recall.Overheal;
+            if (!hasAction || names.ActionName(actionKind, actionId).Length == 0)
+            {
+                actionKind = ActionType.Action;
+                actionId = recall.Action;
+                hasAction = true;
+                fromPlayer |= recall.FromPlayer;
+            }
+        }
+
+        if (!hasAction)
+        {
+            return HealTick(crit, healed, target, onPlayer);
+        }
+
         var modifier = overheal > 0 ? Modifier.Overheal : crit ? Modifier.Crit : (Modifier?)null;
 
         if (onPlayer)
         {
-            var statusId = tick ? statuses.OnPlayer() : 0;
-            var label = tick
-                ? (statusId == 0 ? names.Regen : names.StatusName(statusId))
-                : names.ActionName(actionKind, actionId);
             return new CombatEvent
             {
                 Category = EventCategory.IncomingHeal,
-                Label = label,
-                LabelIsSkill = !(tick && statusId == 0),
-                Actor = fromPlayer || tick ? string.Empty : Name(source),
-                ActorRole = fromPlayer || tick ? Role.None : Actors.RoleOf(source),
-                Amount = (uint)amount,
+                Label = names.ActionName(actionKind, actionId),
+                Actor = fromPlayer ? string.Empty : Name(source),
+                ActorRole = fromPlayer ? Role.None : Actors.RoleOf(source),
+                Amount = healed,
                 Overheal = overheal,
-                IconId = tick ? TickIcon(statuses.ActionOnPlayer(), statusId) : names.ActionIcon(actionKind, actionId),
+                IconId = names.ActionIcon(actionKind, actionId),
                 Modifier = modifier,
             };
         }
@@ -204,7 +237,7 @@ internal sealed unsafe class EventBuilder
                 Label = names.ActionName(actionKind, actionId),
                 Actor = Name(target),
                 ActorRole = Actors.RoleOf(target),
-                Amount = (uint)amount,
+                Amount = healed,
                 Overheal = overheal,
                 IconId = names.ActionIcon(actionKind, actionId),
                 Modifier = modifier,
@@ -212,6 +245,53 @@ internal sealed unsafe class EventBuilder
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// A heal-over-time tick: the flying text has no action, only a number. It is named after a status that really
+    /// is on the target. A tick that lands on someone already at full HP healed nothing, so it counts as full overheal.
+    /// </summary>
+    private CombatEvent? HealTick(bool crit, uint amount, BattleChara* target, bool onPlayer)
+    {
+        var targetId = EntityId(target);
+        var overheal = hp.WasFull(targetId) ? amount : 0;
+        var modifier = overheal > 0 ? Modifier.Overheal : crit ? Modifier.Crit : (Modifier?)null;
+
+        if (onPlayer)
+        {
+            var (statusId, appliedBy) = statuses.ActiveOnPlayer(LocalPlayerId());
+            return new CombatEvent
+            {
+                Category = EventCategory.IncomingHeal,
+                Label = statusId == 0 ? names.Regen : names.StatusName(statusId),
+                LabelIsSkill = statusId != 0,
+                Amount = amount,
+                Overheal = overheal,
+                IconId = statusId == 0 ? 0 : TickIcon(appliedBy, statusId),
+                Modifier = modifier,
+                IsTick = true,
+            };
+        }
+
+        // On someone else: only when it is one of your own heal-over-time effects.
+        var (hotId, hotAppliedBy) = statuses.ActiveHot(targetId, LocalPlayerId());
+        if (hotId == 0)
+        {
+            return null;
+        }
+
+        return new CombatEvent
+        {
+            Category = EventCategory.OutgoingHeal,
+            Label = names.StatusName(hotId),
+            Actor = Name(target),
+            ActorRole = Actors.RoleOf(target),
+            Amount = amount,
+            Overheal = overheal,
+            IconId = TickIcon(hotAppliedBy, hotId),
+            Modifier = modifier,
+            IsTick = true,
+        };
     }
 
     private CombatEvent Resource(EventCategory category, ActionType actionKind, uint actionId, int amount)
@@ -317,6 +397,11 @@ internal sealed unsafe class EventBuilder
             ScreenLogOption.Resisted => Modifier.Resisted,
             _ => null,
         };
+    }
+
+    private static uint LocalPlayerId()
+    {
+        return Plugin.ObjectTable.LocalPlayer?.EntityId ?? 0;
     }
 
     private static uint EntityId(BattleChara* character)

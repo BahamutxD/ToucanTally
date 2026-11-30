@@ -1,47 +1,132 @@
+using System;
 using System.Collections.Generic;
+using Dalamud.Game.ClientState.Objects.Types;
 
 namespace ToucanTally.Events;
 
 /// <summary>
-/// Remembers the last status you put on each enemy, and the last status put on you, together with the skill that
-/// caused it. Damage-over-time and heal-over-time ticks arrive without a skill name, so this is what lets a tick show
-/// as "1,571 Caustic Bite" instead of a bare number, and with the skill's icon instead of the status icon (status
-/// icons are narrow and look squashed when drawn as a square).
+/// Damage-over-time and heal-over-time ticks arrive without a skill name, so this remembers which statuses could be
+/// behind them, to show a tick as "1,571 Caustic Bite" instead of a bare number.
+///
+/// Three separate lists are kept, so a tick is only ever matched against a status that can actually tick:
+/// - damage over time: statuses you put on an enemy with an action that also did damage (so a pure debuff such as
+///   Reprisal is never taken for a DoT);
+/// - heal over time on others: beneficial statuses you put on a friendly target;
+/// - heal over time on you: beneficial statuses that landed on you (from anyone).
+///
+/// A remembered status is only used while the target still has it (checked against the target's real status list),
+/// with a short grace period so the very last tick, which lands as the status expires, still gets its name.
 /// </summary>
 internal sealed class StatusMemory
 {
-    private readonly Dictionary<uint, (uint Status, uint Action)> appliedByPlayer = new();
-    private (uint Status, uint Action) lastOnPlayer;
+    private const int MaxPerList = 8;
+    private const long GraceMs = 4000;
+    private const long ForgetMs = 120_000;
 
-    public void RememberApplied(uint targetId, uint statusId, uint actionId)
+    private sealed class Entry
     {
-        appliedByPlayer[targetId] = (statusId, actionId);
+        public uint StatusId;
+        public uint ActionId;
+        public long LastSeen;
     }
 
-    public void RememberOnPlayer(uint statusId, uint actionId)
+    private readonly Dictionary<uint, List<Entry>> dots = new();
+    private readonly Dictionary<uint, List<Entry>> hots = new();
+    private readonly List<Entry> onPlayer = new();
+
+    public void RememberDot(uint targetId, uint statusId, uint actionId) => Remember(ListFor(dots, targetId), statusId, actionId);
+
+    public void RememberHot(uint targetId, uint statusId, uint actionId) => Remember(ListFor(hots, targetId), statusId, actionId);
+
+    public void RememberOnPlayer(uint statusId, uint actionId) => Remember(onPlayer, statusId, actionId);
+
+    /// <summary>The DoT of yours that is ticking on this enemy (status, and the action that applied it), or 0 when there is none.</summary>
+    public (uint Status, uint Action) ActiveDot(uint targetId, uint localPlayerId)
     {
-        lastOnPlayer = (statusId, actionId);
+        return dots.TryGetValue(targetId, out var list) ? Resolve(list, targetId, localPlayerId) : default;
     }
 
-    public uint AppliedOn(uint targetId)
+    /// <summary>The HoT of yours that is ticking on this friendly target (status and action), or 0 when there is none.</summary>
+    public (uint Status, uint Action) ActiveHot(uint targetId, uint localPlayerId)
     {
-        return appliedByPlayer.TryGetValue(targetId, out var applied) ? applied.Status : 0;
+        return hots.TryGetValue(targetId, out var list) ? Resolve(list, targetId, localPlayerId) : default;
     }
 
-    /// <summary>The skill that put the remembered status on this enemy, or 0.</summary>
-    public uint ActionAppliedOn(uint targetId)
+    /// <summary>The heal-over-time status ticking on you, from anyone (status and action), or 0 when none is known.</summary>
+    public (uint Status, uint Action) ActiveOnPlayer(uint localPlayerId)
     {
-        return appliedByPlayer.TryGetValue(targetId, out var applied) ? applied.Action : 0;
+        return localPlayerId == 0 ? default : Resolve(onPlayer, localPlayerId, 0);
     }
 
-    public uint OnPlayer()
+    private static List<Entry> ListFor(Dictionary<uint, List<Entry>> map, uint targetId)
     {
-        return lastOnPlayer.Status;
+        if (!map.TryGetValue(targetId, out var list))
+        {
+            list = new List<Entry>();
+            map[targetId] = list;
+        }
+
+        return list;
     }
 
-    /// <summary>The skill that caused the status last put on you, or 0.</summary>
-    public uint ActionOnPlayer()
+    private static void Remember(List<Entry> list, uint statusId, uint actionId)
     {
-        return lastOnPlayer.Action;
+        var now = Environment.TickCount64;
+        list.RemoveAll(e => e.StatusId == statusId || now - e.LastSeen > ForgetMs);
+        list.Add(new Entry { StatusId = statusId, ActionId = actionId, LastSeen = now });
+        while (list.Count > MaxPerList)
+        {
+            list.RemoveAt(0);
+        }
+    }
+
+    /// <summary>
+    /// Newest first: the first remembered status the target really has. When none is on the target any more, a status
+    /// seen a moment ago is still accepted, because the last tick of an effect lands as it expires.
+    /// requiredSource is the entity that must have applied it, or 0 for anyone.
+    /// </summary>
+    private static (uint Status, uint Action) Resolve(List<Entry> list, uint targetId, uint requiredSource)
+    {
+        if (list.Count == 0)
+        {
+            return default;
+        }
+
+        var now = Environment.TickCount64;
+        var chara = Plugin.ObjectTable.SearchByEntityId(targetId) as IBattleChara;
+        if (chara != null)
+        {
+            for (var i = list.Count - 1; i >= 0; i--)
+            {
+                if (IsPresent(chara, list[i].StatusId, requiredSource))
+                {
+                    list[i].LastSeen = now;
+                    return (list[i].StatusId, list[i].ActionId);
+                }
+            }
+        }
+
+        for (var i = list.Count - 1; i >= 0; i--)
+        {
+            if (now - list[i].LastSeen <= GraceMs)
+            {
+                return (list[i].StatusId, list[i].ActionId);
+            }
+        }
+
+        return default;
+    }
+
+    private static bool IsPresent(IBattleChara chara, uint statusId, uint requiredSource)
+    {
+        foreach (var status in chara.StatusList)
+        {
+            if (status.StatusId == statusId && (requiredSource == 0 || status.SourceId == requiredSource))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

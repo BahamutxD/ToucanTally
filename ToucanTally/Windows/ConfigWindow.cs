@@ -270,12 +270,26 @@ internal sealed class ConfigWindow : Window
         ImGui.SameLine();
         changed |= Color("DPS", configuration.DpsColor, c => configuration.DpsColor = c);
 
+        var damageNames = configuration.ShowNamesOnIncomingDamage;
+        if (ImGui.Checkbox("Show the enemy's name on damage taken", ref damageNames))
+        {
+            configuration.ShowNamesOnIncomingDamage = damageNames;
+            changed = true;
+        }
+
         ImGui.Separator();
         ImGui.TextUnformatted("Healing");
         var healNames = configuration.ShowNamesOnHeals;
         if (ImGui.Checkbox("Show the party member's name on heals", ref healNames))
         {
             configuration.ShowNamesOnHeals = healNames;
+            changed = true;
+        }
+
+        var outgoingHots = configuration.ShowOutgoingHots;
+        if (ImGui.Checkbox("Show your heal-over-time ticks on others", ref outgoingHots))
+        {
+            configuration.ShowOutgoingHots = outgoingHots;
             changed = true;
         }
 
@@ -306,6 +320,20 @@ internal sealed class ConfigWindow : Window
         if (ImGui.SliderFloat("Merge window (s)", ref aoeWindow, 0.1f, 1.0f, "%.1f"))
         {
             configuration.AoeMergeSeconds = aoeWindow;
+            changed = true;
+        }
+
+        var mergeHeals = configuration.MergeHeals;
+        if (ImGui.Checkbox("Merge heals and heal-over-time ticks of one spell", ref mergeHeals))
+        {
+            configuration.MergeHeals = mergeHeals;
+            changed = true;
+        }
+
+        var healWindow = configuration.HealMergeSeconds;
+        if (ImGui.SliderFloat("Heal merge window (s)", ref healWindow, 0.1f, 2.0f, "%.1f"))
+        {
+            configuration.HealMergeSeconds = healWindow;
             changed = true;
         }
 

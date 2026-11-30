@@ -168,6 +168,8 @@ public class Configuration : IPluginConfiguration
     public Vector4 HealerColor { get; set; } = new(0.4f, 0.9f, 0.45f, 1); 
     public Vector4 DpsColor { get; set; } = new(1, 0.4f, 0.4f, 1);
     public bool ShowNamesOnHeals { get; set; }
+    public bool ShowNamesOnIncomingDamage { get; set; } = true;
+    public bool ShowOutgoingHots { get; set; } = true;
     public bool HideFullOverheals { get; set; } = true;
     public bool ShowOverhealAmount { get; set; }
     public bool ShortThrottleText { get; set; }
@@ -188,6 +190,8 @@ public class Configuration : IPluginConfiguration
     public AutoAttackDisplay AutoAttacks { get; set; } = AutoAttackDisplay.Normal;
     public bool MergeAoe { get; set; } = true;
     public float AoeMergeSeconds { get; set; } = 0.3f;
+    public bool MergeHeals { get; set; } = true;
+    public float HealMergeSeconds { get; set; } = 0.6f;
 
     public List<ScrollAreaConfig> Areas { get; set; } = [];
     public Dictionary<EventCategory, EventSetting> Events { get; set; } = [];
