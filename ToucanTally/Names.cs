@@ -110,6 +110,12 @@ internal sealed class Names
         return statuses?.GetRowOrDefault(id)?.Icon ?? 0;
     }
 
+    /// <summary>True for a buff (a status that is good for whoever has it), false for a debuff or an unknown status.</summary>
+    public bool IsBeneficial(uint statusId)
+    {
+        return statuses?.GetRowOrDefault(statusId)?.StatusCategory == 1;
+    }
+
     public string Action(ActionType kind, uint id)
     {
         return $"{ActionName(kind, id)}#{id} icon={ActionIcon(kind, id)}";

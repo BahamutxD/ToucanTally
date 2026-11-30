@@ -1,43 +1,74 @@
+using System;
 using System.Collections.Generic;
 
 namespace ToucanTally.Events;
 
+/// <summary>What the server's action result said about a heal.</summary>
+internal readonly record struct HealRecall(uint Action, uint Overheal, bool FromPlayer);
+
 /// <summary>
-/// The game's flying text only says how big a heal was, not how much of it was wasted (overheal). The server's action
-/// result arrives a moment earlier, while the target's HP is still the old value. The overheal is worked out then,
-/// stored here, and picked up again when the flying text for the same heal comes in.
+/// The game's flying text only says how big a heal was, not how much of it was wasted (overheal), and for some heals
+/// (delayed heals such as ground effects) it does not even say which action it was. The server's action result
+/// arrives a moment earlier, while the target's HP is still the old value. The overheal and the action are worked
+/// out then, stored here, and picked up again when the flying text for the same heal comes in.
 /// </summary>
 internal sealed class HealMemory
 {
     private const int MaxEntries = 64;
+    private const long MaxAgeMs = 3000;
 
-    private readonly Dictionary<(uint Target, uint Action, uint Amount), uint> overheals = new();
-    private readonly Queue<(uint Target, uint Action, uint Amount)> order = new();
-
-    public void Remember(uint targetId, uint actionId, uint amount, uint overheal)
+    private sealed class Entry
     {
-        var key = (targetId, actionId, amount);
-        if (!overheals.ContainsKey(key))
-        {
-            order.Enqueue(key);
-        }
+        public uint Target;
+        public uint Action;
+        public uint Amount;
+        public uint Overheal;
+        public bool FromPlayer;
+        public long At;
+    }
 
-        overheals[key] = overheal;
+    private readonly List<Entry> entries = new();
 
-        while (order.Count > MaxEntries)
+    public void Remember(uint targetId, uint actionId, uint amount, uint overheal, bool fromPlayer)
+    {
+        var now = Environment.TickCount64;
+        entries.RemoveAll(e => now - e.At > MaxAgeMs);
+        entries.Add(new Entry { Target = targetId, Action = actionId, Amount = amount, Overheal = overheal, FromPlayer = fromPlayer, At = now });
+        while (entries.Count > MaxEntries)
         {
-            overheals.Remove(order.Dequeue());
+            entries.RemoveAt(0);
         }
     }
 
-    public uint Take(uint targetId, uint actionId, uint amount)
+    /// <summary>
+    /// Finds the remembered heal for this flying text and removes it. An action of 0 means the flying text did not
+    /// say which action it was, so the heal is matched on target and amount alone (oldest first).
+    /// </summary>
+    public bool TryTake(uint targetId, uint actionId, uint amount, out HealRecall recall)
     {
-        var key = (targetId, actionId, amount);
-        if (overheals.Remove(key, out var overheal))
+        var now = Environment.TickCount64;
+        entries.RemoveAll(e => now - e.At > MaxAgeMs);
+
+        var index = -1;
+        if (actionId != 0)
         {
-            return overheal;
+            index = entries.FindIndex(e => e.Target == targetId && e.Action == actionId && e.Amount == amount);
         }
 
-        return 0;
+        if (index < 0)
+        {
+            index = entries.FindIndex(e => e.Target == targetId && e.Amount == amount);
+        }
+
+        if (index < 0)
+        {
+            recall = default;
+            return false;
+        }
+
+        var entry = entries[index];
+        entries.RemoveAt(index);
+        recall = new HealRecall(entry.Action, entry.Overheal, entry.FromPlayer);
+        return true;
     }
 }

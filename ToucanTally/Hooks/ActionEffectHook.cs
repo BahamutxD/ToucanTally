@@ -135,6 +135,17 @@ internal sealed unsafe class ActionEffectHook : IDisposable
             var targetId = targetEntityIds[i].ObjectId;
             var target = Plugin.ObjectTable.SearchByEntityId(targetId) as IBattleChara;
 
+            // A damage-over-time is applied by an action that also hits the target. A pure debuff such as Reprisal does
+            // not, and must never be mistaken for a DoT later on, so note first whether this target took damage.
+            var targetTookDamage = false;
+            foreach (var effect in effects[i].Effects)
+            {
+                if ((EffectType)effect.Type is EffectType.Damage or EffectType.BlockedDamage or EffectType.ParriedDamage)
+                {
+                    targetTookDamage = true;
+                }
+            }
+
             foreach (var effect in effects[i].Effects)
             {
                 // Unused slots in the list have type 0.
@@ -143,7 +154,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                     continue;
                 }
 
-                Track(effect, header->ActionId, targetId, target, casterEntityId, localPlayerId, casterIsYours);
+                Track(effect, header->ActionId, targetId, target, casterEntityId, localPlayerId, casterIsYours, targetTookDamage);
             }
 
             LogTarget(i, targetId, effects[i]);
@@ -188,25 +199,36 @@ internal sealed unsafe class ActionEffectHook : IDisposable
     /// Takes notes from one effect: which status was put on whom (to name DoT and HoT ticks later), how much of a
     /// heal was overheal (the target's HP is still pre-heal at this point), and whether a hit was a killing blow.
     /// </summary>
-    private void Track(Effect effect, uint actionId, uint targetId, IBattleChara? target, uint casterId, uint localPlayerId, bool fromPlayer)
+    private void Track(Effect effect, uint actionId, uint targetId, IBattleChara? target, uint casterId, uint localPlayerId, bool fromPlayer, bool targetTookDamage)
     {
         switch ((EffectType)effect.Type)
         {
             case EffectType.ApplyStatusTarget:
+            {
+                var statusId = effect.Value;
+                var beneficial = plugin.Names.IsBeneficial(statusId);
                 if (casterId == localPlayerId && targetId != localPlayerId)
                 {
-                    plugin.StatusMemory.RememberApplied(targetId, effect.Value);
+                    if (targetTookDamage && !beneficial)
+                    {
+                        plugin.StatusMemory.RememberDot(targetId, statusId);
+                    }
+                    else if (beneficial && IsFriendly(target))
+                    {
+                        plugin.StatusMemory.RememberHot(targetId, statusId);
+                    }
                 }
 
-                if (targetId == localPlayerId)
+                if (targetId == localPlayerId && beneficial)
                 {
-                    plugin.StatusMemory.RememberOnPlayer(effect.Value);
+                    plugin.StatusMemory.RememberOnPlayer(statusId);
                 }
 
                 break;
+            }
 
             case EffectType.ApplyStatusSource:
-                if (casterId == localPlayerId)
+                if (casterId == localPlayerId && plugin.Names.IsBeneficial(effect.Value))
                 {
                     plugin.StatusMemory.RememberOnPlayer(effect.Value);
                 }
@@ -219,7 +241,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                     var amount = Effects.Amount(effect);
                     var missing = target.MaxHp > target.CurrentHp ? target.MaxHp - target.CurrentHp : 0;
                     var overheal = amount > missing ? amount - missing : 0;
-                    plugin.HealMemory.Remember(targetId, actionId, amount, overheal);
+                    plugin.HealMemory.Remember(targetId, actionId, amount, overheal, fromPlayer);
                 }
 
                 break;
@@ -232,5 +254,16 @@ internal sealed unsafe class ActionEffectHook : IDisposable
 
                 break;
         }
+    }
+
+    private static bool IsFriendly(IBattleChara? target)
+    {
+        if (target == null)
+        {
+            return false;
+        }
+
+        var relation = Actors.RelationOf((BattleChara*)target.Address);
+        return relation is not (Relation.Enemy or Relation.None);
     }
 }

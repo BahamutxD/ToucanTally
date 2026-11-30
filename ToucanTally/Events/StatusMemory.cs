@@ -1,34 +1,131 @@
+using System;
 using System.Collections.Generic;
+using Dalamud.Game.ClientState.Objects.Types;
 
 namespace ToucanTally.Events;
 
 /// <summary>
-/// Remembers the last status you put on each enemy, and the last status put on you. Damage-over-time and
-/// heal-over-time ticks arrive without a skill name, so this is what lets a tick show as "1,571 Caustic Bite"
-/// instead of a bare number.
+/// Damage-over-time and heal-over-time ticks arrive without a skill name, so this remembers which statuses could be
+/// behind them, to show a tick as "1,571 Caustic Bite" instead of a bare number.
+///
+/// Three separate lists are kept, so a tick is only ever matched against a status that can actually tick:
+/// - damage over time: statuses you put on an enemy with an action that also did damage (so a pure debuff such as
+///   Reprisal is never taken for a DoT);
+/// - heal over time on others: beneficial statuses you put on a friendly target;
+/// - heal over time on you: beneficial statuses that landed on you (from anyone).
+///
+/// A remembered status is only used while the target still has it (checked against the target's real status list),
+/// with a short grace period so the very last tick, which lands as the status expires, still gets its name.
 /// </summary>
 internal sealed class StatusMemory
 {
-    private readonly Dictionary<uint, uint> appliedByPlayer = new();
-    private uint lastOnPlayer;
+    private const int MaxPerList = 8;
+    private const long GraceMs = 4000;
+    private const long ForgetMs = 120_000;
 
-    public void RememberApplied(uint targetId, uint statusId)
+    private sealed class Entry
     {
-        appliedByPlayer[targetId] = statusId;
+        public uint StatusId;
+        public long LastSeen;
     }
 
-    public void RememberOnPlayer(uint statusId)
+    private readonly Dictionary<uint, List<Entry>> dots = new();
+    private readonly Dictionary<uint, List<Entry>> hots = new();
+    private readonly List<Entry> onPlayer = new();
+
+    public void RememberDot(uint targetId, uint statusId) => Remember(ListFor(dots, targetId), statusId);
+
+    public void RememberHot(uint targetId, uint statusId) => Remember(ListFor(hots, targetId), statusId);
+
+    public void RememberOnPlayer(uint statusId) => Remember(onPlayer, statusId);
+
+    /// <summary>The DoT of yours that is ticking on this enemy, or 0 when there is none.</summary>
+    public uint ActiveDot(uint targetId, uint localPlayerId)
     {
-        lastOnPlayer = statusId;
+        return dots.TryGetValue(targetId, out var list) ? Resolve(list, targetId, localPlayerId) : 0;
     }
 
-    public uint AppliedOn(uint targetId)
+    /// <summary>The HoT of yours that is ticking on this friendly target, or 0 when there is none.</summary>
+    public uint ActiveHot(uint targetId, uint localPlayerId)
     {
-        return appliedByPlayer.TryGetValue(targetId, out var statusId) ? statusId : 0;
+        return hots.TryGetValue(targetId, out var list) ? Resolve(list, targetId, localPlayerId) : 0;
     }
 
-    public uint OnPlayer()
+    /// <summary>The heal-over-time status ticking on you, from anyone, or 0 when none is known.</summary>
+    public uint ActiveOnPlayer(uint localPlayerId)
     {
-        return lastOnPlayer;
+        return localPlayerId == 0 ? 0 : Resolve(onPlayer, localPlayerId, 0);
+    }
+
+    private static List<Entry> ListFor(Dictionary<uint, List<Entry>> map, uint targetId)
+    {
+        if (!map.TryGetValue(targetId, out var list))
+        {
+            list = new List<Entry>();
+            map[targetId] = list;
+        }
+
+        return list;
+    }
+
+    private static void Remember(List<Entry> list, uint statusId)
+    {
+        var now = Environment.TickCount64;
+        list.RemoveAll(e => e.StatusId == statusId || now - e.LastSeen > ForgetMs);
+        list.Add(new Entry { StatusId = statusId, LastSeen = now });
+        while (list.Count > MaxPerList)
+        {
+            list.RemoveAt(0);
+        }
+    }
+
+    /// <summary>
+    /// Newest first: the first remembered status the target really has. When none is on the target any more, a status
+    /// seen a moment ago is still accepted, because the last tick of an effect lands as it expires.
+    /// requiredSource is the entity that must have applied it, or 0 for anyone.
+    /// </summary>
+    private static uint Resolve(List<Entry> list, uint targetId, uint requiredSource)
+    {
+        if (list.Count == 0)
+        {
+            return 0;
+        }
+
+        var now = Environment.TickCount64;
+        var chara = Plugin.ObjectTable.SearchByEntityId(targetId) as IBattleChara;
+        if (chara != null)
+        {
+            for (var i = list.Count - 1; i >= 0; i--)
+            {
+                if (IsPresent(chara, list[i].StatusId, requiredSource))
+                {
+                    list[i].LastSeen = now;
+                    return list[i].StatusId;
+                }
+            }
+        }
+
+        for (var i = list.Count - 1; i >= 0; i--)
+        {
+            if (now - list[i].LastSeen <= GraceMs)
+            {
+                return list[i].StatusId;
+            }
+        }
+
+        return 0;
+    }
+
+    private static bool IsPresent(IBattleChara chara, uint statusId, uint requiredSource)
+    {
+        foreach (var status in chara.StatusList)
+        {
+            if (status.StatusId == statusId && (requiredSource == 0 || status.SourceId == requiredSource))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

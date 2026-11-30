@@ -32,12 +32,17 @@ internal static class LineComposer
         var color = setting.Color;
         var sticky = setting.Sticky;
         ModifierSetting? modifier = null;
+        var isHeal = combatEvent.Category is EventCategory.IncomingHeal or EventCategory.OutgoingHeal;
 
         if (combatEvent.Modifier is { } kind && configuration.Modifiers.TryGetValue(kind, out var candidate) && candidate.Enabled)
         {
             modifier = candidate;
             sticky |= candidate.Sticky;
         }
+
+        // A crit heal stays in the heal colour (green by default) instead of taking the gold crit colour. It still
+        // gets the crit word and the sticky zoom.
+        var modifierColor = modifier == null ? color : isHeal && combatEvent.IsCrit ? color : modifier.Color;
 
         if (combatEvent.Amount > 0)
         {
@@ -47,7 +52,7 @@ internal static class LineComposer
                 EventCategory.IncomingHeal or EventCategory.OutgoingHeal or EventCategory.MpGain => "+",
                 _ => string.Empty,
             };
-            segments.Add(new Segment(sign + NumberFormatter.Format(combatEvent.Amount, configuration.Numbers), modifier?.Color ?? color));
+            segments.Add(new Segment(sign + NumberFormatter.Format(combatEvent.Amount, configuration.Numbers), modifierColor));
         }
 
         if (combatEvent.Label.Length > 0)
@@ -58,7 +63,7 @@ internal static class LineComposer
         var overhealShownAsAmount = combatEvent.Modifier == Modifier.Overheal && configuration.ShowOverhealAmount;
         if (modifier != null && modifier.Text.Length > 0 && !overhealShownAsAmount)
         {
-            segments.Add(new Segment(" " + modifier.Text, modifier.Color));
+            segments.Add(new Segment(" " + modifier.Text, modifierColor));
         }
 
         if (combatEvent.Overheal > 0 && configuration.ShowOverhealAmount)
@@ -72,9 +77,11 @@ internal static class LineComposer
             segments.Add(new Segment(hits, color));
         }
 
-        var isHeal = combatEvent.Category is EventCategory.IncomingHeal or EventCategory.OutgoingHeal;
+        var isIncomingAttack = combatEvent.Category is EventCategory.IncomingDamage or EventCategory.IncomingMiss;
         Segment? subLine = null;
-        if (combatEvent.Actor.Length > 0 && (!isHeal || configuration.ShowNamesOnHeals))
+        if (combatEvent.Actor.Length > 0
+            && (!isHeal || configuration.ShowNamesOnHeals)
+            && (!isIncomingAttack || configuration.ShowNamesOnIncomingDamage))
         {
             var actorColor = configuration.ColorNamesByRole ? RoleColor(combatEvent.ActorRole, configuration, color) : color;
             subLine = new Segment(combatEvent.Actor, actorColor);

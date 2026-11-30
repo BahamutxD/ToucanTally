@@ -37,5 +37,8 @@ internal sealed class CombatEvent
     public int Hits { get; init; } = 1;
     public int Crits { get; init; }
 
+    /// <summary>True for a damage-over-time or heal-over-time tick (no action of its own, just a status ticking).</summary>
+    public bool IsTick { get; init; }
+
     public bool IsCrit => Modifier is Events.Modifier.Crit or Events.Modifier.CritDirectHit;
 }
