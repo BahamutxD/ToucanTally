@@ -195,12 +195,12 @@ internal sealed unsafe class ActionEffectHook : IDisposable
             case EffectType.ApplyStatusTarget:
                 if (casterId == localPlayerId && targetId != localPlayerId)
                 {
-                    plugin.StatusMemory.RememberApplied(targetId, effect.Value);
+                    plugin.StatusMemory.RememberApplied(targetId, effect.Value, actionId);
                 }
 
                 if (targetId == localPlayerId)
                 {
-                    plugin.StatusMemory.RememberOnPlayer(effect.Value);
+                    plugin.StatusMemory.RememberOnPlayer(effect.Value, actionId);
                 }
 
                 break;
@@ -208,7 +208,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
             case EffectType.ApplyStatusSource:
                 if (casterId == localPlayerId)
                 {
-                    plugin.StatusMemory.RememberOnPlayer(effect.Value);
+                    plugin.StatusMemory.RememberOnPlayer(effect.Value, actionId);
                 }
 
                 break;

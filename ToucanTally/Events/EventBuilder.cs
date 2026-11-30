@@ -124,7 +124,7 @@ internal sealed unsafe class EventBuilder
                 Category = EventCategory.OutgoingDamage,
                 Label = names.StatusName(statusId),
                 Amount = (uint)amount,
-                IconId = names.StatusIcon(statusId),
+                IconId = TickIcon(statuses.ActionAppliedOn(EntityId(target)), statusId),
             };
         }
 
@@ -159,6 +159,16 @@ internal sealed unsafe class EventBuilder
         return null;
     }
 
+    /// <summary>
+    /// Icon for a damage or heal over time tick: the icon of the skill that applied it. Status icons are tall and
+    /// narrow, so they look squashed in the square icon slot. Falls back to the status icon when the skill is unknown.
+    /// </summary>
+    private uint TickIcon(uint actionId, uint statusId)
+    {
+        var icon = actionId == 0 ? 0 : names.ActionIcon(ActionType.Action, actionId);
+        return icon != 0 ? icon : names.StatusIcon(statusId);
+    }
+
     private CombatEvent? Heal(FlyTextKind kind, ActionType actionKind, uint actionId, int amount, BattleChara* source, BattleChara* target, bool fromPlayer, bool onPlayer)
     {
         var crit = kind == FlyTextKind.HealingCrit;
@@ -181,7 +191,7 @@ internal sealed unsafe class EventBuilder
                 ActorRole = fromPlayer || tick ? Role.None : Actors.RoleOf(source),
                 Amount = (uint)amount,
                 Overheal = overheal,
-                IconId = tick ? names.StatusIcon(statusId) : names.ActionIcon(actionKind, actionId),
+                IconId = tick ? TickIcon(statuses.ActionOnPlayer(), statusId) : names.ActionIcon(actionKind, actionId),
                 Modifier = modifier,
             };
         }
