@@ -164,6 +164,11 @@ internal sealed class Overlay : IDisposable
     /// </summary>
     private static bool Filtered(CombatEvent combatEvent, EventSetting setting, Configuration configuration)
     {
+        if (combatEvent.IsAutoAttack && configuration.AutoAttacks == AutoAttackDisplay.Hidden)
+        {
+            return true;
+        }
+
         if (combatEvent.Amount > 0 && combatEvent.Amount < setting.MinAmount)
         {
             return true;

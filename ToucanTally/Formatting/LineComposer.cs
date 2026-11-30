@@ -17,6 +17,9 @@ internal sealed class ComposedLine
     public Segment? SubLine { get; init; }
 
     public uint IconId { get; init; }
+
+    /// <summary>True when "Hide icons" is on, so the box draws no icon and leaves no gap for one.</summary>
+    public bool HideIcon { get; init; }
     public bool Sticky { get; init; }
     public int? FontSize { get; init; }
 }
@@ -50,13 +53,15 @@ internal static class LineComposer
             segments.Add(new Segment(sign + NumberFormatter.Format(combatEvent.Amount, configuration.Numbers), modifier?.Color ?? color));
         }
 
-        if (combatEvent.Label.Length > 0)
+        var plainAuto = combatEvent.IsAutoAttack && configuration.AutoAttacks == AutoAttackDisplay.Plain;
+        var hideLabel = (configuration.HideSkillNames || plainAuto) && combatEvent.Amount > 0 && combatEvent.LabelIsSkill;
+        if (combatEvent.Label.Length > 0 && !hideLabel)
         {
             segments.Add(new Segment(Lead(segments) + combatEvent.Label, color));
         }
 
         var overhealShownAsAmount = combatEvent.Modifier == Modifier.Overheal && configuration.ShowOverhealAmount;
-        if (modifier != null && modifier.Text.Length > 0 && !overhealShownAsAmount)
+        if (modifier != null && modifier.Text.Length > 0 && !overhealShownAsAmount && !configuration.HideModifierText)
         {
             segments.Add(new Segment(" " + modifier.Text, modifier.Color));
         }
@@ -85,6 +90,7 @@ internal static class LineComposer
             Segments = segments,
             SubLine = subLine,
             IconId = combatEvent.IconId,
+            HideIcon = configuration.HideIcons || plainAuto,
             Sticky = sticky,
             FontSize = setting.FontSize,
         };

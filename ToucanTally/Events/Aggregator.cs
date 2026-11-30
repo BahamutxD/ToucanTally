@@ -79,6 +79,8 @@ internal sealed class Aggregator
         {
             Category = first.Category,
             Label = first.Label,
+            LabelIsSkill = first.LabelIsSkill,
+            IsAutoAttack = first.IsAutoAttack,
             Name = first.Name,
             Actor = first.Actor,
             ActorRole = first.ActorRole,

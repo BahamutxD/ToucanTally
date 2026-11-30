@@ -108,6 +108,8 @@ internal sealed unsafe class EventBuilder
     private CombatEvent? Damage(FlyTextKind kind, ScreenLogOption option, ActionType actionKind, uint actionId, int amount, BattleChara* source, BattleChara* target, bool fromPlayer, bool onPlayer, bool dotTick)
     {
         var modifier = DamageModifier(kind, option);
+        var autoAttack = kind is FlyTextKind.AutoAttackOrDot or FlyTextKind.AutoAttackOrDotDh or FlyTextKind.AutoAttackOrDotCrit or FlyTextKind.AutoAttackOrDotCritDh
+            && actionKind != ActionType.None && source != target;
 
         if (dotTick)
         {
@@ -135,6 +137,7 @@ internal sealed unsafe class EventBuilder
                 Amount = (uint)amount,
                 IconId = names.ActionIcon(actionKind, actionId),
                 Modifier = modifier,
+                IsAutoAttack = autoAttack,
             };
         }
 
@@ -149,6 +152,7 @@ internal sealed unsafe class EventBuilder
                 Amount = (uint)amount,
                 IconId = names.ActionIcon(actionKind, actionId),
                 Modifier = modifier,
+                IsAutoAttack = autoAttack,
             };
         }
 
@@ -172,6 +176,7 @@ internal sealed unsafe class EventBuilder
             {
                 Category = EventCategory.IncomingHeal,
                 Label = label,
+                LabelIsSkill = !(tick && statusId == 0),
                 Actor = fromPlayer || tick ? string.Empty : Name(source),
                 ActorRole = fromPlayer || tick ? Role.None : Actors.RoleOf(source),
                 Amount = (uint)amount,
@@ -205,6 +210,7 @@ internal sealed unsafe class EventBuilder
         {
             Category = category,
             Label = actionId == 0 ? names.Mp : names.ActionName(actionKind, actionId),
+            LabelIsSkill = actionId != 0,
             Amount = (uint)amount,
             IconId = names.ActionIcon(actionKind, actionId),
         };

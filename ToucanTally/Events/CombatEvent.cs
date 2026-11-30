@@ -12,6 +12,15 @@ internal sealed class CombatEvent
     public string Label { get; init; } = string.Empty;
 
     /// <summary>
+    /// False when the label is a word such as "MP" or "Regen" rather than a skill or status name, so the
+    /// "Hide skill names" option leaves it alone.
+    /// </summary>
+    public bool LabelIsSkill { get; init; } = true;
+
+    /// <summary>True for a weapon auto-attack (not a damage-over-time tick).</summary>
+    public bool IsAutoAttack { get; init; }
+
+    /// <summary>
     /// The plain action or status name when the label puts a word or sign in front of it, such as a miss or a buff.
     /// The Filters page matches on this. Null when the label is the plain name.
     /// </summary>

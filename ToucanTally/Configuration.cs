@@ -44,6 +44,18 @@ public enum IconSide
     Right,
 }
 
+public enum AutoAttackDisplay
+{
+    /// <summary>Like every other hit: icon, number and name.</summary>
+    Normal,
+
+    /// <summary>Only the number. No icon and no name.</summary>
+    Plain,
+
+    /// <summary>Not shown at all.</summary>
+    Hidden,
+}
+
 public enum NumberFormat
 {
     Full,
@@ -75,6 +87,12 @@ public class TextStyle
     /// zooms down to normal size. 1 means no zoom.
     /// </summary>
     public float IntroScale { get; set; } = 1.0f;
+
+    /// <summary>
+    /// Only for the Static animation. How much bigger the text grows while it fades out (0.3 = 30%). 0 means it
+    /// just fades.
+    /// </summary>
+    public float FadeGrow { get; set; } = 0.3f;
 }
 
 [Serializable]
@@ -96,6 +114,13 @@ public class ScrollAreaConfig
     public bool ShowIcons { get; set; } = true;
     public IconSide IconSide { get; set; } = IconSide.Left;
     public float IconAlpha { get; set; } = 1.0f;
+
+    /// <summary>
+    /// Only for Static text moving up or down. Off: the first text appears in the middle of the box and the next ones
+    /// follow in the box's direction. On: the first text is at the edge the stack grows away from (the bottom when
+    /// moving up, the top when moving down), so the whole box height is used.
+    /// </summary>
+    public bool StackFromEdge { get; set; }
 
     public TextStyle Normal { get; set; } = new();
     public TextStyle Sticky { get; set; } = new() { FontSize = 40, Outline = Outline.Thick, Animation = AnimationStyle.Static, TravelSeconds = 2.5f, IntroScale = 3.0f };
@@ -146,6 +171,21 @@ public class Configuration : IPluginConfiguration
     public bool HideFullOverheals { get; set; } = true;
     public bool ShowOverhealAmount { get; set; }
     public bool ShortThrottleText { get; set; }
+
+    /// <summary>Hides the skill or status name on lines that have an amount ("12,345" instead of "12,345 Heavy Swing").</summary>
+    public bool HideSkillNames { get; set; }
+
+    /// <summary>Hides the skill icon on every line in every box, whatever the box's own "Show icons" says.</summary>
+    public bool HideIcons { get; set; }
+
+    /// <summary>
+    /// Hides the words the Modifiers page adds after the name ("Crit", "DH", "Blocked"...). The number is still
+    /// coloured and the text still sticky as set there.
+    /// </summary>
+    public bool HideModifierText { get; set; }
+
+    /// <summary>How auto-attacks are shown. Their icon is the same for every weapon, so plain numbers read better.</summary>
+    public AutoAttackDisplay AutoAttacks { get; set; } = AutoAttackDisplay.Normal;
     public bool MergeAoe { get; set; } = true;
     public float AoeMergeSeconds { get; set; } = 0.3f;
 

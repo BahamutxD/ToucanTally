@@ -4,6 +4,13 @@ using System.Numerics;
 namespace ToucanTally.Rendering;
 
 /// <summary>
+/// Where a text is drawn. <paramref name="X"/> is the centre of the text when it moves left or right, and null when it
+/// moves up or down. In that case the box's alignment decides the starting X and <paramref name="Sideways"/> is how far
+/// the animation has pushed the text away from it (negative is left, positive is right).
+/// </summary>
+internal readonly record struct Placement(float? X, float Sideways, float Y);
+
+/// <summary>
 /// Works out where a piece of combat text (for example "12,345 Heavy Swing") is drawn while it moves through its
 /// box on screen. 
 /// </summary>
@@ -19,7 +26,7 @@ internal static class Animations
     /// <paramref name="index"/> counts up by one for every new text and gives Sprinkler its fan-out angle.
     /// X is null for Straight up or down movement; then the box's left, centre or right alignment decides X.
     /// </summary>
-    public static (float? X, float Y) Position(TextStyle style, float progress, int side, int index, float width, float height, float lineHeight)
+    public static Placement Position(TextStyle style, float progress, int side, int index, float width, float height, float lineHeight)
     {
         var t = Math.Clamp(progress, 0f, 1f);
         var forward = Forward(style.Direction);
@@ -33,7 +40,7 @@ internal static class Animations
             {
                 // Moves in a straight line from one edge of the box to the other.
                 var p = start + forward * travel * t;
-                return (IsVertical(style.Direction) ? null : p.X, p.Y);
+                return Make(style.Direction, p, width);
             }
 
             case AnimationStyle.Parabola:
@@ -41,7 +48,7 @@ internal static class Animations
                 // Moves forward while curving out to one side and back, like a thrown ball.
                 var bulge = MathF.Sin(t * MathF.PI) * Perpendicular(style.Direction, width, height) / 2f;
                 var p = start + forward * travel * t + sideways * bulge * side;
-                return (p.X, p.Y);
+                return Make(style.Direction, p, width);
             }
 
             case AnimationStyle.Angled:
@@ -49,7 +56,7 @@ internal static class Animations
                 // Moves forward while drifting steadily to one side.
                 var drift = t * Perpendicular(style.Direction, width, height) / 2f;
                 var p = start + forward * travel * t + sideways * drift * side;
-                return (p.X, p.Y);
+                return Make(style.Direction, p, width);
             }
 
             case AnimationStyle.Sprinkler:
@@ -59,12 +66,13 @@ internal static class Animations
                 var angle = -SprinklerSpread / 2f + SprinklerSpread * step / (SprinklerSteps - 1);
                 var dir = Rotate(forward, angle);
                 var p = start + dir * travel * t;
-                return (p.X, p.Y);
+                return Make(style.Direction, p, width);
             }
 
             default:
-                // Static: stays in the middle of the box.
-                return (width / 2f, (height - lineHeight) / 2f);
+                // Static: stays exactly where it appears, in the middle of the box.
+                // Moving up or down: X is left to the box's alignment. Moving sideways: the middle of the box.
+                return new Placement(IsVertical(style.Direction) ? null : width / 2f, 0f, (height - lineHeight) / 2f);
         }
     }
 
@@ -90,6 +98,21 @@ internal static class Animations
             Direction.Left => new Vector2(width, (height - lineHeight) / 2f),
             _ => new Vector2(0, (height - lineHeight) / 2f),
         };
+    }
+
+    /// <summary>Splits a position into the pieces <see cref="Placement"/> describes.</summary>
+    private static Placement Make(Direction direction, Vector2 p, float width)
+    {
+        return IsVertical(direction) ? new Placement(null, p.X - width / 2f, p.Y) : new Placement(p.X, 0f, p.Y);
+    }
+
+    /// <summary>
+    /// Sprinkler texts travel further than the box is tall because they move at an angle, so they need to be
+    /// started a bit later to not overlap. This is how much later (1 means no change).
+    /// </summary>
+    public static float SpacingFactor(TextStyle style)
+    {
+        return style.Animation == AnimationStyle.Sprinkler ? 1f / MathF.Cos(SprinklerSpread / 2f) : 1f;
     }
 
     private static bool IsVertical(Direction direction)

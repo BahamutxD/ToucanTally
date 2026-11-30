@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.GameFonts;
@@ -33,11 +34,23 @@ internal sealed class ScrollAreaRuntime
         /// <summary>0 when the text appears, 1 when it is removed.</summary>
         public float Progress;
 
-        /// <summary>Sticky text only: 0 is the newest text in the middle, older ones are pushed out one slot at a time.</summary>
-        public float Slot;
+        /// <summary>
+        /// Static text only: which place in the box the text sits in. 0 is the middle, 1 is one step further in the
+        /// box's direction, and so on. A text keeps its slot until it is gone and never moves.
+        /// </summary>
+        public int Slot;
 
-        /// <summary>Sticky text only: where the text is drawn right now. It glides toward <see cref="Slot"/> instead of jumping.</summary>
-        public float ShownSlot;
+        /// <summary>
+        /// Static text moving up or down: where the text sits in the box (distance from the top), worked out once when
+        /// it appears and never changed after that.
+        /// </summary>
+        public float StackY;
+
+        /// <summary>Static text moving up or down: how much height the text takes up, so later texts can stay clear of it.</summary>
+        public float Height;
+
+        /// <summary>How wide the text was the last time it was drawn, at its normal size. Used to space texts that move sideways.</summary>
+        public float Width;
     }
 
     private sealed class Stream
@@ -50,8 +63,8 @@ internal sealed class ScrollAreaRuntime
     /// <summary>At most this many texts wait for room. In a big burst the oldest waiting text is dropped.</summary>
     private const int MaxPending = 12;
 
-    /// <summary>At most this many sticky texts on screen at once. A new one pushes the oldest off.</summary>
-    private const int MaxStatic = 3;
+    /// <summary>Static texts moving left or right only get this many places, as texts are wide.</summary>
+    private const int MaxStaticSideways = 2;
 
     /// <summary>Text starts fading out after 70% of its time on screen.</summary>
     private const float FadeStart = 0.7f;
@@ -62,11 +75,8 @@ internal sealed class ScrollAreaRuntime
     /// <summary>Standard "ease out back" constant. It makes the zoom-in overshoot slightly and settle.</summary>
     private const float BackOvershoot = 2.70158f;
 
-    /// <summary>Sticky text grows by 30% while it fades out.</summary>
-    private const float DissolveGrow = 0.3f;
-
-    /// <summary>How quickly sticky text glides to its new slot. Higher is faster.</summary>
-    private const float SlotEase = 12f;
+    /// <summary>Extra room kept between two texts, as a fraction of the text size.</summary>
+    private const float Gap = 0.2f;
 
     private const float IconGap = 4f;
     private const float LineSpacing = 1.2f;
@@ -74,8 +84,20 @@ internal sealed class ScrollAreaRuntime
     /// <summary>The name shown under the main text is 80% of the main text's size.</summary>
     private const float SubLineScale = 0.8f;
 
+    /// <summary>
+    /// Where the last static text went. Normal and sticky text share it, so every new text takes the next place in the
+    /// box whichever kind it is.
+    /// </summary>
+    private sealed class StackState
+    {
+        public bool Valid;
+        public float LastY;
+        public float LastHeight;
+    }
+
     private readonly Stream normal = new();
     private readonly Stream sticky = new();
+    private readonly StackState stack = new();
 
     /// <summary>Queues a new text for this box. It appears as soon as there is room.</summary>
     public void Add(ComposedLine line)
@@ -93,11 +115,17 @@ internal sealed class ScrollAreaRuntime
     public void Draw(ScrollAreaConfig area, Configuration configuration, FontService fonts, ImDrawListPtr drawList, Vector2 viewportPos, Vector2 viewportSize, float deltaSeconds)
     {
         var origin = viewportPos + new Vector2(area.X * viewportSize.X, area.Y * viewportSize.Y);
-        DrawStream(normal, area, area.Normal, configuration, fonts, drawList, origin, deltaSeconds);
-        DrawStream(sticky, area, area.Sticky, configuration, fonts, drawList, origin, deltaSeconds);
+        DrawStream(normal, sticky, stack, area, area.Normal, configuration, fonts, drawList, origin, deltaSeconds);
+        DrawStream(sticky, normal, stack, area, area.Sticky, configuration, fonts, drawList, origin, deltaSeconds);
+
+        // Once the box is empty the next text starts from the beginning of the stack again.
+        if (normal.Lines.Count == 0 && sticky.Lines.Count == 0)
+        {
+            stack.Valid = false;
+        }
     }
 
-    private static void DrawStream(Stream stream, ScrollAreaConfig area, TextStyle style, Configuration configuration, FontService fonts, ImDrawListPtr drawList, Vector2 origin, float deltaSeconds)
+    private static void DrawStream(Stream stream, Stream other, StackState stack, ScrollAreaConfig area, TextStyle style, Configuration configuration, FontService fonts, ImDrawListPtr drawList, Vector2 origin, float deltaSeconds)
     {
         // "Use master font" on: take the font from the General page instead of this box's own setting.
         var font = style.InheritFont ? configuration.Master.Font : style.Font;
@@ -106,7 +134,10 @@ internal sealed class ScrollAreaRuntime
         var lineHeight = baseSize * LineSpacing;
         var isStatic = style.Animation == AnimationStyle.Static;
 
-        Advance(stream, style, lineHeight, area.Height, deltaSeconds);
+        Advance(stream, other, stack, style, area.StackFromEdge, baseSize, lineHeight, area.Width, area.Height, deltaSeconds);
+
+        // Static texts moving left or right sit in a few fixed places across the box.
+        var slotStep = area.Width / MaxStaticSideways;
 
         foreach (var line in stream.Lines)
         {
@@ -114,11 +145,13 @@ internal sealed class ScrollAreaRuntime
             var drawSize = restSize;
             var atlasSize = restSize;
             var alpha = line.Progress < FadeStart ? 1f : 1f - (line.Progress - FadeStart) / (1f - FadeStart);
-            var (x, y) = Animations.Position(style, line.Progress, line.Side, line.Index, area.Width, area.Height, lineHeight);
+            var placement = Animations.Position(style, line.Progress, line.Side, line.Index, area.Width, area.Height, lineHeight);
+            var x = placement.X;
+            var y = placement.Y;
 
             if (isStatic)
             {
-                var (scale, introAlpha) = Impact(line.Progress, style.IntroScale);
+                var (scale, introAlpha) = Impact(line.Progress, style.IntroScale, style.FadeGrow);
                 drawSize = restSize * scale;
 
                 // Load the font once at the biggest size the zoom reaches and shrink it while drawing. Asking for a
@@ -126,20 +159,28 @@ internal sealed class ScrollAreaRuntime
                 atlasSize = restSize * MathF.Max(1f, style.IntroScale);
                 alpha *= introAlpha;
 
-                // Older sticky texts sit one text-height further from the middle per slot, upward unless the box moves down.
-                var away = style.Direction == Direction.Down ? 1f : -1f;
-                y += away * line.ShownSlot * lineHeight - (drawSize - restSize) / 2f;
+                // Up and down: the text stays at the height it got when it appeared. Left and right: its fixed place.
+                switch (style.Direction)
+                {
+                    case Direction.Left: x -= line.Slot * slotStep; break;
+                    case Direction.Right: x += line.Slot * slotStep; break;
+                    default: y = line.StackY; break;
+                }
+
+                y -= (drawSize - restSize) / 2f;
             }
 
-            DrawLine(line.Content, area, font, atlasSize, drawSize, outline, fonts, drawList, origin, x, y, alpha);
+            var width = DrawLine(line.Content, area, font, atlasSize, drawSize, outline, fonts, drawList, origin, x, placement.Sideways, y, alpha);
+            line.Width = drawSize > 0 ? width * restSize / drawSize : width;
         }
     }
 
     /// <summary>
-    /// Size and see-through amount of a sticky text over its life. It starts big and zooms down to normal size with
-    /// a small bounce, stays still, then grows a little while it fades out.
+    /// Size and see-through amount of a static text over its life. It starts big and zooms down to normal size with
+    /// a small bounce, stays still, then grows a little while it fades out. Zoom-in size 1 turns the zoom off and
+    /// grow while fading 0 turns the growing off.
     /// </summary>
-    private static (float Scale, float Alpha) Impact(float progress, float introScale)
+    private static (float Scale, float Alpha) Impact(float progress, float introScale, float fadeGrow)
     {
         if (progress < IntroEnd)
         {
@@ -152,7 +193,7 @@ internal sealed class ScrollAreaRuntime
         if (progress > FadeStart)
         {
             var u = (progress - FadeStart) / (1f - FadeStart);
-            return (1f + DissolveGrow * u, 1f);
+            return (1f + fadeGrow * u, 1f);
         }
 
         return (1f, 1f);
@@ -160,16 +201,15 @@ internal sealed class ScrollAreaRuntime
 
     /// <summary>
     /// Moves every text forward by the time since the last frame and removes the ones that are done. Then lets
-    /// waiting texts in. Sticky texts come in straight away in the middle slot. Normal texts come in once the one
+    /// waiting texts in. Static texts come in straight away in a free place. Moving texts come in once the one
     /// before has moved far enough that they will not overlap.
     /// </summary>
-    private static void Advance(Stream stream, TextStyle style, float lineHeight, float height, float deltaSeconds)
+    private static void Advance(Stream stream, Stream other, StackState stack, TextStyle style, bool fromEdge, float baseSize, float lineHeight, float width, float height, float deltaSeconds)
     {
         for (var i = stream.Lines.Count - 1; i >= 0; i--)
         {
             var line = stream.Lines[i];
             line.Progress += deltaSeconds / style.TravelSeconds;
-            line.ShownSlot += (line.Slot - line.ShownSlot) * MathF.Min(1f, deltaSeconds * SlotEase);
             if (line.Progress >= 1f)
             {
                 stream.Lines.RemoveAt(i);
@@ -178,21 +218,42 @@ internal sealed class ScrollAreaRuntime
 
         if (style.Animation == AnimationStyle.Static)
         {
+            var sideways = style.Direction is Direction.Left or Direction.Right;
             while (stream.Pending.Count > 0)
             {
-                foreach (var line in stream.Lines)
+                var content = stream.Pending.Dequeue();
+                if (!sideways)
                 {
-                    line.Slot += 1;
+                    var y = PlaceStatic(stream, other, stack, style, fromEdge, content, baseSize, lineHeight, height);
+                    stream.Lines.Add(new Line { Content = content, Side = 1, Index = stream.Counter++, StackY = y, Height = RowsHeight(content, baseSize) });
+                    continue;
                 }
 
-                stream.Lines.RemoveAll(l => l.Slot >= MaxStatic);
-                stream.Lines.Add(new Line { Content = stream.Pending.Dequeue(), Side = 1, Index = stream.Counter++ });
+                var taken = new bool[MaxStaticSideways];
+                foreach (var line in stream.Lines)
+                {
+                    if (line.Slot >= 0 && line.Slot < MaxStaticSideways)
+                    {
+                        taken[line.Slot] = true;
+                    }
+                }
+
+                var slot = Array.IndexOf(taken, false);
+                if (slot < 0)
+                {
+                    // Every place is taken: the oldest text makes room by leaving. The others stay where they are.
+                    var oldest = stream.Lines.MaxBy(l => l.Progress)!;
+                    slot = oldest.Slot;
+                    stream.Lines.Remove(oldest);
+                }
+
+                stream.Lines.Add(new Line { Content = content, Side = 1, Index = stream.Counter++, Slot = slot });
             }
 
             return;
         }
 
-        while (stream.Pending.Count > 0 && (stream.Lines.Count == 0 || stream.Lines[^1].Progress >= Spacing(stream.Lines[^1], lineHeight, height)))
+        while (stream.Pending.Count > 0 && HasRoom(stream, style, baseSize, stream.Pending.Peek(), width, height, lineHeight))
         {
             var index = stream.Counter++;
             var side = style.Alternate ? (index % 2 == 0 ? 1 : -1) : 1;
@@ -201,13 +262,87 @@ internal sealed class ScrollAreaRuntime
     }
 
     /// <summary>
-    /// How far the last text must have moved before the next one may start, so they do not overlap. A text with a
-    /// name shown under it needs more room.
+    /// Static text moving up or down: picks the height in the box for a new text. The first text goes where the stack
+    /// begins (the middle of the box, or its edge). Every next text goes one step further in the box's direction, so
+    /// they always follow the same order. When the end of the box is reached the stack starts over from the beginning,
+    /// and any text still left there (the oldest) leaves. Texts that are already shown never move.
     /// </summary>
-    private static float Spacing(Line last, float lineHeight, float height)
+    private static float PlaceStatic(Stream own, Stream other, StackState stack, TextStyle style, bool fromEdge, ComposedLine content, float baseSize, float lineHeight, float height)
     {
-        var rows = last.Content.SubLine == null ? 1f : 1f + SubLineScale;
-        return lineHeight * rows / height;
+        var up = style.Direction != Direction.Down;
+        var h = RowsHeight(content, baseSize);
+        var gap = baseSize * Gap;
+        var start = fromEdge ? (up ? MathF.Max(0f, height - h) : 0f) : (height - lineHeight) / 2f;
+
+        var y = start;
+        if (stack.Valid)
+        {
+            y = up ? stack.LastY - h - gap : stack.LastY + stack.LastHeight + gap;
+            var fits = up ? y >= 0f : y + h <= height;
+            if (!fits)
+            {
+                y = start;
+            }
+        }
+
+        // Whatever is still shown in that spot is older, so it makes room by leaving.
+        own.Lines.RemoveAll(l => Covers(l, y, h, gap));
+        other.Lines.RemoveAll(l => Covers(l, y, h, gap));
+
+        stack.Valid = true;
+        stack.LastY = y;
+        stack.LastHeight = h;
+        return y;
+    }
+
+    private static bool Covers(Line line, float y, float h, float gap)
+    {
+        return line.Height > 0f && y < line.StackY + line.Height + gap && line.StackY < y + h + gap;
+    }
+
+    /// <summary>
+    /// True when the next text can start without touching the one before it. Texts moving up or down need the height
+    /// of a text (more when a name is shown under it). Texts moving left or right need the width of a text.
+    /// The distance a text has moved is its progress times the length of its path, so that is what is compared.
+    /// </summary>
+    private static bool HasRoom(Stream stream, TextStyle style, float baseSize, ComposedLine next, float width, float height, float lineHeight)
+    {
+        if (stream.Lines.Count == 0)
+        {
+            return true;
+        }
+
+        var last = stream.Lines[^1];
+        float needed;
+        float travel;
+
+        if (style.Direction is Direction.Left or Direction.Right)
+        {
+            // The width is only known once the text has been drawn once.
+            if (last.Width <= 0f)
+            {
+                return false;
+            }
+
+            needed = last.Width + baseSize * Gap;
+            travel = width;
+        }
+        else
+        {
+            // Look at both texts: when moving up the older one is in the way, when moving down it is the newer one.
+            needed = MathF.Max(RowsHeight(last.Content, baseSize), RowsHeight(next, baseSize)) + baseSize * Gap;
+            travel = height - lineHeight;
+        }
+
+        var progressNeeded = needed * Animations.SpacingFactor(style) / MathF.Max(travel, 1f);
+        return last.Progress >= progressNeeded;
+    }
+
+    /// <summary>How tall a text is: one row, plus the smaller name row when it has one.</summary>
+    private static float RowsHeight(ComposedLine line, float baseSize)
+    {
+        var size = line.FontSize ?? baseSize;
+        return size * (line.SubLine == null ? 1f : 1f + SubLineScale);
     }
 
     /// <summary>
@@ -215,7 +350,7 @@ internal sealed class ScrollAreaRuntime
     /// The horizontal position comes from the animation, or from the box's alignment setting when the text moves
     /// straight up or down.
     /// </summary>
-    private static void DrawLine(ComposedLine content, ScrollAreaConfig area, GameFontFamily family, float atlasSize, float drawSize, Outline outline, FontService fonts, ImDrawListPtr drawList, Vector2 origin, float? centerX, float y, float alpha)
+    private static float DrawLine(ComposedLine content, ScrollAreaConfig area, GameFontFamily family, float atlasSize, float drawSize, Outline outline, FontService fonts, ImDrawListPtr drawList, Vector2 origin, float? centerX, float sideways, float y, float alpha)
     {
         var handle = fonts.Get(family, atlasSize);
         using var pushed = handle?.Push();
@@ -229,7 +364,7 @@ internal sealed class ScrollAreaRuntime
             textWidth += ImGui.CalcTextSize(segment.Text).X * scale;
         }
 
-        var iconSize = content.IconId != 0 && area.ShowIcons ? drawSize : 0f;
+        var iconSize = content.IconId != 0 && area.ShowIcons && !content.HideIcon ? drawSize : 0f;
         var iconSpace = iconSize > 0 ? iconSize + IconGap : 0f;
         var totalWidth = textWidth + iconSpace;
 
@@ -240,11 +375,15 @@ internal sealed class ScrollAreaRuntime
         }
         else
         {
+            // The box's alignment decides where the text sits. Curving animations push it sideways from there, but
+            // only into the room that is left in the box: toward the inside when aligned left or right, both ways
+            // when centred.
+            var room = MathF.Max(0f, area.Width - totalWidth);
             x = area.Align switch
             {
-                TextAlign.Center => origin.X + (area.Width - totalWidth) / 2f,
-                TextAlign.Right => origin.X + area.Width - totalWidth,
-                _ => origin.X,
+                TextAlign.Center => origin.X + room / 2f + Math.Clamp(sideways, -room / 2f, room / 2f),
+                TextAlign.Right => origin.X + room - Math.Clamp(MathF.Abs(sideways), 0f, room),
+                _ => origin.X + Math.Clamp(MathF.Abs(sideways), 0f, room),
             };
         }
 
@@ -283,6 +422,8 @@ internal sealed class ScrollAreaRuntime
             var subSize = drawSize * SubLineScale;
             DrawSegment(drawList, font, subSize, new Vector2(textX, top + drawSize), subLine, alpha, outlineOffset * SubLineScale, outlineColor);
         }
+
+        return totalWidth;
     }
 
     /// <summary>

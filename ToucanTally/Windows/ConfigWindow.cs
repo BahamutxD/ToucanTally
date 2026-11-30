@@ -215,6 +215,48 @@ internal sealed class ConfigWindow : Window
             changed = true;
         }
 
+        var hideSkills = configuration.HideSkillNames;
+        if (ImGui.Checkbox("Hide skill names (numbers only)", ref hideSkills))
+        {
+            configuration.HideSkillNames = hideSkills;
+            changed = true;
+        }
+
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip("Only affects lines that have a number. Buffs, casts and misses keep their name,\notherwise there would be nothing left to show.");
+        }
+
+        var hideIcons = configuration.HideIcons;
+        if (ImGui.Checkbox("Hide skill icons", ref hideIcons))
+        {
+            configuration.HideIcons = hideIcons;
+            changed = true;
+        }
+
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip("Hides the icon on every line, in every box.");
+        }
+
+        var hideModifierText = configuration.HideModifierText;
+        if (ImGui.Checkbox("Hide Crit / DH / Blocked... words", ref hideModifierText))
+        {
+            configuration.HideModifierText = hideModifierText;
+            changed = true;
+        }
+
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip("Hides the word the Modifiers page adds after the name.\nNumber colour and sticky behaviour from the Modifiers page still apply.");
+        }
+
+        changed |= EnumCombo("Auto-attacks", configuration.AutoAttacks, m => configuration.AutoAttacks = m);
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip("Normal: icon, number and name.\nPlain: only the number, no icon and no name.\nHidden: auto-attacks are not shown.");
+        }
+
         var byRole = configuration.ColorNamesByRole;
         if (ImGui.Checkbox("Colour player names by role", ref byRole))
         {
@@ -346,6 +388,18 @@ internal sealed class ConfigWindow : Window
 
         changed |= EnumCombo("Text alignment", area.Align, a => area.Align = a);
 
+        var fromEdge = area.StackFromEdge;
+        if (ImGui.Checkbox("Static text: stack from the edge of the box", ref fromEdge))
+        {
+            area.StackFromEdge = fromEdge;
+            changed = true;
+        }
+
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip("Only for Static text moving up or down.\nOff: the first text appears in the middle of the box and the next ones follow in the box's direction.\nOn: the first text is at the bottom (Up) or top (Down), so the whole box height is used.\nNormal and sticky text share the same stack. Texts never move once shown.");
+        }
+
         var showIcons = area.ShowIcons;
         if (ImGui.Checkbox("Show icons", ref showIcons))
         {
@@ -410,11 +464,19 @@ internal sealed class ConfigWindow : Window
         changed |= EnumCombo("Animation", style.Animation, a => style.Animation = a);
         changed |= EnumCombo("Direction", style.Direction, d => style.Direction = d);
 
-        var alternate = style.Alternate;
-        if (ImGui.Checkbox("Alternate sides", ref alternate))
+        if (style.Animation is AnimationStyle.Parabola or AnimationStyle.Angled)
         {
-            style.Alternate = alternate;
-            changed = true;
+            var alternate = style.Alternate;
+            if (ImGui.Checkbox("Alternate sides", ref alternate))
+            {
+                style.Alternate = alternate;
+                changed = true;
+            }
+
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.SetTooltip("Every other text curves the opposite way (left, then right, then left...).\nOff: every text curves the same way.");
+            }
         }
 
         var travel = style.TravelSeconds;
@@ -431,6 +493,23 @@ internal sealed class ConfigWindow : Window
             {
                 style.IntroScale = intro;
                 changed = true;
+            }
+
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.SetTooltip("How many times bigger the text starts before shrinking to normal size.\n1.0x = no zoom, the text just appears.");
+            }
+
+            var grow = style.FadeGrow;
+            if (ImGui.SliderFloat("Grow while fading", ref grow, 0f, 1f, "%.2f"))
+            {
+                style.FadeGrow = grow;
+                changed = true;
+            }
+
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.SetTooltip("How much bigger the text gets while it fades out. 0 = it only fades.");
             }
         }
 
