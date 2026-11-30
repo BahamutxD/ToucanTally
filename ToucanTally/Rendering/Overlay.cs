@@ -34,6 +34,26 @@ internal sealed class Overlay : IDisposable
     private readonly List<CombatEvent> ready = new();
     private readonly Preview preview = new();
 
+    private const float SnapReachPixels = 8f;
+
+    private enum GrabState
+    {
+        None,
+        Pending,
+        Moving,
+        Resizing,
+    }
+
+    private readonly List<float> snapEdgesX = new();
+    private readonly List<float> snapEdgesY = new();
+    private readonly List<float> snapCentresX = new();
+    private readonly List<float> snapCentresY = new();
+    private GrabState grab;
+    private Guid grabbedArea;
+    private Vector2 grabOffset;
+    private Vector2 grabPos;
+    private Vector2 grabSize;
+
     public bool MoveMode;
     public bool PreviewMode;
 
@@ -198,26 +218,60 @@ internal sealed class Overlay : IDisposable
     /// </summary>
     private void DrawMoveBoxes(Configuration configuration, Vector2 viewportPos, Vector2 viewportSize)
     {
+        var io = ImGui.GetIO();
+        if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
+        {
+            grab = GrabState.None;
+        }
+
         var changed = false;
         foreach (var area in configuration.Areas)
         {
             var titleHeight = ImGui.GetFrameHeight();
-            ImGui.SetNextWindowPos(viewportPos + new Vector2(area.X * viewportSize.X, area.Y * viewportSize.Y - titleHeight), ImGuiCond.Appearing);
-            ImGui.SetNextWindowSize(new Vector2(area.Width, area.Height + titleHeight), ImGuiCond.Appearing);
+            var titleOffset = new Vector2(0, titleHeight);
+            ImGui.SetNextWindowPos(viewportPos + new Vector2(area.X * viewportSize.X, area.Y * viewportSize.Y) - titleOffset, ImGuiCond.Appearing);
+            ImGui.SetNextWindowSize(new Vector2(area.Width, area.Height) + titleOffset, ImGuiCond.Appearing);
+
+            if (grab == GrabState.Moving && grabbedArea == area.Id)
+            {
+                var boxSize = grabSize - titleOffset;
+                var boxPos = io.MousePos - grabOffset + titleOffset;
+                CollectSnapTargets(configuration, area, viewportPos, viewportSize);
+                if (configuration.SnapAreas && !io.KeyShift)
+                {
+                    var reach = SnapReachPixels * ImGuiHelpers.GlobalScale;
+                    boxPos.X += SnapOffset(boxPos.X, boxSize.X, snapEdgesX, snapCentresX, reach);
+                    boxPos.Y += SnapOffset(boxPos.Y, boxSize.Y, snapEdgesY, snapCentresY, reach);
+                }
+
+                // ImGui places windows on whole pixels.
+                boxPos = new Vector2(MathF.Floor(boxPos.X), MathF.Floor(boxPos.Y));
+                ImGui.SetNextWindowPos(boxPos - titleOffset, ImGuiCond.Always);
+                DrawGuides(boxPos, boxSize, viewportPos, viewportSize);
+            }
+
             ImGui.SetNextWindowBgAlpha(0.35f);
             try
             {
                 if (ImGui.Begin($"{area.Name}##move{area.Id}", MoveBoxFlags))
                 {
                     ImGui.TextDisabled("Drag to move. Drag the corner to resize.");
-                    var pos = ImGui.GetWindowPos() + new Vector2(0, titleHeight);
-                    var size = ImGui.GetWindowSize() - new Vector2(0, titleHeight);
-                    var x = (pos.X - viewportPos.X) / viewportSize.X;
-                    var y = (pos.Y - viewportPos.Y) / viewportSize.Y;
-                    if (MathF.Abs(x - area.X) > 0.0005f || MathF.Abs(y - area.Y) > 0.0005f || MathF.Abs(size.X - area.Width) > 0.5f || MathF.Abs(size.Y - area.Height) > 0.5f)
+                    if (configuration.SnapAreas)
                     {
-                        area.X = x;
-                        area.Y = y;
+                        ImGui.TextDisabled("Hold Shift to move without snapping.");
+                    }
+
+                    var windowPos = ImGui.GetWindowPos();
+                    var windowSize = ImGui.GetWindowSize();
+                    TrackGrab(area, windowPos, windowSize, io.MousePos);
+
+                    var pos = windowPos + titleOffset;
+                    var size = windowSize - titleOffset;
+                    var savedPos = viewportPos + new Vector2(area.X * viewportSize.X, area.Y * viewportSize.Y);
+                    if (MathF.Abs(pos.X - savedPos.X) > 0.5f || MathF.Abs(pos.Y - savedPos.Y) > 0.5f || MathF.Abs(size.X - area.Width) > 0.5f || MathF.Abs(size.Y - area.Height) > 0.5f)
+                    {
+                        area.X = (pos.X - viewportPos.X) / viewportSize.X;
+                        area.Y = (pos.Y - viewportPos.Y) / viewportSize.Y;
                         area.Width = size.X;
                         area.Height = size.Y;
                         changed = true;
@@ -233,6 +287,137 @@ internal sealed class Overlay : IDisposable
         if (changed)
         {
             plugin.SaveConfiguration();
+        }
+    }
+
+    /// <summary>Tells a move from a resize, because only a moved window may be snapped.</summary>
+    private void TrackGrab(ScrollAreaConfig area, Vector2 windowPos, Vector2 windowSize, Vector2 mousePos)
+    {
+        if (grab == GrabState.None)
+        {
+            if (ImGui.IsMouseClicked(ImGuiMouseButton.Left) && ImGui.IsWindowHovered())
+            {
+                grab = GrabState.Pending;
+                grabbedArea = area.Id;
+                grabOffset = mousePos - windowPos;
+                grabPos = windowPos;
+                grabSize = windowSize;
+            }
+
+            return;
+        }
+
+        if (grabbedArea != area.Id)
+        {
+            return;
+        }
+
+        if (windowSize != grabSize)
+        {
+            grab = GrabState.Resizing;
+        }
+        else if (grab == GrabState.Pending && windowPos != grabPos)
+        {
+            grab = GrabState.Moving;
+        }
+    }
+
+    private void CollectSnapTargets(Configuration configuration, ScrollAreaConfig moving, Vector2 viewportPos, Vector2 viewportSize)
+    {
+        snapEdgesX.Clear();
+        snapEdgesY.Clear();
+        snapCentresX.Clear();
+        snapCentresY.Clear();
+
+        AddTargets(viewportPos, viewportSize);
+        foreach (var other in configuration.Areas)
+        {
+            if (other.Id != moving.Id)
+            {
+                AddTargets(
+                    viewportPos + new Vector2(other.X * viewportSize.X, other.Y * viewportSize.Y),
+                    new Vector2(other.Width, other.Height));
+            }
+        }
+
+        void AddTargets(Vector2 pos, Vector2 size)
+        {
+            snapEdgesX.Add(pos.X);
+            snapEdgesX.Add(pos.X + size.X);
+            snapCentresX.Add(pos.X + size.X / 2);
+            snapEdgesY.Add(pos.Y);
+            snapEdgesY.Add(pos.Y + size.Y);
+            snapCentresY.Add(pos.Y + size.Y / 2);
+        }
+    }
+
+    private static float SnapOffset(float start, float size, List<float> edges, List<float> centres, float reach)
+    {
+        var best = 0f;
+        var bestDistance = reach;
+        Consider(start, edges);
+        Consider(start + size, edges);
+        Consider(start + size / 2, centres);
+        return best;
+
+        void Consider(float value, List<float> targets)
+        {
+            foreach (var target in targets)
+            {
+                var distance = MathF.Abs(target - value);
+                if (distance <= bestDistance)
+                {
+                    bestDistance = distance;
+                    best = target - value;
+                }
+            }
+        }
+    }
+
+    /// <summary>Faint lines out of each edge of the dragged box, bright where it lines up with a target.</summary>
+    private void DrawGuides(Vector2 boxPos, Vector2 boxSize, Vector2 viewportPos, Vector2 viewportSize)
+    {
+        var drawList = ImGui.GetForegroundDrawList(ImGuiHelpers.MainViewport);
+        var faint = ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.25f));
+        var bright = ImGui.GetColorU32(new Vector4(1f, 0.8f, 0.2f, 0.9f));
+        var viewportEnd = viewportPos + viewportSize;
+
+        Vertical(boxPos.X, snapEdgesX, true);
+        Vertical(boxPos.X + boxSize.X, snapEdgesX, true);
+        Vertical(boxPos.X + boxSize.X / 2, snapCentresX, false);
+        Horizontal(boxPos.Y, snapEdgesY, true);
+        Horizontal(boxPos.Y + boxSize.Y, snapEdgesY, true);
+        Horizontal(boxPos.Y + boxSize.Y / 2, snapCentresY, false);
+
+        void Vertical(float x, List<float> targets, bool always)
+        {
+            var aligned = Aligned(x, targets);
+            if (aligned || always)
+            {
+                drawList.AddLine(new Vector2(x, viewportPos.Y), new Vector2(x, viewportEnd.Y), aligned ? bright : faint);
+            }
+        }
+
+        void Horizontal(float y, List<float> targets, bool always)
+        {
+            var aligned = Aligned(y, targets);
+            if (aligned || always)
+            {
+                drawList.AddLine(new Vector2(viewportPos.X, y), new Vector2(viewportEnd.X, y), aligned ? bright : faint);
+            }
+        }
+
+        static bool Aligned(float value, List<float> targets)
+        {
+            foreach (var target in targets)
+            {
+                if (MathF.Abs(target - value) < 1f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }

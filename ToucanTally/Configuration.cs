@@ -136,6 +136,7 @@ public class Configuration : IPluginConfiguration
     public int Version { get; set; } = 2;
 
     public bool HideNative { get; set; } = true;
+    public bool SnapAreas { get; set; } = true;
     public MasterStyle Master { get; set; } = new();
     public NumberFormat Numbers { get; set; } = NumberFormat.Full;
     public bool ColorNamesByRole { get; set; } = true;

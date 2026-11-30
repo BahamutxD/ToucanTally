@@ -32,7 +32,9 @@ for a moment over the scrolling text, and then fade out.
 ## Commands
 
 - `/toucan` opens the settings.
-- `/toucan move` shows the boxes so you can drag and resize them.
+- `/toucan move` shows the boxes so you can drag and resize them. A dragged box snaps to the edges and middle
+  of the other boxes and of the screen, and lines across the screen show what it lines up with. Hold Shift to
+  place it freely.
 - `/toucan debug` opens the debug window. You only need it when something looks wrong.
 
 ## Settings
