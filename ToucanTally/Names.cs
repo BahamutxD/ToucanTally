@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Dalamud.Game;
 using ActionType = FFXIVClientStructs.FFXIV.Client.Game.ActionType;
 using Lumina.Excel;
@@ -85,14 +86,57 @@ internal sealed class Names
         };
     }
 
+    /// <summary>
+    /// Icons in the game data that are only a blank placeholder: 405 is what almost every enemy attack and every
+    /// triggered effect uses, and 784 is another generic one. Showing them would only draw an empty default icon.
+    /// </summary>
+    private static readonly HashSet<uint> PlaceholderIcons = [405, 784];
+
+    /// <summary>
+    /// Triggered or delayed effects whose own row has no icon, mapped to the action the player knows them by.
+    /// Earthly Star's burst arrives as Stellar Burst / Stellar Explosion, and the Warrior's counter-attack as Retaliation.
+    /// </summary>
+    private static readonly Dictionary<uint, uint> IconAliases = new()
+    {
+        [7440] = 7439,
+        [7441] = 7439,
+        [8324] = 7439,
+        [44402] = 7439,
+        [44403] = 7439,
+        [44404] = 7439,
+        [18990] = 36923,
+    };
+
+    /// <summary>
+    /// The icon of an action or item, or 0 when there is no real one, so that no icon is drawn at all. Placeholder
+    /// icons count as unknown (unless the action is one of the aliases above, which borrow the icon of the action
+    /// they belong to). PvP actions have real icons and are left alone.
+    /// </summary>
     public uint ActionIcon(ActionType kind, uint id)
     {
-        return kind switch
+        switch (kind)
         {
-            ActionType.Action or ActionType.PvPAction => actions?.GetRowOrDefault(id)?.Icon ?? 0,
-            ActionType.Item => items?.GetRowOrDefault(id)?.Icon ?? 0,
-            _ => 0,
-        };
+            case ActionType.Action or ActionType.PvPAction:
+                var icon = actions?.GetRowOrDefault(id)?.Icon ?? 0;
+                if (icon != 0 && !PlaceholderIcons.Contains(icon))
+                {
+                    return icon;
+                }
+
+                if (IconAliases.TryGetValue(id, out var aliasId))
+                {
+                    var aliasIcon = actions?.GetRowOrDefault(aliasId)?.Icon ?? 0;
+                    return PlaceholderIcons.Contains(aliasIcon) ? 0 : aliasIcon;
+                }
+
+                return 0;
+
+            case ActionType.Item:
+                return items?.GetRowOrDefault(id)?.Icon ?? 0;
+
+            default:
+                return 0;
+        }
     }
 
     public bool IsAbility(uint actionId)
