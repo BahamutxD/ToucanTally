@@ -117,7 +117,7 @@ internal sealed class Names
         switch (kind)
         {
             case ActionType.Action or ActionType.PvPAction:
-                var icon = actions?.GetRowOrDefault(id)?.Icon ?? 0;
+                uint icon = actions?.GetRowOrDefault(id)?.Icon ?? 0;
                 if (icon != 0 && !PlaceholderIcons.Contains(icon))
                 {
                     return icon;
@@ -125,14 +125,14 @@ internal sealed class Names
 
                 if (IconAliases.TryGetValue(id, out var aliasId))
                 {
-                    var aliasIcon = actions?.GetRowOrDefault(aliasId)?.Icon ?? 0;
-                    return PlaceholderIcons.Contains(aliasIcon) ? 0 : aliasIcon;
+                    uint aliasIcon = actions?.GetRowOrDefault(aliasId)?.Icon ?? 0;
+                    return PlaceholderIcons.Contains(aliasIcon) ? 0u : aliasIcon;
                 }
 
                 return 0;
 
             case ActionType.Item:
-                return items?.GetRowOrDefault(id)?.Icon ?? 0;
+                return (uint)(items?.GetRowOrDefault(id)?.Icon ?? 0);
 
             default:
                 return 0;
