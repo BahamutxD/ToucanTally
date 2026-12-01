@@ -212,15 +212,20 @@ internal sealed unsafe class ActionEffectHook : IDisposable
             {
                 var statusId = effect.Value;
                 var beneficial = plugin.Names.IsBeneficial(statusId);
+
+                // A DoT comes from an action that hits for damage, or from a spell or weaponskill (some, such as
+                // Combust III, apply the DoT without an initial hit). Pure debuffs like Reprisal are abilities with no
+                // damage, so they are never taken for a DoT.
+                var dotLike = actionDealtDamage || plugin.Names.IsSpellOrWeaponskill(actionId);
                 if (plugin.EventLog.Enabled && casterId == localPlayerId)
                 {
-                    var kept = targetId == localPlayerId ? "on you" : actionDealtDamage && !beneficial ? "DoT" : beneficial && IsFriendly(target) ? "HoT" : "ignored";
-                    plugin.EventLog.Add("Status", $"{plugin.Names.Status(statusId)} on {targetId:X} by action {plugin.Names.Action(ActionType.Action, actionId)}: dealtDamage={actionDealtDamage} beneficial={beneficial} => {kept}");
+                    var kept = targetId == localPlayerId ? "on you" : dotLike && !beneficial ? "DoT" : beneficial && IsFriendly(target) ? "HoT" : "ignored";
+                    plugin.EventLog.Add("Status", $"{plugin.Names.Status(statusId)} on {targetId:X} by action {plugin.Names.Action(ActionType.Action, actionId)}: dealtDamage={actionDealtDamage} spellOrWs={plugin.Names.IsSpellOrWeaponskill(actionId)} beneficial={beneficial} => {kept}");
                 }
 
                 if (casterId == localPlayerId && targetId != localPlayerId)
                 {
-                    if (actionDealtDamage && !beneficial)
+                    if (dotLike && !beneficial)
                     {
                         plugin.StatusMemory.RememberDot(targetId, statusId, actionId);
                     }

@@ -9,6 +9,8 @@ namespace ToucanTally;
 /// <summary>Looks up the name and icon of a skill, status or item by its number in the game's data.</summary>
 internal sealed class Names
 {
+    private const uint SpellCategory = 2;
+    private const uint WeaponskillCategory = 3;
     private const uint AbilityCategory = 4;
 
     private const uint AddonResist = 719;
@@ -137,6 +139,16 @@ internal sealed class Names
             default:
                 return 0;
         }
+    }
+
+    /// <summary>
+    /// True for a spell or weaponskill. Damage-over-time effects are applied by these (some with no hit of their own,
+    /// such as Combust III), while pure debuffs such as Reprisal, Addle and Feint are abilities.
+    /// </summary>
+    public bool IsSpellOrWeaponskill(uint actionId)
+    {
+        var category = actions?.GetRowOrDefault(actionId)?.ActionCategory.RowId;
+        return category is SpellCategory or WeaponskillCategory;
     }
 
     public bool IsAbility(uint actionId)
