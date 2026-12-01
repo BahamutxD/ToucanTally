@@ -98,7 +98,10 @@ public sealed class Plugin : IDalamudPlugin
         StatusMemory = new StatusMemory();
         HealMemory = new HealMemory();
         HpTracker = new HpTracker();
-        EventBuilder = new EventBuilder(Names, StatusMemory, HealMemory, HpTracker);
+        EventBuilder = new EventBuilder(Names, StatusMemory, HealMemory, HpTracker)
+        {
+            Trace = message => EventLog.Add("Tick", message),
+        };
         Overlay = new Overlay(this);
         GameSettings = new GameSettings(EventLog);
         ScreenLogHook = new ScreenLogHook(this);

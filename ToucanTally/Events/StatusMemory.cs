@@ -43,19 +43,27 @@ internal sealed class StatusMemory
     /// <summary>The DoT of yours that is ticking on this enemy (status, and the action that applied it), or 0 when there is none.</summary>
     public (uint Status, uint Action) ActiveDot(uint targetId, uint localPlayerId)
     {
-        return dots.TryGetValue(targetId, out var list) ? Resolve(list, targetId, localPlayerId) : default;
+        return dots.TryGetValue(targetId, out var list) ? Resolve(list, targetId, 0) : default;
     }
 
     /// <summary>The HoT of yours that is ticking on this friendly target (status and action), or 0 when there is none.</summary>
     public (uint Status, uint Action) ActiveHot(uint targetId, uint localPlayerId)
     {
-        return hots.TryGetValue(targetId, out var list) ? Resolve(list, targetId, localPlayerId) : default;
+        return hots.TryGetValue(targetId, out var list) ? Resolve(list, targetId, 0) : default;
     }
 
     /// <summary>The heal-over-time status ticking on you, from anyone (status and action), or 0 when none is known.</summary>
     public (uint Status, uint Action) ActiveOnPlayer(uint localPlayerId)
     {
         return localPlayerId == 0 ? default : Resolve(onPlayer, localPlayerId, 0);
+    }
+
+    /// <summary>What is remembered for this target, for the debug log.</summary>
+    public string Describe(uint targetId)
+    {
+        string Format(Dictionary<uint, List<Entry>> map) =>
+            map.TryGetValue(targetId, out var list) ? string.Join(",", list.ConvertAll(e => e.StatusId.ToString())) : "-";
+        return $"dots=[{Format(dots)}] hots=[{Format(hots)}]";
     }
 
     private static List<Entry> ListFor(Dictionary<uint, List<Entry>> map, uint targetId)

@@ -130,21 +130,26 @@ internal sealed unsafe class ActionEffectHook : IDisposable
         // One action can hit several targets, for example an AoE. Each target gets its own short list of effects:
         // damage, a heal, a status applied, and so on.
         var targetCount = Math.Min((int)header->NumTargets, MaxTargets);
-        for (var i = 0; i < targetCount; i++)
-        {
-            var targetId = targetEntityIds[i].ObjectId;
-            var target = Plugin.ObjectTable.SearchByEntityId(targetId) as IBattleChara;
 
-            // A damage-over-time is applied by an action that also hits the target. A pure debuff such as Reprisal does
-            // not, and must never be mistaken for a DoT later on, so note first whether this target took damage.
-            var targetTookDamage = false;
+        // A damage-over-time is applied by an action that also deals damage. A pure debuff such as Reprisal does not,
+        // and must never be mistaken for a DoT later on, so note first whether this action did damage to anyone.
+        var actionDealtDamage = false;
+        for (var i = 0; i < targetCount && !actionDealtDamage; i++)
+        {
             foreach (var effect in effects[i].Effects)
             {
                 if ((EffectType)effect.Type is EffectType.Damage or EffectType.BlockedDamage or EffectType.ParriedDamage)
                 {
-                    targetTookDamage = true;
+                    actionDealtDamage = true;
+                    break;
                 }
             }
+        }
+
+        for (var i = 0; i < targetCount; i++)
+        {
+            var targetId = targetEntityIds[i].ObjectId;
+            var target = Plugin.ObjectTable.SearchByEntityId(targetId) as IBattleChara;
 
             foreach (var effect in effects[i].Effects)
             {
@@ -154,7 +159,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                     continue;
                 }
 
-                Track(effect, header->ActionId, targetId, target, casterEntityId, localPlayerId, casterIsYours, targetTookDamage);
+                Track(effect, header->ActionId, targetId, target, casterEntityId, localPlayerId, casterIsYours, actionDealtDamage);
             }
 
             LogTarget(i, targetId, effects[i]);
@@ -199,7 +204,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
     /// Takes notes from one effect: which status was put on whom (to name DoT and HoT ticks later), how much of a
     /// heal was overheal (the target's HP is still pre-heal at this point), and whether a hit was a killing blow.
     /// </summary>
-    private void Track(Effect effect, uint actionId, uint targetId, IBattleChara? target, uint casterId, uint localPlayerId, bool fromPlayer, bool targetTookDamage)
+    private void Track(Effect effect, uint actionId, uint targetId, IBattleChara? target, uint casterId, uint localPlayerId, bool fromPlayer, bool actionDealtDamage)
     {
         switch ((EffectType)effect.Type)
         {
@@ -209,7 +214,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                 var beneficial = plugin.Names.IsBeneficial(statusId);
                 if (casterId == localPlayerId && targetId != localPlayerId)
                 {
-                    if (targetTookDamage && !beneficial)
+                    if (actionDealtDamage && !beneficial)
                     {
                         plugin.StatusMemory.RememberDot(targetId, statusId, actionId);
                     }

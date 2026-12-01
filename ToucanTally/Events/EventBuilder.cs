@@ -18,6 +18,9 @@ internal sealed unsafe class EventBuilder
     private readonly HealMemory heals;
     private readonly HpTracker hp;
 
+    /// <summary>Optional debug output, set by the plugin so ticks that are dropped can be explained in the log.</summary>
+    public System.Action<string>? Trace { get; set; }
+
     public EventBuilder(Names names, StatusMemory statuses, HealMemory heals, HpTracker hp)
     {
         this.names = names;
@@ -126,6 +129,7 @@ internal sealed unsafe class EventBuilder
             var (statusId, appliedBy) = statuses.ActiveDot(EntityId(target), LocalPlayerId());
             if (statusId == 0)
             {
+                Trace?.Invoke($"DoT tick {amount} on {Name(target)} dropped, no DoT of yours remembered ({statuses.Describe(EntityId(target))})");
                 return null;
             }
 
