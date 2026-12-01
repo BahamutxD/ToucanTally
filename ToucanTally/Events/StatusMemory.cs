@@ -14,13 +14,15 @@ namespace ToucanTally.Events;
 /// - heal over time on others: beneficial statuses you put on a friendly target;
 /// - heal over time on you: beneficial statuses that landed on you (from anyone).
 ///
-/// A remembered status is only used while the target still has it (checked against the target's real status list),
-/// with a short grace period so the very last tick, which lands as the status expires, still gets its name.
+/// A remembered status is used while the target still has it (checked against the target's real status list), and
+/// otherwise for as long as an effect of that kind can last after it was last seen (a little over a minute), so a
+/// ticking effect is never lost just because the status list could not be read, and the very last tick, which lands
+/// as the status expires, still gets its name.
 /// </summary>
 internal sealed class StatusMemory
 {
     private const int MaxPerList = 8;
-    private const long GraceMs = 4000;
+    private const long GraceMs = 65_000;
     private const long ForgetMs = 120_000;
 
     private sealed class Entry

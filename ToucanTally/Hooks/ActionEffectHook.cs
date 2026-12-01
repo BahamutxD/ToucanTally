@@ -212,6 +212,12 @@ internal sealed unsafe class ActionEffectHook : IDisposable
             {
                 var statusId = effect.Value;
                 var beneficial = plugin.Names.IsBeneficial(statusId);
+                if (plugin.EventLog.Enabled && casterId == localPlayerId)
+                {
+                    var kept = targetId == localPlayerId ? "on you" : actionDealtDamage && !beneficial ? "DoT" : beneficial && IsFriendly(target) ? "HoT" : "ignored";
+                    plugin.EventLog.Add("Status", $"{plugin.Names.Status(statusId)} on {targetId:X} by action {plugin.Names.Action(ActionType.Action, actionId)}: dealtDamage={actionDealtDamage} beneficial={beneficial} => {kept}");
+                }
+
                 if (casterId == localPlayerId && targetId != localPlayerId)
                 {
                     if (actionDealtDamage && !beneficial)
