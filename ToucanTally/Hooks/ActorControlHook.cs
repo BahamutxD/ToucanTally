@@ -23,9 +23,8 @@ internal enum NetCaptureMode
 /// It only ever listens: every message is passed on to the game unchanged.
 ///
 /// Message layout, read from a real log: the entity is the one hit, the first value is 0, the second is the amount,
-/// the third is the entity id of whoever caused the tick. Category 0x605 is a damage over time tick. 0x603 is taken to
-/// be the heal over time one with the same layout; that is not confirmed yet, so a heal tick that finds no message
-/// simply keeps the older behaviour.
+/// the third is the entity id of whoever caused the tick. Category 0x605 is a damage over time tick and 0x604 a heal
+/// over time tick (both confirmed from real logs). When a tick finds no message, the older behaviour is kept.
 ///
 /// The capture mode in the debug window only controls what is written to the log.
 /// </summary>
@@ -46,10 +45,10 @@ internal sealed class ActorControlHook : IDisposable
         byte isRecorded);
 
     private const uint DotCategory = 0x605;
-    private const uint HotCategory = 0x603;
+    private const uint HotCategory = 0x604;
 
     /// <summary>Categories that look like damage / heal over time ticks, for the "Ticks only" log mode.</summary>
-    private static readonly uint[] TickCategories = [23, HotCategory, DotCategory];
+    private static readonly uint[] TickCategories = [23, 0x603, HotCategory, DotCategory];
 
     private readonly Plugin plugin;
     private readonly Hook<ActorControlDelegate>? hook;
