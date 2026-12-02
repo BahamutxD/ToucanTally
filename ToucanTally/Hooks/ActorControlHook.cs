@@ -1,6 +1,7 @@
 using System;
 using Dalamud.Hooking;
 using FFXIVClientStructs.FFXIV.Client.Network;
+using ToucanTally.Events;
 
 namespace ToucanTally.Hooks;
 
