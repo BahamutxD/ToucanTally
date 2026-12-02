@@ -47,6 +47,19 @@ internal static class LineComposer
         // gets the crit word and the sticky zoom.
         var modifierColor = modifier == null ? color : isHeal && combatEvent.IsCrit ? color : modifier.Color;
 
+        // Crit marks: "!" after the number instead of the word, like the game's own text.
+        var mark = string.Empty;
+        if (configuration.ShowCritMarks && modifier != null)
+        {
+            mark = combatEvent.Modifier switch
+            {
+                Modifier.Crit => configuration.CritMark,
+                Modifier.DirectHit => configuration.DirectHitMark,
+                Modifier.CritDirectHit => configuration.CritDirectHitMark,
+                _ => string.Empty,
+            };
+        }
+
         if (combatEvent.Amount > 0)
         {
             var sign = combatEvent.Category switch
@@ -55,7 +68,7 @@ internal static class LineComposer
                 EventCategory.IncomingHeal or EventCategory.OutgoingHeal or EventCategory.MpGain => "+",
                 _ => string.Empty,
             };
-            segments.Add(new Segment(sign + NumberFormatter.Format(combatEvent.Amount, configuration.Numbers), modifierColor));
+            segments.Add(new Segment(sign + NumberFormatter.Format(combatEvent.Amount, configuration.Numbers) + mark, modifierColor));
         }
 
         var plainAuto = combatEvent.IsAutoAttack && configuration.AutoAttacks == AutoAttackDisplay.Plain;
@@ -66,7 +79,7 @@ internal static class LineComposer
         }
 
         var overhealShownAsAmount = combatEvent.Modifier == Modifier.Overheal && configuration.ShowOverhealAmount;
-        if (modifier != null && modifier.Text.Length > 0 && !overhealShownAsAmount && !configuration.HideModifierText)
+        if (modifier != null && modifier.Text.Length > 0 && !overhealShownAsAmount && !configuration.HideModifierText && !(mark.Length > 0 && combatEvent.Amount > 0))
         {
             segments.Add(new Segment(" " + modifier.Text, modifierColor));
         }

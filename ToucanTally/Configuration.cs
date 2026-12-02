@@ -199,6 +199,16 @@ public class Configuration : IPluginConfiguration
     /// </summary>
     public bool HideModifierText { get; set; }
 
+    /// <summary>
+    /// Shows crits, direct hits and crit direct hits the way the game does: marks straight after the number
+    /// ("12,345!", "12,345!!", "12,345!!!") instead of the words "Crit", "DH" and "Crit DH".
+    /// </summary>
+    public bool ShowCritMarks { get; set; }
+
+    public string CritMark { get; set; } = "!";
+    public string DirectHitMark { get; set; } = "!!";
+    public string CritDirectHitMark { get; set; } = "!!!";
+
     /// <summary>How auto-attacks are shown. Their icon is the same for every weapon, so plain numbers read better.</summary>
     public AutoAttackDisplay AutoAttacks { get; set; } = AutoAttackDisplay.Normal;
     public bool MergeAoe { get; set; } = true;

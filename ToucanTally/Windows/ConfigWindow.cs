@@ -253,6 +253,48 @@ internal sealed class ConfigWindow : Window
             ImGui.SetTooltip("Hides the word the Modifiers page adds after the name.\nNumber colour and sticky behaviour from the Modifiers page still apply.");
         }
 
+        var critMarks = configuration.ShowCritMarks;
+        if (ImGui.Checkbox("Show crits as ! marks (like the game)", ref critMarks))
+        {
+            configuration.ShowCritMarks = critMarks;
+            changed = true;
+        }
+
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip("Puts marks right after the number instead of the words Crit / DH / Crit DH:\n12,345!   12,345!!   12,345!!!\nNumber colour and sticky behaviour from the Modifiers page still apply.");
+        }
+
+        if (critMarks)
+        {
+            ImGui.Indent();
+            var critMark = configuration.CritMark;
+            ImGui.SetNextItemWidth(70);
+            if (ImGui.InputText("Crit##mark", ref critMark, 8))
+            {
+                configuration.CritMark = critMark;
+                changed = true;
+            }
+
+            var directMark = configuration.DirectHitMark;
+            ImGui.SetNextItemWidth(70);
+            if (ImGui.InputText("Direct hit##mark", ref directMark, 8))
+            {
+                configuration.DirectHitMark = directMark;
+                changed = true;
+            }
+
+            var critDirectMark = configuration.CritDirectHitMark;
+            ImGui.SetNextItemWidth(70);
+            if (ImGui.InputText("Crit direct hit##mark", ref critDirectMark, 8))
+            {
+                configuration.CritDirectHitMark = critDirectMark;
+                changed = true;
+            }
+
+            ImGui.Unindent();
+        }
+
         changed |= EnumCombo("Auto-attacks", configuration.AutoAttacks, m => configuration.AutoAttacks = m);
         if (ImGui.IsItemHovered())
         {
