@@ -1,3 +1,4 @@
+using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Game.Gui.FlyText;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
@@ -17,16 +18,18 @@ internal sealed unsafe class EventBuilder
     private readonly StatusMemory statuses;
     private readonly HealMemory heals;
     private readonly HpTracker hp;
+    private readonly TickMemory ticks;
 
     /// <summary>Optional debug output, set by the plugin so ticks that are dropped can be explained in the log.</summary>
     public System.Action<string>? Trace { get; set; }
 
-    public EventBuilder(Names names, StatusMemory statuses, HealMemory heals, HpTracker hp)
+    public EventBuilder(Names names, StatusMemory statuses, HealMemory heals, HpTracker hp, TickMemory ticks)
     {
         this.names = names;
         this.statuses = statuses;
         this.heals = heals;
         this.hp = hp;
+        this.ticks = ticks;
     }
 
     public CombatEvent? FromScreenLog(
@@ -44,7 +47,7 @@ internal sealed unsafe class EventBuilder
         var targetRelation = Actors.RelationOf(target);
         var fromPlayer = sourceRelation is Relation.You or Relation.YourPet;
         var onPlayer = targetRelation == Relation.You;
-        var dotTick = kind == FlyTextKind.AutoAttackOrDot && option == 0 && actionKind == ActionType.None && source == target && target != null;
+        var dotTick = kind is FlyTextKind.AutoAttackOrDot or FlyTextKind.AutoAttackOrDotDh or FlyTextKind.AutoAttackOrDotCrit or FlyTextKind.AutoAttackOrDotCritDh && option == 0 && actionKind == ActionType.None && source == target && target != null;
 
         switch (kind)
         {
@@ -124,8 +127,15 @@ internal sealed unsafe class EventBuilder
 
         if (dotTick)
         {
-            // Ticks carry no source, so ticks of other players' DoTs on the same enemy look the same. Only show it
-            // when one of your own damage-over-time effects is really on that enemy.
+            // The flying text of a tick has no source, but the server's tick message, which arrived just before, does.
+            // A tick caused by someone else (another player's DoT on the same enemy) is not shown. When no message
+            // was seen, it falls back to checking that one of your own DoTs is really on that enemy.
+            var enemyId = EntityId(target);
+            if (ticks.TryTake(TickKind.Dot, enemyId, (uint)amount, out var tickSource) && !IsYours(tickSource))
+            {
+                return null;
+            }
+
             var (statusId, appliedBy) = statuses.ActiveDot(EntityId(target), LocalPlayerId());
             if (statusId == 0)
             {
@@ -139,6 +149,7 @@ internal sealed unsafe class EventBuilder
                 Label = names.StatusName(statusId),
                 Amount = (uint)amount,
                 IconId = TickIcon(appliedBy, statusId),
+                Modifier = modifier,
                 IsTick = true,
             };
         }
@@ -261,9 +272,12 @@ internal sealed unsafe class EventBuilder
         var overheal = hp.WasFull(targetId) ? amount : 0;
         var modifier = overheal > 0 ? Modifier.Overheal : crit ? Modifier.Crit : (Modifier?)null;
 
+        // Who caused this tick, from the server's tick message, when one was seen (0 when not).
+        var known = ticks.TryTake(TickKind.Hot, targetId, amount, out var tickSource);
+
         if (onPlayer)
         {
-            var (statusId, appliedBy) = statuses.ActiveOnPlayer(LocalPlayerId());
+            var (statusId, appliedBy) = statuses.ActiveOnPlayer(LocalPlayerId(), known ? tickSource : 0);
             return new CombatEvent
             {
                 Category = EventCategory.IncomingHeal,
@@ -278,6 +292,11 @@ internal sealed unsafe class EventBuilder
         }
 
         // On someone else: only when it is one of your own heal-over-time effects.
+        if (known && !IsYours(tickSource))
+        {
+            return null;
+        }
+
         var (hotId, hotAppliedBy) = statuses.ActiveHot(targetId, LocalPlayerId());
         if (hotId == 0)
         {
@@ -401,6 +420,23 @@ internal sealed unsafe class EventBuilder
             ScreenLogOption.Resisted => Modifier.Resisted,
             _ => null,
         };
+    }
+
+    /// <summary>True when this entity is you or your pet or companion.</summary>
+    private static bool IsYours(uint entityId)
+    {
+        if (entityId == 0)
+        {
+            return false;
+        }
+
+        if (entityId == LocalPlayerId())
+        {
+            return true;
+        }
+
+        var character = Plugin.ObjectTable.SearchByEntityId(entityId) as IBattleChara;
+        return character != null && Actors.RelationOf((BattleChara*)character.Address) is Relation.You or Relation.YourPet;
     }
 
     private static uint LocalPlayerId()

@@ -17,12 +17,16 @@ internal enum NetCaptureMode
 }
 
 /// <summary>
-/// EXPERIMENTAL, off by default, and only ever listens: it passes every message on to the game unchanged.
+/// Listens to the server's damage / heal over time tick messages. The flying text of a tick says nothing about who
+/// caused it, but this message does, so each tick is remembered (target, amount, source) for the tick text to look up.
+/// It only ever listens: every message is passed on to the game unchanged.
 ///
-/// The flying text of a damage or heal over time tick says nothing about who caused it, but the server's own tick
-/// message does (the ACT log has a source id on its tick line). This hook only writes those messages to the debug
-/// log, so the layout of the tick message can be checked against the real game before the addon relies on it.
-/// The hook is created the first time a capture mode is chosen, so nothing at all is hooked while it stays Off.
+/// Message layout, read from a real log: the entity is the one hit, the first value is 0, the second is the amount,
+/// the third is the entity id of whoever caused the tick. Category 0x605 is a damage over time tick. 0x603 is taken to
+/// be the heal over time one with the same layout; that is not confirmed yet, so a heal tick that finds no message
+/// simply keeps the older behaviour.
+///
+/// The capture mode in the debug window only controls what is written to the log.
 /// </summary>
 internal sealed class ActorControlHook : IDisposable
 {
@@ -40,56 +44,51 @@ internal sealed class ActorControlHook : IDisposable
         ulong targetId,
         byte isRecorded);
 
-    /// <summary>Categories that look like damage / heal over time ticks (23, and the 0x603 / 0x605 pair).</summary>
-    private static readonly uint[] TickCategories = [23, 0x603, 0x605];
+    private const uint DotCategory = 0x605;
+    private const uint HotCategory = 0x603;
+
+    /// <summary>Categories that look like damage / heal over time ticks, for the "Ticks only" log mode.</summary>
+    private static readonly uint[] TickCategories = [23, HotCategory, DotCategory];
 
     private readonly Plugin plugin;
-    private Hook<ActorControlDelegate>? hook;
+    private readonly Hook<ActorControlDelegate>? hook;
 
     public ActorControlHook(Plugin plugin)
     {
         this.plugin = plugin;
+
+        try
+        {
+            var address = PacketDispatcher.Addresses.HandleActorControlPacket.Value;
+            if (address == 0)
+            {
+                HookState = "address unresolved";
+                Plugin.Log.Error("PacketDispatcher.HandleActorControlPacket address is zero.");
+                return;
+            }
+
+            hook = Plugin.GameInteropProvider.HookFromAddress<ActorControlDelegate>(address, Detour);
+            hook.Enable();
+            HookState = $"created at {address:X}";
+        }
+        catch (Exception ex)
+        {
+            HookState = "failed: " + ex.Message;
+            Plugin.Log.Error(ex, "Could not hook the actor control handler.");
+        }
     }
 
     public string HookState { get; private set; } = "not created";
+
+    /// <summary>What is written to the debug log.</summary>
     public NetCaptureMode Mode { get; private set; }
+
     public long Calls;
     public long Captured;
 
     public void SetMode(NetCaptureMode mode)
     {
         Mode = mode;
-        if (mode == NetCaptureMode.Off)
-        {
-            hook?.Disable();
-            return;
-        }
-
-        if (hook == null)
-        {
-            try
-            {
-                var address = PacketDispatcher.Addresses.HandleActorControlPacket.Value;
-                if (address == 0)
-                {
-                    HookState = "address unresolved";
-                    Mode = NetCaptureMode.Off;
-                    return;
-                }
-
-                hook = Plugin.GameInteropProvider.HookFromAddress<ActorControlDelegate>(address, Detour);
-                HookState = $"created at {address:X}";
-            }
-            catch (Exception ex)
-            {
-                HookState = "failed: " + ex.Message;
-                Mode = NetCaptureMode.Off;
-                Plugin.Log.Error(ex, "Could not hook the actor control handler.");
-                return;
-            }
-        }
-
-        hook.Enable();
     }
 
     public void Dispose()
@@ -102,6 +101,13 @@ internal sealed class ActorControlHook : IDisposable
         try
         {
             Calls++;
+
+            // Remember it before the game handles it, so it is there when the flying text of the tick comes in.
+            if ((category == DotCategory || category == HotCategory) && arg2 > 0 && arg3 != 0)
+            {
+                plugin.TickMemory.Remember(category == DotCategory ? TickKind.Dot : TickKind.Hot, entityId, arg2, arg3);
+            }
+
             if (Mode == NetCaptureMode.All || (Mode == NetCaptureMode.Ticks && Array.IndexOf(TickCategories, category) >= 0))
             {
                 Captured++;
@@ -114,7 +120,7 @@ internal sealed class ActorControlHook : IDisposable
         }
         catch (Exception ex)
         {
-            Plugin.Log.Error(ex, "ActorControl capture failed.");
+            Plugin.Log.Error(ex, "ActorControl handling failed.");
         }
 
         hook!.Original(entityId, category, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, targetId, isRecorded);

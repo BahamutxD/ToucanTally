@@ -55,9 +55,9 @@ internal sealed class StatusMemory
     }
 
     /// <summary>The heal-over-time status ticking on you, from anyone (status and action), or 0 when none is known.</summary>
-    public (uint Status, uint Action) ActiveOnPlayer(uint localPlayerId)
+    public (uint Status, uint Action) ActiveOnPlayer(uint localPlayerId, uint sourceId = 0)
     {
-        return localPlayerId == 0 ? default : Resolve(onPlayer, localPlayerId, 0);
+        return localPlayerId == 0 ? default : Resolve(onPlayer, localPlayerId, sourceId);
     }
 
     /// <summary>What is remembered for this target, for the debug log.</summary>
@@ -116,7 +116,8 @@ internal sealed class StatusMemory
             }
         }
 
-        for (var i = list.Count - 1; i >= 0; i--)
+        // When the source is known, a status that is not really on the target from that source is no match.
+        for (var i = list.Count - 1; i >= 0 && requiredSource == 0; i--)
         {
             if (now - list[i].LastSeen <= GraceMs)
             {

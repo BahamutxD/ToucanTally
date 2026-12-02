@@ -78,6 +78,7 @@ public sealed class Plugin : IDalamudPlugin
     internal StatusMemory StatusMemory { get; }
     internal HealMemory HealMemory { get; }
     internal HpTracker HpTracker { get; }
+    internal TickMemory TickMemory { get; } = new();
     internal EventBuilder EventBuilder { get; }
     internal Overlay Overlay { get; }
     internal GameSettings GameSettings { get; }
@@ -99,7 +100,7 @@ public sealed class Plugin : IDalamudPlugin
         StatusMemory = new StatusMemory();
         HealMemory = new HealMemory();
         HpTracker = new HpTracker();
-        EventBuilder = new EventBuilder(Names, StatusMemory, HealMemory, HpTracker)
+        EventBuilder = new EventBuilder(Names, StatusMemory, HealMemory, HpTracker, TickMemory)
         {
             Trace = message => EventLog.Add("Tick", message),
         };
