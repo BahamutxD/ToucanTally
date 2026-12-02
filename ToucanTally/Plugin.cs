@@ -83,6 +83,7 @@ public sealed class Plugin : IDalamudPlugin
     internal GameSettings GameSettings { get; }
     internal ScreenLogHook ScreenLogHook { get; }
     internal ActionEffectHook ActionEffectHook { get; }
+    internal ActorControlHook ActorControlHook { get; }
     internal FlyTextHook FlyTextHook { get; }
 
     private ConfigWindow ConfigWindow { get; init; }
@@ -106,6 +107,7 @@ public sealed class Plugin : IDalamudPlugin
         GameSettings = new GameSettings(EventLog);
         ScreenLogHook = new ScreenLogHook(this);
         ActionEffectHook = new ActionEffectHook(this);
+        ActorControlHook = new ActorControlHook(this);
         FlyTextHook = new FlyTextHook(this);
 
         ConfigWindow = new ConfigWindow(this);
@@ -136,6 +138,7 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(CommandName);
 
         FlyTextHook.Dispose();
+        ActorControlHook.Dispose();
         ActionEffectHook.Dispose();
         ScreenLogHook.Dispose();
         GameSettings.Dispose();

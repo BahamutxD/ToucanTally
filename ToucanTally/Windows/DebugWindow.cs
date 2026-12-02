@@ -73,6 +73,27 @@ internal sealed class DebugWindow : Window
 
         ImGui.TextUnformatted($"    calls={effects.Calls}");
         ImGui.TextUnformatted($"FlyTextCreated: calls={plugin.FlyTextHook.Calls}");
+
+        // Experimental and listen-only: records the server's tick messages so who caused a damage / heal over time
+        // tick can be read from the log. Nothing is hooked while this is Off.
+        var net = plugin.ActorControlHook;
+        var modeNames = new[] { "Off", "Ticks only", "Everything (very many lines)" };
+        ImGui.SetNextItemWidth(260);
+        using (var modeCombo = ImRaii.Combo($"Capture network tick messages ({net.HookState})", modeNames[(int)net.Mode]))
+        {
+            if (modeCombo)
+            {
+                for (var i = 0; i < modeNames.Length; i++)
+                {
+                    if (ImGui.Selectable(modeNames[i], i == (int)net.Mode))
+                    {
+                        net.SetMode((Hooks.NetCaptureMode)i);
+                    }
+                }
+            }
+        }
+
+        ImGui.TextUnformatted($"    calls={net.Calls} captured={net.Captured} (lines appear in the log below as [Net]; turn logging on)");
     }
 
     private void DrawLogging()
