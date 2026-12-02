@@ -814,16 +814,39 @@ internal sealed class ConfigWindow : Window
 
     private static string fontFilter = string.Empty;
 
+    /// <summary>The plugin's own fonts folder: any .ttf or .otf file dropped in here shows up in the font list.</summary>
+    private static string FontsFolder()
+    {
+        var folder = Path.Combine(Plugin.PluginInterface.GetPluginConfigDirectory(), "Fonts");
+        try
+        {
+            Directory.CreateDirectory(folder);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "Could not create the fonts folder {Folder}", folder);
+        }
+
+        return folder;
+    }
+
+    private static long installedFontsAt;
+
     private static string[] InstalledFonts()
     {
-        if (installedFonts != null)
+        // The folders are read again at most every few seconds, so a font dropped into the fonts folder shows up
+        // without a restart, and the list is not re-read on every frame.
+        if (installedFonts != null && Environment.TickCount64 - installedFontsAt < 5000)
         {
             return installedFonts;
         }
 
+        installedFontsAt = Environment.TickCount64;
+
         var found = new List<string>();
         var folders = new[]
         {
+            FontsFolder(),
             Environment.GetFolderPath(Environment.SpecialFolder.Fonts),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "Windows", "Fonts"),
         };
@@ -903,6 +926,21 @@ internal sealed class ConfigWindow : Window
                 }
             }
         }
+
+        if (ImGui.Button("Open fonts folder##" + label))
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = FontsFolder(), UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.Warning(ex, "Could not open the fonts folder");
+            }
+        }
+
+        ImGui.SameLine();
+        ImGui.TextDisabled("Drop .ttf / .otf files in there; they appear in the list.");
 
         var path = owner.CustomFont;
         if (ImGui.InputText("Font file##" + label, ref path, 260))
