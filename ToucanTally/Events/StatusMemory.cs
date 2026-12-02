@@ -116,8 +116,7 @@ internal sealed class StatusMemory
             }
         }
 
-        // When the source is known, a status that is not really on the target from that source is no match.
-        for (var i = list.Count - 1; i >= 0 && requiredSource == 0; i--)
+        for (var i = list.Count - 1; i >= 0; i--)
         {
             if (now - list[i].LastSeen <= GraceMs)
             {

@@ -131,7 +131,8 @@ internal sealed unsafe class EventBuilder
             // A tick caused by someone else (another player's DoT on the same enemy) is not shown. When no message
             // was seen, it falls back to checking that one of your own DoTs is really on that enemy.
             var enemyId = EntityId(target);
-            if (ticks.TryTake(TickKind.Dot, enemyId, (uint)amount, out var tickSource) && !IsYours(tickSource))
+            var foundSource = ticks.TryTake(TickKind.Dot, enemyId, (uint)amount, out var tickSource);
+            if (foundSource && !IsYours(tickSource))
             {
                 Trace?.Invoke($"DoT tick {amount} on {Name(target)} ignored: caused by {tickSource:X}, not you");
                 return null;
@@ -140,10 +141,11 @@ internal sealed unsafe class EventBuilder
             var (statusId, appliedBy) = statuses.ActiveDot(EntityId(target), LocalPlayerId());
             if (statusId == 0)
             {
-                Trace?.Invoke($"DoT tick {amount} on {Name(target)} dropped, no DoT of yours remembered ({statuses.Describe(EntityId(target))})");
+                Trace?.Invoke($"DoT tick {amount} on {Name(target)} dropped, no DoT of yours remembered ({statuses.Describe(EntityId(target))}), message source {(foundSource ? tickSource.ToString("X") : "unknown")}");
                 return null;
             }
 
+            Trace?.Invoke($"DoT tick {amount} on {Name(target)} shown as {names.StatusName(statusId)} (message source {(foundSource ? tickSource.ToString("X") : "unknown")})");
             return new CombatEvent
             {
                 Category = EventCategory.OutgoingDamage,
@@ -285,6 +287,7 @@ internal sealed unsafe class EventBuilder
         if (onPlayer)
         {
             var (statusId, appliedBy) = statuses.ActiveOnPlayer(LocalPlayerId(), known ? tickSource : 0);
+            Trace?.Invoke($"HoT tick {amount} on you: source {(known ? tickSource.ToString("X") : "unknown")}, status {(statusId == 0 ? "none found" : names.StatusName(statusId))}{(overheal > 0 ? ", you were at full HP" : string.Empty)}");
             return new CombatEvent
             {
                 Category = EventCategory.IncomingHeal,
@@ -301,14 +304,18 @@ internal sealed unsafe class EventBuilder
         // On someone else: only when it is one of your own heal-over-time effects.
         if (known && !IsYours(tickSource))
         {
+            Trace?.Invoke($"HoT tick {amount} on {Name(target)} ignored: caused by {tickSource:X}, not you");
             return null;
         }
 
         var (hotId, hotAppliedBy) = statuses.ActiveHot(targetId, LocalPlayerId());
         if (hotId == 0)
         {
+            Trace?.Invoke($"HoT tick {amount} on {Name(target)} dropped, no HoT of yours remembered ({statuses.Describe(targetId)}), message source {(known ? tickSource.ToString("X") : "unknown")}");
             return null;
         }
+
+        Trace?.Invoke($"HoT tick {amount} on {Name(target)} shown as {names.StatusName(hotId)}{(overheal > 0 ? " (full HP)" : string.Empty)}");
 
         return new CombatEvent
         {
