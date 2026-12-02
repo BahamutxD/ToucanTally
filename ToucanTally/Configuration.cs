@@ -62,19 +62,32 @@ public enum NumberFormat
     Short,
 }
 
+/// <summary>
+/// A font choice: one of the game's own fonts, or (when CustomFont is a path to a .ttf/.otf file) that font file
+/// instead.
+/// </summary>
+public interface IFontChoice
+{
+    GameFontFamily Font { get; set; }
+
+    string CustomFont { get; set; }
+}
+
 [Serializable]
-public class MasterStyle
+public class MasterStyle : IFontChoice
 {
     public GameFontFamily Font { get; set; } = GameFontFamily.Jupiter;
+    public string CustomFont { get; set; } = string.Empty;
     public int FontSize { get; set; } = 26;
     public Outline Outline { get; set; } = Outline.Thin;
 }
 
 [Serializable]
-public class TextStyle
+public class TextStyle : IFontChoice
 {
     public bool InheritFont { get; set; } = true;
     public GameFontFamily Font { get; set; } = GameFontFamily.Jupiter;
+    public string CustomFont { get; set; } = string.Empty;
     public int FontSize { get; set; } = 26;
     public Outline Outline { get; set; } = Outline.Thin;
     public AnimationStyle Animation { get; set; } = AnimationStyle.Straight;

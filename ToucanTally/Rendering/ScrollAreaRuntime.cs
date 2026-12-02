@@ -129,6 +129,7 @@ internal sealed class ScrollAreaRuntime
     {
         // "Use master font" on: take the font from the General page instead of this box's own setting.
         var font = style.InheritFont ? configuration.Master.Font : style.Font;
+        var customFont = style.InheritFont ? configuration.Master.CustomFont : style.CustomFont;
         var baseSize = style.InheritFont ? configuration.Master.FontSize : style.FontSize;
         var outline = style.InheritFont ? configuration.Master.Outline : style.Outline;
         var lineHeight = baseSize * LineSpacing;
@@ -170,7 +171,7 @@ internal sealed class ScrollAreaRuntime
                 y -= (drawSize - restSize) / 2f;
             }
 
-            var width = DrawLine(line.Content, area, font, atlasSize, drawSize, outline, fonts, drawList, origin, x, placement.Sideways, y, alpha);
+            var width = DrawLine(line.Content, area, font, customFont, atlasSize, drawSize, outline, fonts, drawList, origin, x, placement.Sideways, y, alpha);
             line.Width = drawSize > 0 ? width * restSize / drawSize : width;
         }
     }
@@ -350,9 +351,9 @@ internal sealed class ScrollAreaRuntime
     /// The horizontal position comes from the animation, or from the box's alignment setting when the text moves
     /// straight up or down.
     /// </summary>
-    private static float DrawLine(ComposedLine content, ScrollAreaConfig area, GameFontFamily family, float atlasSize, float drawSize, Outline outline, FontService fonts, ImDrawListPtr drawList, Vector2 origin, float? centerX, float sideways, float y, float alpha)
+    private static float DrawLine(ComposedLine content, ScrollAreaConfig area, GameFontFamily family, string customFont, float atlasSize, float drawSize, Outline outline, FontService fonts, ImDrawListPtr drawList, Vector2 origin, float? centerX, float sideways, float y, float alpha)
     {
-        var handle = fonts.Get(family, atlasSize);
+        var handle = fonts.Get(family, customFont, atlasSize);
         using var pushed = handle?.Push();
 
         var font = ImGui.GetFont();

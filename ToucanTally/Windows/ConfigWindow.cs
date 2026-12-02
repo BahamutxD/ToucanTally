@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -181,7 +183,7 @@ internal sealed class ConfigWindow : Window
 
         ImGui.Separator();
         ImGui.TextUnformatted("Master font");
-        changed |= FontCombo("Font##master", configuration.Master, static (m, f) => m.Font = f, configuration.Master.Font);
+        changed |= FontCombo("Font##master", configuration.Master);
         var size = configuration.Master.FontSize;
         if (ImGui.SliderInt("Font size##master", ref size, 12, 72))
         {
@@ -478,7 +480,7 @@ internal sealed class ConfigWindow : Window
 
         if (!inherit)
         {
-            changed |= FontCombo("Font", style, static (s, f) => s.Font = f, style.Font);
+            changed |= FontCombo("Font", style);
             var size = style.FontSize;
             if (ImGui.SliderInt("Font size", ref size, 12, 72))
             {
@@ -807,20 +809,115 @@ internal sealed class ConfigWindow : Window
         }
     }
 
-    private static bool FontCombo<T>(string label, T owner, Action<T, GameFontFamily> set, GameFontFamily current)
+    /// <summary>Font files installed on this PC (.ttf and .otf), found the first time the list is opened.</summary>
+    private static string[]? installedFonts;
+
+    private static string fontFilter = string.Empty;
+
+    private static string[] InstalledFonts()
     {
-        var changed = false;
-        using var combo = ImRaii.Combo(label, current.ToString());
-        if (combo)
+        if (installedFonts != null)
         {
-            foreach (var font in Fonts)
+            return installedFonts;
+        }
+
+        var found = new List<string>();
+        var folders = new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.Fonts),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "Windows", "Fonts"),
+        };
+        foreach (var folder in folders)
+        {
+            try
             {
-                if (ImGui.Selectable(font.ToString(), font == current))
+                if (!Directory.Exists(folder))
                 {
-                    set(owner, font);
-                    changed = true;
+                    continue;
+                }
+
+                foreach (var file in Directory.EnumerateFiles(folder))
+                {
+                    var extension = Path.GetExtension(file);
+                    if (extension.Equals(".ttf", StringComparison.OrdinalIgnoreCase) || extension.Equals(".otf", StringComparison.OrdinalIgnoreCase))
+                    {
+                        found.Add(file);
+                    }
                 }
             }
+            catch (Exception ex)
+            {
+                Plugin.Log.Warning(ex, "Could not list fonts in {Folder}", folder);
+            }
+        }
+
+        found.Sort((x, y) => string.Compare(Path.GetFileName(x), Path.GetFileName(y), StringComparison.OrdinalIgnoreCase));
+        installedFonts = found.ToArray();
+        return installedFonts;
+    }
+
+    /// <summary>
+    /// Font picker: the game's own fonts first, then the fonts installed on this PC (type in the box to narrow the
+    /// list), and a box for the path of any .ttf or .otf file.
+    /// </summary>
+    private static bool FontCombo<T>(string label, T owner) where T : IFontChoice
+    {
+        var changed = false;
+        var current = owner.CustomFont.Length > 0 ? Path.GetFileName(owner.CustomFont) : owner.Font.ToString();
+        using (var combo = ImRaii.Combo(label, current))
+        {
+            if (combo)
+            {
+                foreach (var font in Fonts)
+                {
+                    if (ImGui.Selectable(font.ToString(), owner.CustomFont.Length == 0 && font == owner.Font))
+                    {
+                        owner.Font = font;
+                        owner.CustomFont = string.Empty;
+                        changed = true;
+                    }
+                }
+
+                ImGui.Separator();
+                ImGui.TextUnformatted("Fonts installed on this PC");
+                ImGui.SetNextItemWidth(-1);
+                ImGui.InputText("##fontfilter", ref fontFilter, 64);
+                if (fontFilter.Length == 0)
+                {
+                    ImGui.TextDisabled("Type above to search the list");
+                }
+
+                foreach (var file in InstalledFonts())
+                {
+                    var name = Path.GetFileName(file);
+                    if (fontFilter.Length > 0 && !name.Contains(fontFilter, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    if (ImGui.Selectable(name, string.Equals(owner.CustomFont, file, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        owner.CustomFont = file;
+                        changed = true;
+                    }
+                }
+            }
+        }
+
+        var path = owner.CustomFont;
+        if (ImGui.InputText("Font file##" + label, ref path, 260))
+        {
+            owner.CustomFont = path.Trim().Trim('"');
+            changed = true;
+        }
+
+        if (owner.CustomFont.Length == 0)
+        {
+            ImGui.TextDisabled("Or paste the path of any .ttf / .otf file in the box above.");
+        }
+        else if (!File.Exists(owner.CustomFont))
+        {
+            ImGui.TextColored(new System.Numerics.Vector4(1f, 0.5f, 0.4f, 1f), "File not found, using the game font.");
         }
 
         return changed;
