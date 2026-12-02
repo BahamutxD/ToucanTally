@@ -61,4 +61,50 @@ internal sealed class TickMemory
         entries.RemoveAt(index);
         return true;
     }
+
+    // ---- Diagnostics: the last network messages, so a tick whose message layout is not known yet can be found.
+
+    private struct Raw
+    {
+        public long At;
+        public uint Category;
+        public uint Entity;
+        public uint A1, A2, A3, A4, A5, A6, A7, A8;
+    }
+
+    private const int RawCapacity = 256;
+    private readonly Raw[] raw = new Raw[RawCapacity];
+    private int rawNext;
+
+    /// <summary>Remembers one actor control message (any category) for a moment.</summary>
+    public void RecordRaw(uint category, uint entity, uint a1, uint a2, uint a3, uint a4, uint a5, uint a6, uint a7, uint a8)
+    {
+        raw[rawNext] = new Raw { At = Environment.TickCount64, Category = category, Entity = entity, A1 = a1, A2 = a2, A3 = a3, A4 = a4, A5 = a5, A6 = a6, A7 = a7, A8 = a8 };
+        rawNext = (rawNext + 1) % RawCapacity;
+    }
+
+    /// <summary>
+    /// The recent messages (last ~1.5 s) that have this amount in one of their values, as text for the debug log.
+    /// Used when a tick shows up in the flying text and no known tick message matched it.
+    /// </summary>
+    public string FindRaw(uint amount)
+    {
+        var now = Environment.TickCount64;
+        var found = new List<string>();
+        for (var i = 0; i < RawCapacity; i++)
+        {
+            var r = raw[i];
+            if (r.At == 0 || now - r.At > 1500)
+            {
+                continue;
+            }
+
+            if (r.A1 == amount || r.A2 == amount || r.A3 == amount || r.A4 == amount || r.A5 == amount || r.A6 == amount || r.A7 == amount || r.A8 == amount)
+            {
+                found.Add($"category={r.Category} (0x{r.Category:X}) entity={r.Entity:X} args=[{r.A1}, {r.A2}, {r.A3}, {r.A4}, {r.A5}, {r.A6}, {r.A7}, {r.A8}]");
+            }
+        }
+
+        return found.Count == 0 ? "none" : string.Join(" | ", found);
+    }
 }

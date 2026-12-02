@@ -133,6 +133,7 @@ internal sealed unsafe class EventBuilder
             var enemyId = EntityId(target);
             if (ticks.TryTake(TickKind.Dot, enemyId, (uint)amount, out var tickSource) && !IsYours(tickSource))
             {
+                Trace?.Invoke($"DoT tick {amount} on {Name(target)} ignored: caused by {tickSource:X}, not you");
                 return null;
             }
 
@@ -274,6 +275,12 @@ internal sealed unsafe class EventBuilder
 
         // Who caused this tick, from the server's tick message, when one was seen (0 when not).
         var known = ticks.TryTake(TickKind.Hot, targetId, amount, out var tickSource);
+        if (!known)
+        {
+            // No known tick message matched: list the recent network messages that contain this amount, so the real
+            // heal over time message can be found in the log.
+            Trace?.Invoke($"HoT tick {amount} on {Name(target)}: no tick message matched. Network messages with that amount: {ticks.FindRaw(amount)}");
+        }
 
         if (onPlayer)
         {
