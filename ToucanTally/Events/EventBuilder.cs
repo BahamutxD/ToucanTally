@@ -296,7 +296,7 @@ internal sealed unsafe class EventBuilder
 
         if (onPlayer)
         {
-            var (statusId, appliedBy) = namedStatus != 0 ? (namedStatus, 0u) : statuses.ActiveOnPlayer(LocalPlayerId(), known ? tickSource : 0);
+            var (statusId, appliedBy) = namedStatus != 0 ? (namedStatus, 0u) : statuses.ActiveOnPlayerHot(LocalPlayerId(), known ? tickSource : 0);
             Trace?.Invoke($"HoT tick {amount} on you: source {(known ? tickSource.ToString("X") : "unknown")}, status {(statusId == 0 ? "none found" : names.StatusName(statusId))}{(overheal > 0 ? ", you were at full HP" : string.Empty)}");
             return new CombatEvent
             {
