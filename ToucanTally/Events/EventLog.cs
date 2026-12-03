@@ -22,6 +22,12 @@ internal sealed class EventLog
 
     public bool Enabled { get; set; }
 
+    /// <summary>
+    /// When not empty, only lines that contain one of these words (separated by ;) are kept, so a busy fight does not
+    /// push the lines you are after out of the log. For example "Tick;Status;Net".
+    /// </summary>
+    public string CaptureFilter { get; set; } = string.Empty;
+
     private Configuration configuration => plugin.Configuration;
 
     public void Add(string category, string message)
@@ -32,6 +38,11 @@ internal sealed class EventLog
         }
 
         var line = $"{DateTime.Now:HH:mm:ss.fff} [{category}] {message}";
+        if (!PassesCaptureFilter(line))
+        {
+            return;
+        }
+
         lock (gate)
         {
             lines.AddLast(line);
@@ -45,6 +56,25 @@ internal sealed class EventLog
         {
             Plugin.Log.Information("[{Category}] {Message}", category, message);
         }
+    }
+
+    private bool PassesCaptureFilter(string line)
+    {
+        var filter = CaptureFilter;
+        if (string.IsNullOrWhiteSpace(filter))
+        {
+            return true;
+        }
+
+        foreach (var term in filter.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (line.Contains(term, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public string[] Snapshot()

@@ -114,6 +114,16 @@ internal sealed class DebugWindow : Window
 
         using var disabled = ImRaii.Disabled(!enabled);
 
+        // Keeps a busy fight from filling the log: only lines with one of these words are recorded.
+        var captureFilter = plugin.EventLog.CaptureFilter;
+        ImGui.SetNextItemWidth(260);
+        if (ImGui.InputText("Only record lines containing (; between words)", ref captureFilter, 128))
+        {
+            plugin.EventLog.CaptureFilter = captureFilter;
+        }
+
+        ImGui.TextDisabled("For the DoT/HoT test, type:  Tick;Status;Net");
+
         var toDalamud = configuration.LogToDalamud;
         changed |= ImGui.Checkbox("Mirror to Dalamud log (/xllog)", ref toDalamud);
         configuration.LogToDalamud = toDalamud;
