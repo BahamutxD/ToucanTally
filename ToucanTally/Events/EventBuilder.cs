@@ -49,6 +49,15 @@ internal sealed unsafe class EventBuilder
         var onPlayer = targetRelation == Relation.You;
         var dotTick = kind is FlyTextKind.AutoAttackOrDot or FlyTextKind.AutoAttackOrDotDh or FlyTextKind.AutoAttackOrDotCrit or FlyTextKind.AutoAttackOrDotCritDh && option == 0 && actionKind == ActionType.None && source == target && target != null;
 
+        // Damage text that names itself as the source (as ticks do) but is not recognised as a DoT tick, for example
+        // because it names an action: it would be dropped without a trace, so say so in the log.
+        if (!dotTick && source != null && source == target
+            && kind is FlyTextKind.AutoAttackOrDot or FlyTextKind.AutoAttackOrDotDh or FlyTextKind.AutoAttackOrDotCrit or FlyTextKind.AutoAttackOrDotCritDh
+                or FlyTextKind.Damage or FlyTextKind.DamageDh or FlyTextKind.DamageCrit or FlyTextKind.DamageCritDh)
+        {
+            Trace?.Invoke($"Damage text on {Name(target)} with itself as the source, not treated as a DoT tick: kind={kind} option={option} actionKind={actionKind} action={names.ActionName(actionKind, actionId)}#{actionId} amount={value1}");
+        }
+
         switch (kind)
         {
             case FlyTextKind.AutoAttackOrDot:
