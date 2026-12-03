@@ -42,6 +42,37 @@ internal sealed class StatusMemory
 
     public void RememberOnPlayer(uint statusId, uint actionId) => Remember(onPlayer, statusId, actionId);
 
+    /// <summary>
+    /// Only resolve a known periodic status for this action/status pair when possible.
+    /// This avoids treating a simultaneously applied healing-bonus buff as the HoT.
+    /// </summary>
+    public (uint Status, uint Action) ActiveOnPlayerHot(uint localPlayerId, uint sourceId)
+    {
+        if (localPlayerId == 0)
+        {
+            return default;
+        }
+
+        // Physis II applies Physis II (2620, periodic healing) and Autophysis
+        // (2621, increased healing received). The newest-beneficial-status heuristic
+        // previously picked Autophysis instead of the actual HoT.
+        var character = Plugin.ObjectTable.SearchByEntityId(localPlayerId) as IBattleChara;
+        if (character != null)
+        {
+            for (var i = onPlayer.Count - 1; i >= 0; i--)
+            {
+                var entry = onPlayer[i];
+                if (entry.StatusId == 2620 && IsPresent(character, entry.StatusId, sourceId))
+                {
+                    entry.LastSeen = Environment.TickCount64;
+                    return (entry.StatusId, entry.ActionId);
+                }
+            }
+        }
+
+        return ActiveOnPlayer(localPlayerId, sourceId);
+    }
+
     /// <summary>The DoT of yours that is ticking on this enemy (status, and the action that applied it), or 0 when there is none.</summary>
     public (uint Status, uint Action) ActiveDot(uint targetId, uint localPlayerId)
     {
