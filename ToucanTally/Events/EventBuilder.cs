@@ -214,7 +214,9 @@ internal sealed unsafe class EventBuilder
     private uint TickIcon(uint actionId, uint statusId)
     {
         var icon = actionId == 0 ? 0 : names.ActionIcon(ActionType.Action, actionId);
-        return icon != 0 ? icon : names.StatusIcon(statusId);
+        if (icon == 0) icon = names.PeriodicActionIcon(statusId);
+        Trace?.Invoke($"Periodic icon: status={names.Status(statusId)} action={actionId} resolvedIcon={icon}");
+        return icon;
     }
 
     private CombatEvent? Heal(FlyTextKind kind, ActionType actionKind, uint actionId, int amount, BattleChara* source, BattleChara* target, bool fromPlayer, bool onPlayer)
