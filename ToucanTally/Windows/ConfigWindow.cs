@@ -338,7 +338,7 @@ internal sealed class ConfigWindow : Window
         }
 
         var hideOverheal = configuration.HideFullOverheals;
-        if (ImGui.Checkbox("Hide full overheals", ref hideOverheal))
+        if (ImGui.Checkbox("Hide full overheals (unless showing overheal amount)", ref hideOverheal))
         {
             configuration.HideFullOverheals = hideOverheal;
             changed = true;
@@ -353,6 +353,9 @@ internal sealed class ConfigWindow : Window
 
         ImGui.Separator();
         ImGui.TextUnformatted("Merging");
+        var automaticAoe = configuration.AutomaticAoeMerging;
+        if (ImGui.Checkbox("Automatic cast-based merging", ref automaticAoe))
+            configuration.AutomaticAoeMerging = automaticAoe;
         var mergeAoe = configuration.MergeAoe;
         if (ImGui.Checkbox("Merge hits of one action that land together", ref mergeAoe))
         {

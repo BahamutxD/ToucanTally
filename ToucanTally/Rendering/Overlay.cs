@@ -142,7 +142,7 @@ internal sealed class Overlay : IDisposable
                 window = MathF.Max(window, configuration.HealMergeSeconds);
             }
 
-            aggregator.Add(combatEvent, window, ready);
+            aggregator.Add(combatEvent, window, ready, configuration.AutomaticAoeMerging && ((configuration.MergeAoe && combatEvent.Category == EventCategory.OutgoingDamage) || (configuration.MergeHeals && combatEvent.Category == EventCategory.OutgoingHeal)));
         }
 
         aggregator.Tick(deltaSeconds, ready);
@@ -186,7 +186,7 @@ internal sealed class Overlay : IDisposable
             return true;
         }
 
-        if (configuration.HideFullOverheals && combatEvent.Overheal > 0 && combatEvent.Overheal >= combatEvent.Amount)
+        if (configuration.HideFullOverheals && !configuration.ShowOverhealAmount && combatEvent.Overheal > 0 && combatEvent.Overheal >= combatEvent.Amount)
         {
             return true;
         }

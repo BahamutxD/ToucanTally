@@ -15,6 +15,7 @@ namespace ToucanTally.Events;
 internal sealed unsafe class EventBuilder
 {
     private readonly Names names;
+    internal CastMemory Casts { get; } = new();
     private readonly StatusMemory statuses;
     private readonly HealMemory heals;
     private readonly HpTracker hp;
@@ -178,6 +179,7 @@ internal sealed unsafe class EventBuilder
 
         if (fromPlayer && !onPlayer)
         {
+            var cast = autoAttack ? default : Casts.Take(EntityId(source), EntityId(target), actionId, (uint)amount, false);
             return new CombatEvent
             {
                 Category = EventCategory.OutgoingDamage,
@@ -186,6 +188,8 @@ internal sealed unsafe class EventBuilder
                 IconId = names.ActionIcon(actionKind, actionId),
                 Modifier = modifier,
                 IsAutoAttack = autoAttack,
+                ExecutionId = cast.Id,
+                ExpectedHits = cast.Count,
             };
         }
 
@@ -252,6 +256,7 @@ internal sealed unsafe class EventBuilder
         }
 
         var modifier = overheal > 0 ? Modifier.Overheal : crit ? Modifier.Crit : (Modifier?)null;
+        var cast = Casts.Take(EntityId(source), targetId, actionId, healed, true);
 
         if (onPlayer)
         {
@@ -261,6 +266,8 @@ internal sealed unsafe class EventBuilder
                 Label = names.ActionName(actionKind, actionId),
                 Actor = fromPlayer ? string.Empty : Name(source),
                 ActorRole = fromPlayer ? Role.None : Actors.RoleOf(source),
+                ExecutionId = cast.Id,
+                ExpectedHits = cast.Count,
                 Amount = healed,
                 Overheal = overheal,
                 IconId = names.ActionIcon(actionKind, actionId),
@@ -276,6 +283,8 @@ internal sealed unsafe class EventBuilder
                 Label = names.ActionName(actionKind, actionId),
                 Actor = Name(target),
                 ActorRole = Actors.RoleOf(target),
+                ExecutionId = cast.Id,
+                ExpectedHits = cast.Count,
                 Amount = healed,
                 Overheal = overheal,
                 IconId = names.ActionIcon(actionKind, actionId),

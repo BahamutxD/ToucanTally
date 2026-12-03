@@ -20,18 +20,20 @@ internal sealed class Aggregator
         public float Age;
     }
 
-    private readonly Dictionary<(EventCategory, string), Batch> batches = new();
-    private readonly List<(EventCategory, string)> expired = new();
+    private readonly Dictionary<(EventCategory, string, long), Batch> batches = new();
+    private readonly List<(EventCategory, string, long)> expired = new();
 
-    public void Add(CombatEvent combatEvent, float window, List<CombatEvent> output)
+    public void Add(CombatEvent combatEvent, float window, List<CombatEvent> output, bool automatic = false)
     {
+        var execution = automatic ? combatEvent.ExecutionId : 0;
+        if (execution != 0) window = combatEvent.ExpectedHits > 1 ? 2f : 0f;
         if (window <= 0)
         {
             output.Add(combatEvent);
             return;
         }
 
-        var key = (combatEvent.Category, combatEvent.Label);
+        var key = (combatEvent.Category, combatEvent.Label, execution);
         if (!batches.TryGetValue(key, out var batch))
         {
             batch = new Batch { First = combatEvent, Window = window };
@@ -49,6 +51,11 @@ internal sealed class Aggregator
         if (combatEvent.IsCrit)
         {
             batch.Crits++;
+        }
+        if (execution != 0 && batch.Hits >= combatEvent.ExpectedHits)
+        {
+            batches.Remove(key);
+            output.Add(Merge(batch));
         }
     }
 

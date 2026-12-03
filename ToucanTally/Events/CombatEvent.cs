@@ -35,6 +35,8 @@ internal sealed class CombatEvent
     public string Actor { get; init; } = string.Empty;
 
     public Role ActorRole { get; init; }
+    public long ExecutionId { get; init; }
+    public int ExpectedHits { get; init; }
     public uint Amount { get; init; }
     public uint Overheal { get; init; }
     public uint IconId { get; init; }

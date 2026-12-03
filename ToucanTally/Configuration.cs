@@ -211,6 +211,7 @@ public class Configuration : IPluginConfiguration
 
     /// <summary>How auto-attacks are shown. Their icon is the same for every weapon, so plain numbers read better.</summary>
     public AutoAttackDisplay AutoAttacks { get; set; } = AutoAttackDisplay.Normal;
+    public bool AutomaticAoeMerging { get; set; } = true;
     public bool MergeAoe { get; set; } = true;
     public float AoeMergeSeconds { get; set; } = 0.3f;
     public bool MergeHeals { get; set; } = true;

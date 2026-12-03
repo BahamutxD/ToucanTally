@@ -131,6 +131,27 @@ internal sealed unsafe class ActionEffectHook : IDisposable
         // damage, a heal, a status applied, and so on.
         var targetCount = Math.Min((int)header->NumTargets, MaxTargets);
 
+        // Record each execution before the original handler emits screen-log events.
+        var castId = plugin.EventBuilder.Casts.NextId();
+        int damageCount = 0, healCount = 0;
+        for (var i = 0; i < targetCount; i++)
+        {
+            foreach (var effect in effects[i].Effects)
+            {
+                if ((EffectType)effect.Type is EffectType.Damage or EffectType.BlockedDamage or EffectType.ParriedDamage) damageCount++;
+                if ((EffectType)effect.Type == EffectType.Heal) healCount++;
+            }
+        }
+        for (var i = 0; i < targetCount; i++)
+        {
+            foreach (var effect in effects[i].Effects)
+            {
+                var healing = (EffectType)effect.Type == EffectType.Heal;
+                if (!healing && (EffectType)effect.Type is not (EffectType.Damage or EffectType.BlockedDamage or EffectType.ParriedDamage)) continue;
+                plugin.EventBuilder.Casts.Remember(castId, casterEntityId, targetEntityIds[i].ObjectId, header->ActionId, Effects.Amount(effect), healing, healing ? healCount : damageCount);
+            }
+        }
+
         // A damage-over-time is applied by an action that also deals damage. A pure debuff such as Reprisal does not,
         // and must never be mistaken for a DoT later on, so note first whether this action did damage to anyone.
         var actionDealtDamage = false;
