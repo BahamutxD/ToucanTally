@@ -156,6 +156,18 @@ internal sealed class Names
         return actions?.GetRowOrDefault(actionId)?.ActionCategory.RowId == AbilityCategory;
     }
 
+    // English sheet descriptions provide a language-independent heuristic, not a potency table.
+    private readonly ExcelSheet<Status>? periodicStatuses = Plugin.DataManager.GetExcelSheet<Status>(ClientLanguage.English);
+
+    public bool IsPeriodic(uint id, bool healing)
+    {
+        var description = periodicStatuses?.GetRowOrDefault(id)?.Description.ExtractText() ?? string.Empty;
+        var text = description.ToLowerInvariant();
+        return healing
+            ? text.Contains("regenerating hp") || text.Contains("restoring hp over time") || text.Contains("hp is gradually restored") || text.Contains("healing over time")
+            : text.Contains("damage over time") || text.Contains("sustained damage") || (text.Contains("sustained") && text.Contains("damage"));
+    }
+
     public string StatusName(uint id)
     {
         return statuses?.GetRowOrDefault(id)?.Name.ExtractText() ?? string.Empty;
