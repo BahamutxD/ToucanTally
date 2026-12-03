@@ -218,13 +218,13 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                 // damage, so they are never taken for a DoT.
                 var dotLike = plugin.Names.IsPeriodic(statusId, false);
                 var hotLike = plugin.Names.IsPeriodic(statusId, true);
-                if (plugin.EventLog.Enabled && casterId == localPlayerId)
+                if (plugin.EventLog.Enabled && fromPlayer)
                 {
                     var kept = targetId == localPlayerId ? "on you" : dotLike && !beneficial ? "DoT" : beneficial && hotLike && IsFriendly(target) ? "HoT" : "ignored";
                     plugin.EventLog.Add("Status", $"{plugin.Names.Status(statusId)} on {targetId:X} by action {plugin.Names.Action(ActionType.Action, actionId)}: dealtDamage={actionDealtDamage} spellOrWs={plugin.Names.IsSpellOrWeaponskill(actionId)} beneficial={beneficial} => {kept}");
                 }
 
-                if (casterId == localPlayerId && targetId != localPlayerId)
+                if (fromPlayer && targetId != localPlayerId)
                 {
                     if (dotLike && !beneficial)
                     {
