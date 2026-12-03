@@ -26,16 +26,17 @@ internal sealed class TickMemory
         public uint Target;
         public uint Amount;
         public uint Source;
+        public uint Status;
         public long At;
     }
 
     private readonly List<Entry> entries = new();
 
-    public void Remember(TickKind kind, uint targetId, uint amount, uint sourceId)
+    public void Remember(TickKind kind, uint targetId, uint amount, uint sourceId, uint statusId = 0)
     {
         var now = Environment.TickCount64;
         entries.RemoveAll(e => now - e.At > MaxAgeMs);
-        entries.Add(new Entry { Kind = kind, Target = targetId, Amount = amount, Source = sourceId, At = now });
+        entries.Add(new Entry { Kind = kind, Target = targetId, Amount = amount, Source = sourceId, Status = statusId, At = now });
         while (entries.Count > MaxEntries)
         {
             entries.RemoveAt(0);
@@ -48,16 +49,27 @@ internal sealed class TickMemory
     /// </summary>
     public bool TryTake(TickKind kind, uint targetId, uint amount, out uint sourceId)
     {
+        return TryTake(kind, targetId, amount, out sourceId, out _);
+    }
+
+    /// <summary>
+    /// Same, and also the status that ticked when the message names it (0 when it does not; ground effects and some
+    /// heal over time effects name it, ordinary damage over time effects do not).
+    /// </summary>
+    public bool TryTake(TickKind kind, uint targetId, uint amount, out uint sourceId, out uint statusId)
+    {
         var now = Environment.TickCount64;
         entries.RemoveAll(e => now - e.At > MaxAgeMs);
         var index = entries.FindIndex(e => e.Kind == kind && e.Target == targetId && e.Amount == amount);
         if (index < 0)
         {
             sourceId = 0;
+            statusId = 0;
             return false;
         }
 
         sourceId = entries[index].Source;
+        statusId = entries[index].Status;
         entries.RemoveAt(index);
         return true;
     }

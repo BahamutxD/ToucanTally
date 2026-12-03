@@ -106,7 +106,7 @@ internal sealed class ActorControlHook : IDisposable
             // Remember it before the game handles it, so it is there when the flying text of the tick comes in.
             if ((category == DotCategory || category == HotCategory) && arg2 > 0 && arg3 != 0)
             {
-                plugin.TickMemory.Remember(category == DotCategory ? TickKind.Dot : TickKind.Hot, entityId, arg2, arg3);
+                plugin.TickMemory.Remember(category == DotCategory ? TickKind.Dot : TickKind.Hot, entityId, arg2, arg3, arg1);
             }
 
             if (Mode == NetCaptureMode.All || (Mode == NetCaptureMode.Ticks && Array.IndexOf(TickCategories, category) >= 0))
