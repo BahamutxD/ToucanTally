@@ -167,7 +167,7 @@ internal sealed unsafe class EventBuilder
             {
                 Category = EventCategory.OutgoingDamage,
                 Label = (estimated ? "~ " : "") + (statusId == 0 ? "DoT" : names.StatusName(statusId)),
-                LabelIsSkill = !estimated && statusId != 0,
+                LabelIsSkill = statusId != 0,
                 Amount = (uint)amount,
                 IconId = TickIcon(appliedBy, statusId),
                 Modifier = modifier,
