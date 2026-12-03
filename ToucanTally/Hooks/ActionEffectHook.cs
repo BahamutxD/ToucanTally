@@ -216,10 +216,11 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                 // A DoT comes from an action that hits for damage, or from a spell or weaponskill (some, such as
                 // Combust III, apply the DoT without an initial hit). Pure debuffs like Reprisal are abilities with no
                 // damage, so they are never taken for a DoT.
-                var dotLike = actionDealtDamage || plugin.Names.IsSpellOrWeaponskill(actionId);
+                var dotLike = plugin.Names.IsPeriodic(statusId, false);
+                var hotLike = plugin.Names.IsPeriodic(statusId, true);
                 if (plugin.EventLog.Enabled && casterId == localPlayerId)
                 {
-                    var kept = targetId == localPlayerId ? "on you" : dotLike && !beneficial ? "DoT" : beneficial && IsFriendly(target) ? "HoT" : "ignored";
+                    var kept = targetId == localPlayerId ? "on you" : dotLike && !beneficial ? "DoT" : beneficial && hotLike && IsFriendly(target) ? "HoT" : "ignored";
                     plugin.EventLog.Add("Status", $"{plugin.Names.Status(statusId)} on {targetId:X} by action {plugin.Names.Action(ActionType.Action, actionId)}: dealtDamage={actionDealtDamage} spellOrWs={plugin.Names.IsSpellOrWeaponskill(actionId)} beneficial={beneficial} => {kept}");
                 }
 
@@ -229,13 +230,13 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                     {
                         plugin.StatusMemory.RememberDot(targetId, statusId, actionId);
                     }
-                    else if (beneficial && IsFriendly(target))
+                    else if (beneficial && hotLike && IsFriendly(target))
                     {
                         plugin.StatusMemory.RememberHot(targetId, statusId, actionId);
                     }
                 }
 
-                if (targetId == localPlayerId && beneficial)
+                if (targetId == localPlayerId && beneficial && hotLike)
                 {
                     plugin.StatusMemory.RememberOnPlayer(statusId, actionId);
                 }
@@ -244,7 +245,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
             }
 
             case EffectType.ApplyStatusSource:
-                if (casterId == localPlayerId && plugin.Names.IsBeneficial(effect.Value))
+                if (casterId == localPlayerId && plugin.Names.IsBeneficial(effect.Value) && plugin.Names.IsPeriodic(effect.Value, true))
                 {
                     plugin.StatusMemory.RememberOnPlayer(effect.Value, actionId);
                 }
