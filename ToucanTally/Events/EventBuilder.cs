@@ -162,6 +162,7 @@ internal sealed unsafe class EventBuilder
                 statusId = share.Status;
             }
 
+            appliedBy = statuses.DotAction(enemyId, statusId);
             Trace?.Invoke($"DoT tick {amount} on {Name(target)} shown as {names.StatusName(statusId)} (message source {(foundSource ? tickSource.ToString("X") : "unknown")})");
             return new CombatEvent
             {
