@@ -168,6 +168,36 @@ internal sealed class Names
             : text.Contains("damage over time") || text.Contains("sustained damage") || (text.Contains("sustained") && text.Contains("damage"));
     }
 
+    private readonly Dictionary<uint, uint> periodicActionIcons = new();
+
+    // Ground effects may report a status without a corresponding ApplyStatusTarget event.
+    // Only accept an exact English name match with a unique real action icon.
+    public uint PeriodicActionIcon(uint statusId)
+    {
+        if (statusId == 0) return 0;
+        if (periodicActionIcons.TryGetValue(statusId, out var cached)) return cached;
+        var name = periodicStatuses?.GetRowOrDefault(statusId)?.Name.ExtractText();
+        uint icon = 0;
+        var englishActions = Plugin.DataManager.GetExcelSheet<Action>(ClientLanguage.English);
+        if (!string.IsNullOrWhiteSpace(name) && englishActions != null)
+        {
+            foreach (var action in englishActions)
+            {
+                if (!string.Equals(action.Name.ExtractText(), name, System.StringComparison.OrdinalIgnoreCase)) continue;
+                var candidate = ActionIcon(ActionType.Action, action.RowId);
+                if (candidate == 0) continue;
+                if (icon != 0 && icon != candidate)
+                {
+                    icon = 0;
+                    break;
+                }
+                icon = candidate;
+            }
+        }
+        periodicActionIcons[statusId] = icon;
+        return icon;
+    }
+
     public string StatusName(uint id)
     {
         return statuses?.GetRowOrDefault(id)?.Name.ExtractText() ?? string.Empty;
