@@ -141,25 +141,33 @@ internal sealed unsafe class EventBuilder
             // was seen, it falls back to checking that one of your own DoTs is really on that enemy.
             var enemyId = EntityId(target);
             var foundSource = ticks.TryTake(TickKind.Dot, enemyId, (uint)amount, out var tickSource, out var namedStatus);
-            if (!foundSource || !IsYours(tickSource))
+            var estimated = false;
+            uint statusId = 0, appliedBy = 0;
+            if (namedStatus != 0 && foundSource)
             {
-                Trace?.Invoke($"DoT tick {amount} on {Name(target)} ignored: caused by {tickSource:X}, not you");
-                return null;
+                if (!IsYours(tickSource)) return null;
+                statusId = namedStatus;
             }
-
-            // The message sometimes names the status itself (ground effects do); otherwise take the DoT remembered.
-            var (statusId, appliedBy) = namedStatus != 0 ? (namedStatus, 0u) : statuses.ActiveDot(EntityId(target), tickSource);
-            if (statusId == 0 && namedStatus == 0)
+            else
             {
-                Trace?.Invoke($"DoT tick {amount} on {Name(target)} unnamed, no unique DoT remembered ({statuses.Describe(EntityId(target))}), message source {(foundSource ? tickSource.ToString("X") : "unknown")}");
+                var share = PeriodicShare(enemyId, false);
+                if (share.Own == 0) return null;
+                if (share.Total > 1 || !foundSource || !IsYours(tickSource))
+                {
+                    estimated = true;
+                    amount = (int)((long)amount * share.Own / share.Total);
+                    if (amount <= 0) return null;
+                    modifier = null;
+                }
+                statusId = share.Status;
             }
 
             Trace?.Invoke($"DoT tick {amount} on {Name(target)} shown as {names.StatusName(statusId)} (message source {(foundSource ? tickSource.ToString("X") : "unknown")})");
             return new CombatEvent
             {
                 Category = EventCategory.OutgoingDamage,
-                Label = statusId == 0 ? "DoT" : names.StatusName(statusId),
-                LabelIsSkill = statusId != 0,
+                Label = (estimated ? "~ " : "") + (statusId == 0 ? "DoT" : names.StatusName(statusId)),
+                LabelIsSkill = !estimated && statusId != 0,
                 Amount = (uint)amount,
                 IconId = TickIcon(appliedBy, statusId),
                 Modifier = modifier,
@@ -447,6 +455,23 @@ internal sealed unsafe class EventBuilder
     }
 
     /// <summary>True when this entity is you or your pet or companion.</summary>
+    private (int Own, int Total, uint Status) PeriodicShare(uint targetId, bool healing)
+    {
+        var target = Plugin.ObjectTable.SearchByEntityId(targetId) as IBattleChara;
+        if (target == null) return default;
+        int own = 0, total = 0;
+        uint id = 0;
+        foreach (var status in target.StatusList)
+        {
+            if (status.StatusId == 0 || !names.IsPeriodic(status.StatusId, healing)) continue;
+            total++;
+            if (!IsYours(status.SourceId)) continue;
+            own++;
+            id = status.StatusId;
+        }
+        return (own, total, own == 1 ? id : 0u);
+    }
+
     private static bool IsYours(uint entityId)
     {
         if (entityId == 0)
