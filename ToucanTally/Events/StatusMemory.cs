@@ -60,6 +60,13 @@ internal sealed class StatusMemory
     }
 
     /// <summary>What is remembered for this target, for the debug log.</summary>
+    public uint DotAction(uint targetId, uint statusId)
+    {
+        if (statusId == 0 || !dots.TryGetValue(targetId, out var list)) return 0;
+        var entry = list.FindLast(e => e.StatusId == statusId);
+        return entry?.ActionId ?? 0;
+    }
+
     public string Describe(uint targetId)
     {
         string Format(Dictionary<uint, List<Entry>> map) =>
