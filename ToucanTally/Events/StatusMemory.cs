@@ -22,7 +22,6 @@ namespace ToucanTally.Events;
 internal sealed class StatusMemory
 {
     private const int MaxPerList = 8;
-    private const long GraceMs = 65_000;
     private const long ForgetMs = 120_000;
 
     private sealed class Entry
@@ -45,13 +44,13 @@ internal sealed class StatusMemory
     /// <summary>The DoT of yours that is ticking on this enemy (status, and the action that applied it), or 0 when there is none.</summary>
     public (uint Status, uint Action) ActiveDot(uint targetId, uint localPlayerId)
     {
-        return dots.TryGetValue(targetId, out var list) ? Resolve(list, targetId, 0) : default;
+        return dots.TryGetValue(targetId, out var list) ? Resolve(list, targetId, localPlayerId) : default;
     }
 
     /// <summary>The HoT of yours that is ticking on this friendly target (status and action), or 0 when there is none.</summary>
     public (uint Status, uint Action) ActiveHot(uint targetId, uint localPlayerId)
     {
-        return hots.TryGetValue(targetId, out var list) ? Resolve(list, targetId, 0) : default;
+        return hots.TryGetValue(targetId, out var list) ? Resolve(list, targetId, localPlayerId) : default;
     }
 
     /// <summary>The heal-over-time status ticking on you, from anyone (status and action), or 0 when none is known.</summary>
@@ -102,29 +101,16 @@ internal sealed class StatusMemory
             return default;
         }
 
-        var now = Environment.TickCount64;
         var chara = Plugin.ObjectTable.SearchByEntityId(targetId) as IBattleChara;
-        if (chara != null)
+        if (chara == null) return default;
+        (uint Status, uint Action) result = default;
+        foreach (var entry in list)
         {
-            for (var i = list.Count - 1; i >= 0; i--)
-            {
-                if (IsPresent(chara, list[i].StatusId, requiredSource))
-                {
-                    list[i].LastSeen = now;
-                    return (list[i].StatusId, list[i].ActionId);
-                }
-            }
+            if (!IsPresent(chara, entry.StatusId, requiredSource)) continue;
+            if (result.Status != 0) return default;
+            result = (entry.StatusId, entry.ActionId);
         }
-
-        for (var i = list.Count - 1; i >= 0; i--)
-        {
-            if (now - list[i].LastSeen <= GraceMs)
-            {
-                return (list[i].StatusId, list[i].ActionId);
-            }
-        }
-
-        return default;
+        return result;
     }
 
     private static bool IsPresent(IBattleChara chara, uint statusId, uint requiredSource)
