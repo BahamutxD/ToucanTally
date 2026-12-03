@@ -254,6 +254,8 @@ public class Configuration : IPluginConfiguration
         var incoming = Areas.Count > 1 ? Areas[1].Id : outgoing;
         var notifications = Areas.Count > 2 ? Areas[2].Id : outgoing;
 
+        Ensure(EventCategory.OutgoingShield, outgoing, new Vector4(0.38f, 0.72f, 1, 1));
+        Ensure(EventCategory.IncomingShield, incoming, new Vector4(0.38f, 0.72f, 1, 1));
         Ensure(EventCategory.OutgoingDamage, outgoing, new Vector4(1, 1, 1, 1));
         Ensure(EventCategory.OutgoingHeal, outgoing, new Vector4(0.45f, 1, 0.55f, 1));
         Ensure(EventCategory.OutgoingMiss, outgoing, new Vector4(0.7f, 0.7f, 0.7f, 1));

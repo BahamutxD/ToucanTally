@@ -1047,6 +1047,8 @@ internal sealed class ConfigWindow : Window
     {
         return category switch
         {
+            EventCategory.OutgoingShield => "Your shields on others",
+            EventCategory.IncomingShield => "Shields on you",
             EventCategory.OutgoingDamage => "Your damage",
             EventCategory.OutgoingHeal => "Your healing on others",
             EventCategory.OutgoingMiss => "Your misses",

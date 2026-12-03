@@ -233,6 +233,8 @@ internal sealed unsafe class ActionEffectHook : IDisposable
             {
                 var statusId = effect.Value;
                 var beneficial = plugin.Names.IsBeneficial(statusId);
+                if (beneficial && target != null && IsFriendly(target))
+                    plugin.ShieldTracker.Observe(target, casterId, actionId, fromPlayer);
 
                 // A DoT comes from an action that hits for damage, or from a spell or weaponskill (some, such as
                 // Combust III, apply the DoT without an initial hit). Pure debuffs like Reprisal are abilities with no
@@ -266,6 +268,8 @@ internal sealed unsafe class ActionEffectHook : IDisposable
             }
 
             case EffectType.ApplyStatusSource:
+                if (plugin.Names.IsBeneficial(effect.Value) && Plugin.ObjectTable.SearchByEntityId(casterId) is IBattleChara shieldTarget && IsFriendly(shieldTarget))
+                    plugin.ShieldTracker.Observe(shieldTarget, casterId, actionId, fromPlayer);
                 if (casterId == localPlayerId && plugin.Names.IsBeneficial(effect.Value) && plugin.Names.IsPeriodic(effect.Value, true))
                 {
                     plugin.StatusMemory.RememberOnPlayer(effect.Value, actionId);

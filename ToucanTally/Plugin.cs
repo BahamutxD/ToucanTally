@@ -78,6 +78,7 @@ public sealed class Plugin : IDalamudPlugin
     internal StatusMemory StatusMemory { get; }
     internal HealMemory HealMemory { get; }
     internal HpTracker HpTracker { get; }
+    internal ShieldTracker ShieldTracker { get; }
     internal TickMemory TickMemory { get; } = new();
     internal EventBuilder EventBuilder { get; }
     internal Overlay Overlay { get; }
@@ -105,6 +106,7 @@ public sealed class Plugin : IDalamudPlugin
             Trace = message => EventLog.Add("Tick", message),
         };
         Overlay = new Overlay(this);
+        ShieldTracker = new ShieldTracker(this);
         GameSettings = new GameSettings(EventLog);
         ScreenLogHook = new ScreenLogHook(this);
         ActionEffectHook = new ActionEffectHook(this);
@@ -143,6 +145,7 @@ public sealed class Plugin : IDalamudPlugin
         ActionEffectHook.Dispose();
         ScreenLogHook.Dispose();
         GameSettings.Dispose();
+        ShieldTracker.Dispose();
         HpTracker.Dispose();
         Overlay.Dispose();
     }

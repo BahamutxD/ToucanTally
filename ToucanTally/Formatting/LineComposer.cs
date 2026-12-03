@@ -64,12 +64,16 @@ internal static class LineComposer
         {
             var sign = combatEvent.Category switch
             {
+                EventCategory.OutgoingShield or EventCategory.IncomingShield => "+~",
                 EventCategory.IncomingDamage or EventCategory.MpLoss => "-",
                 EventCategory.IncomingHeal or EventCategory.OutgoingHeal or EventCategory.MpGain => "+",
                 _ => string.Empty,
             };
             segments.Add(new Segment(sign + NumberFormatter.Format(combatEvent.Amount, configuration.Numbers) + mark, modifierColor));
         }
+
+        if (combatEvent.Category is EventCategory.OutgoingShield or EventCategory.IncomingShield)
+            segments.Add(new Segment(" Shield", color));
 
         var plainAuto = combatEvent.IsAutoAttack && configuration.AutoAttacks == AutoAttackDisplay.Plain;
         var hideLabel = (configuration.HideSkillNames || plainAuto) && combatEvent.Amount > 0 && combatEvent.LabelIsSkill;

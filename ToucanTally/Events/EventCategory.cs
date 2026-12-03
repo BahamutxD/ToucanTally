@@ -16,6 +16,8 @@ public enum EventCategory
     DebuffFade,
     OwnCast,
     KillingBlow,
+    OutgoingShield,
+    IncomingShield,
 }
 
 public enum Modifier

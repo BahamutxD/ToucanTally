@@ -1,0 +1,82 @@
+using System;
+using System.Collections.Generic;
+using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.Game;
+
+namespace ToucanTally.Events;
+
+/// <summary>Estimates net barrier gains from the character shield gauge, never individual barrier strength.</summary>
+internal sealed class ShieldTracker : IDisposable
+{
+    private sealed class Pending
+    {
+        public uint Source, Action, MaxHp;
+        public int Percent;
+        public bool Own, Ambiguous;
+        public long At;
+    }
+    private readonly Plugin plugin;
+    private readonly Dictionary<uint, Pending> pending = new();
+    private readonly List<uint> scratch = new();
+    public ShieldTracker(Plugin plugin)
+    {
+        this.plugin = plugin;
+        Plugin.Framework.Update += Update;
+    }
+    public void Dispose() => Plugin.Framework.Update -= Update;
+
+    public void Observe(IBattleChara target, uint source, uint action, bool own)
+    {
+        var now = Environment.TickCount64;
+        if (pending.TryGetValue(target.EntityId, out var previous) && now - previous.At <= 1500)
+        {
+            if (previous.Source != source || previous.Action != action) previous.Ambiguous = true;
+            return;
+        }
+        pending[target.EntityId] = new Pending { Source = source, Action = action, Own = own,
+            MaxHp = target.MaxHp, Percent = target.ShieldPercentage, At = now };
+    }
+
+    private void Update(IFramework framework)
+    {
+        try
+        {
+            var now = Environment.TickCount64;
+            var local = Plugin.ObjectTable.LocalPlayer?.EntityId ?? 0;
+            scratch.Clear();
+            foreach (var (id, p) in pending)
+            {
+                if (now - p.At > 1500 || Plugin.ObjectTable.SearchByEntityId(id) is not IBattleChara target || target.MaxHp != p.MaxHp)
+                {
+                    scratch.Add(id);
+                    continue;
+                }
+                var percent = (int)target.ShieldPercentage;
+                if (percent <= p.Percent)
+                {
+                    p.Percent = percent;
+                    continue;
+                }
+                scratch.Add(id);
+                if (local == 0 || p.Ambiguous || (!p.Own && id != local)) continue;
+                var amount = (uint)((ulong)p.MaxHp * (uint)(percent - p.Percent) / 100);
+                if (amount == 0) continue;
+                plugin.Overlay.Enqueue(new CombatEvent
+                {
+                    Category = id == local ? EventCategory.IncomingShield : EventCategory.OutgoingShield,
+                    Label = plugin.Names.ActionName(ActionType.Action, p.Action),
+                    IconId = plugin.Names.ActionIcon(ActionType.Action, p.Action),
+                    Amount = amount,
+                    Actor = id == local ? string.Empty : target.Name.TextValue,
+                });
+            }
+            foreach (var id in scratch) pending.Remove(id);
+        }
+        catch (Exception ex)
+        {
+            pending.Clear();
+            Plugin.Log.Error(ex, "Shield tracker update failed.");
+        }
+    }
+}
