@@ -153,7 +153,10 @@ internal sealed unsafe class EventBuilder
             {
                 var share = PeriodicShare(enemyId, false);
                 if (share.Own == 0) return null;
-                if (share.Total > 1 || !foundSource || !IsYours(tickSource))
+                // Multiple owned statuses make the skill ambiguous, not the total damage.
+                // Keep the full amount when every classified periodic status is ours and
+                // the server message confirms an owned source.
+                if (share.Own < share.Total || !foundSource || !IsYours(tickSource))
                 {
                     estimated = true;
                     amount = (int)((long)amount * share.Own / share.Total);
