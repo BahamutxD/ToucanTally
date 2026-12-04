@@ -67,11 +67,11 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
 
-    private const string CommandName = "/toucan";
+    private const string CommandName = "/toucanex";
 
     public Configuration Configuration { get; private set; }
 
-    public readonly WindowSystem WindowSystem = new("ToucanTally");
+    public readonly WindowSystem WindowSystem = new("ToucanTallyExtended");
 
     internal EventLog EventLog { get; }
     internal Names Names { get; }
@@ -93,8 +93,10 @@ public sealed class Plugin : IDalamudPlugin
 
     public Plugin()
     {
-        Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        var existing = PluginInterface.GetPluginConfig() as Configuration;
+        Configuration = existing ?? ConfigurationMigration.TryImport() ?? new Configuration();
         Configuration.EnsureDefaults();
+        if (existing == null) SaveConfiguration();
 
         EventLog = new EventLog(this);
         Names = new Names();
@@ -120,14 +122,14 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open Toucan Tally settings. '/toucan move' toggles area placement, '/toucan debug' opens the debug window.",
+            HelpMessage = "Open ToucanTally Extended settings. '/toucanex move' toggles area placement, '/toucanex debug' opens the debug window.",
         });
 
         PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
         PluginInterface.UiBuilder.OpenConfigUi += ToggleConfigUi;
         PluginInterface.UiBuilder.OpenMainUi += ToggleConfigUi;
 
-        Log.Information("Toucan Tally loaded. Hooks: kind={0} message={1} entry={2} actionEffect={3}",
+        Log.Information("ToucanTally Extended loaded. Hooks: kind={0} message={1} entry={2} actionEffect={3}",
             ScreenLogHook.KindHookState, ScreenLogHook.MessageHookState, ScreenLogHook.EntryHookState, ActionEffectHook.HookState);
     }
 

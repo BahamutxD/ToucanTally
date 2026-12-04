@@ -26,7 +26,7 @@ internal sealed class ConfigWindow : Window
     private const string GitHubUrl = "https://github.com/astraeaffxiv/ToucanTally";
     private const string PatreonUrl = "https://www.patreon.com/cw/FFXIV_Aether";
     private const string DeleteAreaPopup = "Delete area?";
-    private const string ResetPopup = "Reset Toucan Tally?";
+    private const string ResetPopup = "Reset ToucanTally Extended?";
 
     private readonly Plugin plugin;
     private Guid selectedArea;
@@ -35,7 +35,7 @@ internal sealed class ConfigWindow : Window
     private string newFilterName = string.Empty;
 
     public ConfigWindow(Plugin plugin)
-        : base("Toucan Tally")
+        : base("ToucanTally Extended")
     {
         this.plugin = plugin;
         Size = new Vector2(760, 600);
@@ -122,7 +122,7 @@ internal sealed class ConfigWindow : Window
             return;
         }
 
-        ImGui.TextUnformatted("Reset every Toucan Tally setting to the factory defaults?");
+        ImGui.TextUnformatted("Reset every ToucanTally Extended setting to the factory defaults?");
         ImGui.TextUnformatted("Areas, positions, events, modifiers and filters are all replaced.");
         ImGui.TextUnformatted("This cannot be undone.");
         ImGui.Separator();
@@ -763,7 +763,7 @@ internal sealed class ConfigWindow : Window
 
     private static void DrawAbout()
     {
-        ImGui.TextUnformatted("Toucan Tally");
+        ImGui.TextUnformatted("ToucanTally Extended");
         ImGui.TextDisabled($"Version {typeof(Plugin).Assembly.GetName().Version}");
         ImGui.Separator();
 

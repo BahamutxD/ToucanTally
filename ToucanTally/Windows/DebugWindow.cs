@@ -15,7 +15,7 @@ internal sealed class DebugWindow : Window
     private int testValue = 1234;
 
     public DebugWindow(Plugin plugin)
-        : base("Toucan Tally debug")
+        : base("ToucanTally Extended debug")
     {
         this.plugin = plugin;
         Size = new Vector2(900, 700);

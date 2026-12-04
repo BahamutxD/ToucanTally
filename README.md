@@ -1,4 +1,8 @@
-# Toucan Tally
+# ToucanTally Extended
+
+Modified fork of [Astraea's Toucan Tally](https://github.com/astraeaffxiv/ToucanTally), maintained by BahamutxD. Extended branding and migration added 2026-12-04. Licensed AGPL-3.0-or-later.
+
+Disable the original plugin before enabling Extended. On first launch, Extended attempts to import the original settings and custom font files without modifying the original configuration.
 
 Toucan Tally replaces the numbers that float over characters in Final Fantasy XIV. It hides the game's own
 flying text and pop-up text, and shows the same hits, heals and buffs in boxes that you place on your screen
@@ -35,11 +39,11 @@ for a moment over the scrolling text, and then fade out.
 
 ## Commands
 
-- `/toucan` opens the settings.
-- `/toucan move` shows the boxes so you can drag and resize them. A dragged box snaps to the edges and middle
+- `/toucanex` opens the settings.
+- `/toucanex move` shows the boxes so you can drag and resize them. A dragged box snaps to the edges and middle
   of the other boxes and of the screen, and lines across the screen show what it lines up with. Hold Shift to
   place it freely.
-- `/toucan debug` opens the debug window. You only need it when something looks wrong.
+- `/toucanex debug` opens the debug window. You only need it when something looks wrong.
 
 ## Settings
 
@@ -78,7 +82,7 @@ dotnet build ToucanTally -c Debug
 ```
 
 In Dalamud, go to Settings, Experimental, Dev Plugin Locations, and add
-`ToucanTally\bin\x64\Debug\ToucanTally.dll`. Then turn on Toucan Tally in `/xlplugins`.
+`ToucanTally\bin\x64\Debug\ToucanTallyExtended.dll`. Then turn on ToucanTally Extended in `/xlplugins`.
 
 ## AI disclosure
 
