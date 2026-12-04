@@ -64,7 +64,7 @@ internal static class LineComposer
         {
             var sign = combatEvent.Category switch
             {
-                EventCategory.OutgoingShield or EventCategory.IncomingShield => "+~",
+                EventCategory.OutgoingShield or EventCategory.IncomingShield => "+",
                 EventCategory.IncomingDamage or EventCategory.MpLoss => "-",
                 EventCategory.IncomingHeal or EventCategory.OutgoingHeal or EventCategory.MpGain => "+",
                 _ => string.Empty,
