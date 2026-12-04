@@ -1,0 +1,73 @@
+name: Build and publish Extended
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a public release and update the plugin catalogue
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: extended-release
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Fetch Dalamud SDK files
+        shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://raw.githubusercontent.com/goatcorp/dalamud-distrib/main/latest.zip' -OutFile dalamud.zip
+          Expand-Archive dalamud.zip -DestinationPath "$env:RUNNER_TEMP/dalamud"
+          "DALAMUD_HOME=$env:RUNNER_TEMP/dalamud" >> $env:GITHUB_ENV
+      - name: Build
+        shell: pwsh
+        run: dotnet build ToucanTally/ToucanTally.csproj -c Release -o "$env:RUNNER_TEMP/extended-build"
+      - name: Validate and prepare package
+        shell: pwsh
+        run: |
+          $package = Get-ChildItem "$env:RUNNER_TEMP/extended-build" -Recurse -Filter latest.zip | Select-Object -First 1
+          if (!$package) { throw 'SDK did not produce latest.zip' }
+          New-Item -ItemType Directory -Force release | Out-Null
+          Copy-Item $package.FullName release/latest.zip
+          Expand-Archive release/latest.zip -DestinationPath "$env:RUNNER_TEMP/verify"
+          $manifest = Get-Content "$env:RUNNER_TEMP/verify/ToucanTallyExtended.json" -Raw | ConvertFrom-Json
+          if ($manifest.InternalName -ne 'ToucanTallyExtended' -or $manifest.DalamudApiLevel -ne 15 -or !$manifest.AssemblyVersion) { throw 'Unexpected packaged manifest' }
+          if (!(Test-Path "$env:RUNNER_TEMP/verify/ToucanTallyExtended.dll")) { throw 'Missing plugin DLL' }
+          Copy-Item LICENSE "$env:RUNNER_TEMP/verify/LICENSE"
+          Compress-Archive -Path "$env:RUNNER_TEMP/verify/*" -DestinationPath release/latest.zip -Force
+          $version = $manifest.AssemblyVersion
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$version/latest.zip"
+          $manifest | Add-Member -Force NoteProperty DownloadLinkInstall $url
+          $manifest | Add-Member -Force NoteProperty DownloadLinkUpdate $url
+          $manifest | Add-Member -Force NoteProperty DownloadLinkTesting $url
+          $manifest | Add-Member -Force NoteProperty IsHide $false
+          $manifest | Add-Member -Force NoteProperty IsTestingExclusive $false
+          ConvertTo-Json -InputObject @($manifest) -Depth 20 | Set-Content release/repo.json -Encoding utf8NoBOM
+          "RELEASE_VERSION=$version" >> $env:GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ToucanTallyExtended
+          path: release/
+      - name: Publish
+        if: inputs.publish && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch origin main
+          if ((git rev-parse HEAD) -ne (git rev-parse origin/main)) { throw 'Main changed; rerun from current main' }
+          gh release create "v$env:RELEASE_VERSION" release/latest.zip --target "$env:GITHUB_SHA" --title "ToucanTally Extended $env:RELEASE_VERSION" --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw 'Release creation failed' }
+          Copy-Item release/repo.json repo.json -Force
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add repo.json
+          git commit -m "Publish Extended $env:RELEASE_VERSION catalogue"
+          git push origin HEAD:main
+          if ($LASTEXITCODE -ne 0) { throw 'Catalogue update failed' }
