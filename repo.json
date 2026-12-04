@@ -1,1 +1,32 @@
-[]
+[
+  {
+    "Author": "BahamutxD (original: Astraea)",
+    "Name": "ToucanTally Extended",
+    "InternalName": "ToucanTallyExtended",
+    "AssemblyVersion": "1.2.0.0",
+    "Description": "Extended fork of Astraea's Toucan Tally, with additional customization, periodic damage and healing tracking, and experimental shield and AoE tracking. /toucanex opens settings. Disable the original plugin before enabling Extended.",
+    "ApplicableVersion": "any",
+    "RepoUrl": "https://github.com/BahamutxD/ToucanTally",
+    "Tags": [
+      "combat",
+      "flytext",
+      "scrolling combat text",
+      "damage",
+      "healing",
+      "ui",
+      "hud"
+    ],
+    "DalamudApiLevel": 15,
+    "LoadRequiredState": 0,
+    "LoadSync": false,
+    "CanUnloadAsync": false,
+    "LoadPriority": 0,
+    "Punchline": "Enhanced scrolling combat text",
+    "AcceptsFeedback": true,
+    "DownloadLinkInstall": "https://github.com/BahamutxD/ToucanTally/releases/download/v1.2.0.0/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/BahamutxD/ToucanTally/releases/download/v1.2.0.0/latest.zip",
+    "DownloadLinkTesting": "https://github.com/BahamutxD/ToucanTally/releases/download/v1.2.0.0/latest.zip",
+    "IsHide": false,
+    "IsTestingExclusive": false
+  }
+]
