@@ -372,8 +372,9 @@ internal sealed class ScrollAreaRuntime
             textWidth += text.Width(segment.Text, drawSize);
         }
 
-        var iconSize = content.IconId != 0 && area.ShowIcons && !content.HideIcon ? drawSize : 0f;
-        var iconSpace = iconSize > 0 ? iconSize + IconGap : 0f;
+        var iconCount = area.ShowIcons && !content.HideIcon ? (content.PeriodicIcons?.Length ?? (content.IconId != 0 ? 1 : 0)) : 0;
+        var iconSize = iconCount > 0 ? drawSize : 0f;
+        var iconSpace = iconCount * (iconSize + IconGap);
         var totalWidth = textWidth + iconSpace;
 
         float x;
@@ -399,12 +400,13 @@ internal sealed class ScrollAreaRuntime
         var iconX = area.IconSide == IconSide.Left ? x : x + textWidth + IconGap;
         var top = origin.Y + y;
 
-        if (iconSize > 0)
+        for (var i = 0; i < iconCount; i++)
         {
-            var wrap = Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(content.IconId)).GetWrapOrDefault();
+            var iconId = content.PeriodicIcons != null ? content.PeriodicIcons[i] : content.IconId;
+            var wrap = Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(iconId)).GetWrapOrDefault();
             if (wrap != null)
             {
-                var iconMin = new Vector2(iconX, top);
+                var iconMin = new Vector2(iconX + i * (iconSize + IconGap), top);
                 var tint = ImGui.ColorConvertFloat4ToU32(new Vector4(1, 1, 1, alpha * area.IconAlpha));
                 drawList.AddImage(wrap.Handle, iconMin, iconMin + new Vector2(iconSize, iconSize), Vector2.Zero, Vector2.One, tint);
             }

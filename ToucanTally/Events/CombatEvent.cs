@@ -40,6 +40,7 @@ internal sealed class CombatEvent
     public uint Amount { get; init; }
     public uint Overheal { get; init; }
     public uint IconId { get; init; }
+    public uint[]? PeriodicIcons { get; init; }
     public Modifier? Modifier { get; init; }
 
     /// <summary>

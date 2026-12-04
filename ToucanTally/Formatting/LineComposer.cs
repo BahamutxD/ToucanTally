@@ -17,6 +17,7 @@ internal sealed class ComposedLine
     public Segment? SubLine { get; init; }
 
     public uint IconId { get; init; }
+    public uint[]? PeriodicIcons { get; init; }
 
     /// <summary>True when "Hide icons" is on, so the box draws no icon and leaves no gap for one.</summary>
     public bool HideIcon { get; init; }
@@ -114,6 +115,7 @@ internal static class LineComposer
             Segments = segments,
             SubLine = subLine,
             IconId = combatEvent.IconId,
+            PeriodicIcons = combatEvent.PeriodicIcons,
             HideIcon = configuration.HideIcons || plainAuto,
             Sticky = sticky,
             FontSize = setting.FontSize,

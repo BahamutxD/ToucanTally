@@ -144,6 +144,7 @@ internal sealed unsafe class EventBuilder
             var foundSource = ticks.TryTake(TickKind.Dot, enemyId, (uint)amount, out var tickSource, out var namedStatus);
             var estimated = false;
             uint statusId = 0, appliedBy = 0;
+            uint[]? combined = null;
             if (namedStatus != 0 && foundSource)
             {
                 if (!IsYours(tickSource)) return null;
@@ -164,17 +165,42 @@ internal sealed unsafe class EventBuilder
                     modifier = null;
                 }
                 statusId = share.Status;
+                if (statusId == 0 && share.Own > 1 && Plugin.ObjectTable.SearchByEntityId(enemyId) is IBattleChara enemy)
+                {
+                    var ids = new System.Collections.Generic.SortedSet<uint>();
+                    foreach (var status in enemy.StatusList)
+                        if (status.StatusId != 0 && IsYours(status.SourceId) && names.IsPeriodic(status.StatusId, false)) ids.Add(status.StatusId);
+                    if (ids.Count > 1) { combined = new uint[ids.Count]; ids.CopyTo(combined); }
+                }
             }
 
             appliedBy = statuses.DotAction(enemyId, statusId);
-            Trace?.Invoke($"DoT tick {amount} on {Name(target)} shown as {names.StatusName(statusId)} (message source {(foundSource ? tickSource.ToString("X") : "unknown")})");
+            var label = statusId == 0 ? "DoT" : names.StatusName(statusId);
+            uint[]? icons = null;
+            if (combined != null)
+            {
+                var labels = new System.Collections.Generic.List<string>();
+                var resolved = new System.Collections.Generic.List<uint>();
+                foreach (var id in combined)
+                {
+                    var action = statuses.DotAction(enemyId, id);
+                    var name = action != 0 ? names.ActionName(ActionType.Action, action) : names.StatusName(id);
+                    if (!string.IsNullOrWhiteSpace(name)) labels.Add(name);
+                    var icon = TickIcon(action, id);
+                    if (icon != 0 && !resolved.Contains(icon)) resolved.Add(icon);
+                }
+                if (labels.Count > 0) label = string.Join(" + ", labels);
+                icons = resolved.ToArray();
+            }
+            Trace?.Invoke($"DoT tick {amount} on {Name(target)} shown as {label} estimated={estimated} (message source {(foundSource ? tickSource.ToString("X") : "unknown")})");
             return new CombatEvent
             {
                 Category = EventCategory.OutgoingDamage,
-                Label = (estimated ? "~ " : "") + (statusId == 0 ? "DoT" : names.StatusName(statusId)),
-                LabelIsSkill = statusId != 0,
+                Label = (estimated ? "~ " : "") + label,
+                LabelIsSkill = statusId != 0 || combined != null,
                 Amount = (uint)amount,
                 IconId = TickIcon(appliedBy, statusId),
+                PeriodicIcons = icons,
                 Modifier = modifier,
                 IsTick = true,
             };

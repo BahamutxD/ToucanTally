@@ -100,6 +100,7 @@ internal sealed class Aggregator
             Amount = batch.Amount,
             Overheal = batch.Overheal,
             IconId = first.IconId,
+            PeriodicIcons = first.PeriodicIcons,
             Modifier = modifier,
             Hits = batch.Hits,
             Crits = batch.Crits,
