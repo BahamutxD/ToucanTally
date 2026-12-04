@@ -46,6 +46,7 @@ jobs:
           $manifest | Add-Member -Force NoteProperty DownloadLinkInstall $url
           $manifest | Add-Member -Force NoteProperty DownloadLinkUpdate $url
           $manifest | Add-Member -Force NoteProperty DownloadLinkTesting $url
+          $manifest | Add-Member -Force NoteProperty IconUrl 'https://raw.githubusercontent.com/BahamutxD/ToucanTally/main/icon.png'
           $manifest | Add-Member -Force NoteProperty IsHide $false
           $manifest | Add-Member -Force NoteProperty IsTestingExclusive $false
           ConvertTo-Json -InputObject @($manifest) -Depth 20 | Set-Content release/repo.json -Encoding utf8NoBOM

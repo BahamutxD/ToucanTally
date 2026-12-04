@@ -27,6 +27,7 @@
     "DownloadLinkUpdate": "https://github.com/BahamutxD/ToucanTally/releases/download/v1.2.0.0/latest.zip",
     "DownloadLinkTesting": "https://github.com/BahamutxD/ToucanTally/releases/download/v1.2.0.0/latest.zip",
     "IsHide": false,
-    "IsTestingExclusive": false
+    "IsTestingExclusive": false,
+    "IconUrl": "https://raw.githubusercontent.com/BahamutxD/ToucanTally/main/icon.png"
   }
 ]
