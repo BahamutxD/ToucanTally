@@ -14,11 +14,11 @@ namespace ToucanTally.Windows;
 
 internal sealed class ConfigWindow : Window
 {
+    // No Meidinger: it only has digits and a few symbols, so all other text shows as "?".
     private static readonly GameFontFamily[] Fonts =
     [
         GameFontFamily.Axis,
         GameFontFamily.Jupiter,
-        GameFontFamily.Meidinger,
         GameFontFamily.MiedingerMid,
         GameFontFamily.TrumpGothic,
     ];
@@ -179,6 +179,18 @@ internal sealed class ConfigWindow : Window
         }
 
         ImGui.Checkbox("Move and resize areas", ref plugin.Overlay.MoveMode);
+        var snap = configuration.SnapAreas;
+        if (ImGui.Checkbox("Snap areas to each other and to the screen while moving", ref snap))
+        {
+            configuration.SnapAreas = snap;
+            changed = true;
+        }
+
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip("A dragged area jumps onto the edges and middle of other areas and of the screen.\nHold Shift while dragging to place it freely.");
+        }
+
         ImGui.Checkbox("Preview sample text", ref plugin.Overlay.PreviewMode);
 
         ImGui.Separator();
