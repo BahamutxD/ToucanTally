@@ -222,11 +222,13 @@ internal sealed class ScrollAreaRuntime
             var sideways = style.Direction is Direction.Left or Direction.Right;
             while (stream.Pending.Count > 0)
             {
-                var content = stream.Pending.Dequeue();
+                var content = stream.Pending.Peek();
                 if (!sideways)
                 {
                     var y = PlaceStatic(stream, other, stack, style, fromEdge, content, baseSize, lineHeight, height);
-                    stream.Lines.Add(new Line { Content = content, Side = 1, Index = stream.Counter++, StackY = y, Height = RowsHeight(content, baseSize) });
+                    if (float.IsNaN(y)) break;
+                    stream.Pending.Dequeue();
+                    stream.Lines.Add(new Line { Content = content, Side = 1, Index = stream.Counter++, StackY = y, Height = MathF.Min(height, RowsHeight(content, baseSize)) });
                     continue;
                 }
 
@@ -248,6 +250,7 @@ internal sealed class ScrollAreaRuntime
                     stream.Lines.Remove(oldest);
                 }
 
+                stream.Pending.Dequeue();
                 stream.Lines.Add(new Line { Content = content, Side = 1, Index = stream.Counter++, Slot = slot });
             }
 
@@ -271,24 +274,27 @@ internal sealed class ScrollAreaRuntime
     private static float PlaceStatic(Stream own, Stream other, StackState stack, TextStyle style, bool fromEdge, ComposedLine content, float baseSize, float lineHeight, float height)
     {
         var up = style.Direction != Direction.Down;
-        var h = RowsHeight(content, baseSize);
+        var h = MathF.Min(height, RowsHeight(content, baseSize));
         var gap = baseSize * Gap;
-        var start = fromEdge ? (up ? MathF.Max(0f, height - h) : 0f) : (height - lineHeight) / 2f;
-
-        var y = start;
-        if (stack.Valid)
+        var start = Math.Clamp(fromEdge ? (up ? height - h : 0f) : (height - lineHeight) / 2f, 0f, MathF.Max(0f, height - h));
+        var active = own.Lines.Concat(other.Lines).Where(l => l.Height > 0f).ToArray();
+        var preferred = stack.Valid ? (up ? stack.LastY - h - gap : stack.LastY + stack.LastHeight + gap) : start;
+        bool Free(float y) => y >= 0f && y + h <= height &&
+            !active.Any(l => Covers(l, y, h, gap));
+        var y = preferred;
+        if (!Free(y))
         {
-            y = up ? stack.LastY - h - gap : stack.LastY + stack.LastHeight + gap;
-            var fits = up ? y >= 0f : y + h <= height;
-            if (!fits)
+            var candidates = active.Select(l => up ? l.StackY - h - gap : l.StackY + l.Height + gap)
+                .Append(start).Append(0f).Append(MathF.Max(0f, height - h))
+                .Where(Free);
+            var free = up ? candidates.OrderByDescending(v => v) : candidates.OrderBy(v => v);
+            y = free.DefaultIfEmpty(float.NaN).First();
+            if (float.IsNaN(y))
             {
-                y = start;
+                // No free position remains: leave existing text alone and wait for a slot.
+                return float.NaN;
             }
         }
-
-        // Whatever is still shown in that spot is older, so it makes room by leaving.
-        own.Lines.RemoveAll(l => Covers(l, y, h, gap));
-        other.Lines.RemoveAll(l => Covers(l, y, h, gap));
 
         stack.Valid = true;
         stack.LastY = y;
@@ -298,7 +304,9 @@ internal sealed class ScrollAreaRuntime
 
     private static bool Covers(Line line, float y, float h, float gap)
     {
-        return line.Height > 0f && y < line.StackY + line.Height + gap && line.StackY < y + h + gap;
+        const float epsilon = 0.01f;
+        return line.Height > 0f && y < line.StackY + line.Height + gap - epsilon &&
+            line.StackY < y + h + gap - epsilon;
     }
 
     /// <summary>
