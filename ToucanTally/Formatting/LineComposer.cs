@@ -36,6 +36,8 @@ internal static class LineComposer
         var color = setting.Color;
         var sticky = setting.Sticky;
         ModifierSetting? modifier = null;
+        var isShield = combatEvent.Category is EventCategory.OutgoingShield or EventCategory.IncomingShield;
+        var shieldGreen = new Vector4(0.45f, 1f, 0.55f, 1f);
         var isHeal = combatEvent.Category is EventCategory.IncomingHeal or EventCategory.OutgoingHeal;
 
         if (combatEvent.Modifier is { } kind && configuration.Modifiers.TryGetValue(kind, out var candidate) && candidate.Enabled)
@@ -70,11 +72,13 @@ internal static class LineComposer
                 EventCategory.IncomingHeal or EventCategory.OutgoingHeal or EventCategory.MpGain => "+",
                 _ => string.Empty,
             };
-            segments.Add(new Segment(sign + NumberFormatter.Format(combatEvent.Amount, configuration.Numbers) + mark, modifierColor));
+            if (isShield) segments.Add(new Segment("[", color));
+            segments.Add(new Segment(sign + NumberFormatter.Format(combatEvent.Amount, configuration.Numbers) + mark, isShield ? shieldGreen : modifierColor));
+            if (isShield) segments.Add(new Segment("]", color));
         }
 
-        if (combatEvent.Category is EventCategory.OutgoingShield or EventCategory.IncomingShield)
-            segments.Add(new Segment(" Shield", color));
+        if (isShield && !configuration.HideSkillNames)
+            segments.Add(new Segment(" Shield", shieldGreen));
 
         var plainAuto = combatEvent.IsAutoAttack && configuration.AutoAttacks == AutoAttackDisplay.Plain;
         var hideLabel = (configuration.HideSkillNames || plainAuto) && combatEvent.Amount > 0 && combatEvent.LabelIsSkill;
@@ -103,7 +107,7 @@ internal static class LineComposer
         var isIncomingAttack = combatEvent.Category is EventCategory.IncomingDamage or EventCategory.IncomingMiss;
         Segment? subLine = null;
         if (combatEvent.Actor.Length > 0
-            && (!isHeal || configuration.ShowNamesOnHeals)
+            && (!(isHeal || isShield) || configuration.ShowNamesOnHeals)
             && (!isIncomingAttack || configuration.ShowNamesOnIncomingDamage))
         {
             var actorColor = configuration.ColorNamesByRole ? RoleColor(combatEvent.ActorRole, configuration, color) : color;
