@@ -38,7 +38,7 @@ internal sealed class ConfigWindow : Window
         : base("ToucanTally Extended")
     {
         this.plugin = plugin;
-        Size = new Vector2(760, 600);
+        Size = new Vector2(960, 680);
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
@@ -48,25 +48,71 @@ internal sealed class ConfigWindow : Window
         plugin.Overlay.PreviewMode = false;
     }
 
+    private int page;
+    private static readonly string[] Pages = ["General", "Scroll areas", "Events", "Modifiers", "Filters", "About"];
+    private static readonly string[] Descriptions = ["Display, fonts, healing and merging", "Position, animate and style your combat text", "Choose which combat events appear", "Critical hits and other combat modifiers", "Control which abilities are displayed", "Credits and project information"];
+    private static readonly Vector4 Accent = new(0.44f, 0.85f, 0.75f, 1f);
+
     public override void Draw()
     {
-        using (var tabBar = ImRaii.TabBar("tabs"))
+        using var theme = new ExtendedTheme(!plugin.Configuration.UseDalamudTheme);
+        ImGui.TextColored(plugin.Configuration.UseDalamudTheme ? new Vector4(1f, 1f, 1f, 1f) : Accent, "TOUCANTALLY  /  EXTENDED");
+        ImGui.SameLine();
+        ImGui.TextDisabled(typeof(ConfigWindow).Assembly.GetName().Version?.ToString() ?? "");
+        ImGui.TextDisabled("Scrolling combat text");
+        var native = plugin.Configuration.UseDalamudTheme;
+        if (ImGui.Checkbox("Use Dalamud theme", ref native))
         {
-            if (!tabBar)
-            {
-                return;
-            }
-
-            Tab("General", DrawGeneral);
-            Tab("Areas", DrawAreas);
-            Tab("Events", DrawEvents);
-            Tab("Modifiers", DrawModifiers);
-            Tab("Filters", DrawFilters);
-            Tab("About", DrawAbout);
+            plugin.Configuration.UseDalamudTheme = native;
+            plugin.SaveConfiguration();
         }
-
+        ImGui.SameLine();
+        ImGui.Checkbox("Preview##quick", ref plugin.Overlay.PreviewMode);
+        ImGui.SameLine();
+        ImGui.Checkbox("Move areas##quick", ref plugin.Overlay.MoveMode);
+        ImGui.Separator();
+        var navWidth = Math.Clamp(ImGui.GetContentRegionAvail().X * 0.22f, 100f, 155f);
+        using (var nav = ImRaii.Child("extendedNav", new Vector2(navWidth, 0), true))
+        {
+            if (nav)
+            {
+                ImGui.TextDisabled("SETTINGS");
+                ImGui.Spacing();
+                for (var i = 0; i < Pages.Length; i++)
+                    if (ImGui.Selectable(Pages[i], page == i, ImGuiSelectableFlags.None, new Vector2(0, 30))) page = i;
+            }
+        }
+        ImGui.SameLine();
+        using (var panel = ImRaii.Child("extendedPanel", new Vector2(0, 0), false))
+        {
+            if (panel)
+            {
+                Heading(Pages[page]);
+                ImGui.TextWrapped(Descriptions[page]);
+                ImGui.Spacing();
+                ImGui.Separator();
+                ImGui.Spacing();
+                switch (page)
+                {
+                    case 0: DrawGeneral(); break;
+                    case 1: DrawAreas(); break;
+                    case 2: DrawEvents(); break;
+                    case 3: DrawModifiers(); break;
+                    case 4: DrawFilters(); break;
+                    case 5: DrawAbout(); break;
+                }
+            }
+        }
         DrawDeleteAreaModal();
         DrawResetModal();
+    }
+
+    private void Heading(string label)
+    {
+        ImGui.Spacing();
+        if (plugin.Configuration.UseDalamudTheme) ImGui.TextUnformatted(label);
+        else ImGui.TextColored(Accent, label);
+        ImGui.Spacing();
     }
 
     private void DrawDeleteAreaModal()
@@ -172,7 +218,7 @@ internal sealed class ConfigWindow : Window
         var changed = false;
 
         var hide = configuration.HideNative;
-        if (ImGui.Checkbox("Hide the game's flying text and pop-up text", ref hide))
+        if (ImGui.Checkbox("Hide native combat text", ref hide))
         {
             configuration.HideNative = hide;
             changed = true;
@@ -180,7 +226,7 @@ internal sealed class ConfigWindow : Window
 
         ImGui.Checkbox("Move and resize areas", ref plugin.Overlay.MoveMode);
         var snap = configuration.SnapAreas;
-        if (ImGui.Checkbox("Snap areas to each other and to the screen while moving", ref snap))
+        if (ImGui.Checkbox("Snap areas while moving", ref snap))
         {
             configuration.SnapAreas = snap;
             changed = true;
@@ -194,7 +240,7 @@ internal sealed class ConfigWindow : Window
         ImGui.Checkbox("Preview sample text", ref plugin.Overlay.PreviewMode);
 
         ImGui.Separator();
-        ImGui.TextUnformatted("Master font");
+        Heading("Master font");
         changed |= FontCombo("Font##master", configuration.Master);
         var size = configuration.Master.FontSize;
         if (ImGui.SliderInt("Font size##master", ref size, 12, 72))
@@ -206,7 +252,7 @@ internal sealed class ConfigWindow : Window
         changed |= OutlineCombo("Outline##master", configuration.Master.Outline, o => configuration.Master.Outline = o);
 
         ImGui.Separator();
-        ImGui.TextUnformatted("Numbers and names");
+        Heading("Numbers and names");
         using (var combo = ImRaii.Combo("Number format", configuration.Numbers.ToString()))
         {
             if (combo)
@@ -254,7 +300,7 @@ internal sealed class ConfigWindow : Window
         }
 
         var hideModifierText = configuration.HideModifierText;
-        if (ImGui.Checkbox("Hide Crit / DH / Blocked... words", ref hideModifierText))
+        if (ImGui.Checkbox("Hide modifier labels", ref hideModifierText))
         {
             configuration.HideModifierText = hideModifierText;
             changed = true;
@@ -266,7 +312,7 @@ internal sealed class ConfigWindow : Window
         }
 
         var critMarks = configuration.ShowCritMarks;
-        if (ImGui.Checkbox("Show crits as ! marks (like the game)", ref critMarks))
+        if (ImGui.Checkbox("Show critical hit marks (!)", ref critMarks))
         {
             configuration.ShowCritMarks = critMarks;
             changed = true;
@@ -334,7 +380,7 @@ internal sealed class ConfigWindow : Window
         }
 
         ImGui.Separator();
-        ImGui.TextUnformatted("Healing");
+        Heading("Healing");
         var healNames = configuration.ShowNamesOnHeals;
         if (ImGui.Checkbox("Show the party member's name on heals", ref healNames))
         {
@@ -364,7 +410,7 @@ internal sealed class ConfigWindow : Window
         }
 
         ImGui.Separator();
-        ImGui.TextUnformatted("Merging");
+        Heading("Merging");
         var automaticAoe = configuration.AutomaticAoeMerging;
         if (ImGui.Checkbox("Automatic cast-based merging", ref automaticAoe))
             configuration.AutomaticAoeMerging = automaticAoe;
@@ -500,11 +546,11 @@ internal sealed class ConfigWindow : Window
         }
 
         ImGui.Separator();
-        ImGui.TextUnformatted("Normal text");
+        Heading("Normal text");
         changed |= DrawStyle("normal", area.Normal);
 
         ImGui.Separator();
-        ImGui.TextUnformatted("Sticky text (crits and important lines)");
+        Heading("Sticky text (crits and important lines)");
         changed |= DrawStyle("sticky", area.Sticky);
 
         ImGui.Separator();

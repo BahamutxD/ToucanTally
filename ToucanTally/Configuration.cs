@@ -171,6 +171,7 @@ public class SpellFilter
 [Serializable]
 public class Configuration : IPluginConfiguration
 {
+    public bool UseDalamudTheme { get; set; }
     public int Version { get; set; } = 2;
 
     public bool HideNative { get; set; } = true;
