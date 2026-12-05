@@ -180,7 +180,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                     continue;
                 }
 
-                Track(effect, header->ActionId, targetId, target, casterEntityId, localPlayerId, casterIsYours, actionDealtDamage);
+                Track(effect, header->ActionId, targetId, target, casterEntityId, localPlayerId, casterIsYours, actionDealtDamage, healCount > 0);
             }
 
             LogTarget(i, targetId, effects[i]);
@@ -225,7 +225,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
     /// Takes notes from one effect: which status was put on whom (to name DoT and HoT ticks later), how much of a
     /// heal was overheal (the target's HP is still pre-heal at this point), and whether a hit was a killing blow.
     /// </summary>
-    private void Track(Effect effect, uint actionId, uint targetId, IBattleChara? target, uint casterId, uint localPlayerId, bool fromPlayer, bool actionDealtDamage)
+    private void Track(Effect effect, uint actionId, uint targetId, IBattleChara? target, uint casterId, uint localPlayerId, bool fromPlayer, bool actionDealtDamage, bool hasHeal)
     {
         switch ((EffectType)effect.Type)
         {
@@ -234,7 +234,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                 var statusId = effect.Value;
                 var beneficial = plugin.Names.IsBeneficial(statusId);
                 if (beneficial && target != null && IsFriendly(target))
-                    plugin.ShieldTracker.Observe(target, casterId, actionId, fromPlayer);
+                    plugin.ShieldTracker.Observe(target, casterId, actionId, fromPlayer, hasHeal);
 
                 // A DoT comes from an action that hits for damage, or from a spell or weaponskill (some, such as
                 // Combust III, apply the DoT without an initial hit). Pure debuffs like Reprisal are abilities with no
@@ -269,7 +269,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
 
             case EffectType.ApplyStatusSource:
                 if (plugin.Names.IsBeneficial(effect.Value) && Plugin.ObjectTable.SearchByEntityId(casterId) is IBattleChara shieldTarget && IsFriendly(shieldTarget))
-                    plugin.ShieldTracker.Observe(shieldTarget, casterId, actionId, fromPlayer);
+                    plugin.ShieldTracker.Observe(shieldTarget, casterId, actionId, fromPlayer, hasHeal);
                 if (casterId == localPlayerId && plugin.Names.IsBeneficial(effect.Value) && plugin.Names.IsPeriodic(effect.Value, true))
                 {
                     plugin.StatusMemory.RememberOnPlayer(effect.Value, actionId);

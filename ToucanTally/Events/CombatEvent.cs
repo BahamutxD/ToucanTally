@@ -39,6 +39,7 @@ internal sealed class CombatEvent
     public int ExpectedHits { get; init; }
     public uint Amount { get; init; }
     public uint ShieldAmount { get; set; }
+    public bool PureShield { get; init; }
     public uint SourceId { get; init; }
     public uint TargetId { get; init; }
     public uint ActionId { get; init; }

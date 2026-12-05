@@ -14,7 +14,7 @@ internal sealed class ShieldTracker : IDisposable
         public uint Source, Action, MaxHp;
         public int Percent;
         public int LastLoggedPercent;
-        public bool Own, Ambiguous;
+        public bool Own, Ambiguous, HasHeal;
         public long At;
     }
     private readonly Plugin plugin;
@@ -27,15 +27,16 @@ internal sealed class ShieldTracker : IDisposable
     }
     public void Dispose() => Plugin.Framework.Update -= Update;
 
-    public void Observe(IBattleChara target, uint source, uint action, bool own)
+    public void Observe(IBattleChara target, uint source, uint action, bool own, bool hasHeal)
     {
         var now = Environment.TickCount64;
         if (pending.TryGetValue(target.EntityId, out var previous) && now - previous.At <= 3000)
         {
             if (previous.Source != source || previous.Action != action) previous.Ambiguous = true;
+            previous.HasHeal |= hasHeal;
             return;
         }
-        pending[target.EntityId] = new Pending { Source = source, Action = action, Own = own,
+        pending[target.EntityId] = new Pending { Source = source, Action = action, Own = own, HasHeal = hasHeal,
             MaxHp = target.MaxHp, Percent = target.ShieldPercentage, LastLoggedPercent = target.ShieldPercentage, At = now };
         if (plugin.EventLog.Enabled) plugin.EventLog.Add("Shield", $"Observe action={action} target={target.EntityId:X} gauge={target.ShieldPercentage}% maxHP={target.MaxHp}");
     }
@@ -79,6 +80,7 @@ internal sealed class ShieldTracker : IDisposable
                     SourceId = p.Source,
                     TargetId = id,
                     ActionId = p.Action,
+                    PureShield = !p.HasHeal,
                     Actor = id == local ? string.Empty : target.Name.TextValue,
                 });
             }

@@ -154,7 +154,7 @@ internal sealed class Overlay : IDisposable
 
             var heal = combatEvent.Category is EventCategory.IncomingHeal or EventCategory.OutgoingHeal;
             var shield = combatEvent.Category is EventCategory.IncomingShield or EventCategory.OutgoingShield;
-            if (configuration.CombineHealingAndShields && (heal || shield) && !combatEvent.IsTick && combatEvent.SourceId != 0 && combatEvent.TargetId != 0 && combatEvent.ActionId != 0)
+            if (configuration.CombineHealingAndShields && (heal || shield) && !combatEvent.PureShield && !combatEvent.IsTick && combatEvent.SourceId != 0 && combatEvent.TargetId != 0 && combatEvent.ActionId != 0)
             {
                 shieldPairs.Add((combatEvent, now));
             }
@@ -163,22 +163,24 @@ internal sealed class Overlay : IDisposable
         for (var i = 0; i < shieldPairs.Count;)
         {
             var (first, at) = shieldPairs[i];
-            if (configuration.CombineHealingAndShields && now - at < 1500) { i++; continue; }
-            shieldPairs.RemoveAt(i);
             var firstHeal = first.Category is EventCategory.IncomingHeal or EventCategory.OutgoingHeal;
             var opposite = first.Category switch { EventCategory.IncomingHeal => EventCategory.IncomingShield, EventCategory.OutgoingHeal => EventCategory.OutgoingShield, EventCategory.IncomingShield => EventCategory.IncomingHeal, _ => EventCategory.OutgoingHeal };
             var match = -1;
             if (configuration.CombineHealingAndShields)
             for (var j = 0; j < shieldPairs.Count; j++)
             {
+                if (j == i) continue;
                 var (other, otherAt) = shieldPairs[j];
                 if (other.Category != opposite || other.SourceId != first.SourceId || other.TargetId != first.TargetId || other.ActionId != first.ActionId || Math.Abs(otherAt - at) > 1500) continue;
                 if (configuration.Events[first.Category].AreaId != configuration.Events[other.Category].AreaId) continue;
                 if (match >= 0) { match = -1; break; }
                 match = j;
             }
+            if (match < 0 && configuration.CombineHealingAndShields && now - at < 1500) { i++; continue; }
+            shieldPairs.RemoveAt(i);
             if (match >= 0)
             {
+                if (match > i) match--;
                 var other = shieldPairs[match].Event;
                 shieldPairs.RemoveAt(match);
                 var healing = firstHeal ? first : other;
