@@ -13,6 +13,7 @@ internal sealed class ShieldTracker : IDisposable
     {
         public uint Source, Action, MaxHp;
         public int Percent;
+        public int LastLoggedPercent;
         public bool Own, Ambiguous;
         public long At;
     }
@@ -29,13 +30,14 @@ internal sealed class ShieldTracker : IDisposable
     public void Observe(IBattleChara target, uint source, uint action, bool own)
     {
         var now = Environment.TickCount64;
-        if (pending.TryGetValue(target.EntityId, out var previous) && now - previous.At <= 1500)
+        if (pending.TryGetValue(target.EntityId, out var previous) && now - previous.At <= 3000)
         {
             if (previous.Source != source || previous.Action != action) previous.Ambiguous = true;
             return;
         }
         pending[target.EntityId] = new Pending { Source = source, Action = action, Own = own,
-            MaxHp = target.MaxHp, Percent = target.ShieldPercentage, At = now };
+            MaxHp = target.MaxHp, Percent = target.ShieldPercentage, LastLoggedPercent = target.ShieldPercentage, At = now };
+        if (plugin.EventLog.Enabled) plugin.EventLog.Add("Shield", $"Observe action={action} target={target.EntityId:X} gauge={target.ShieldPercentage}% maxHP={target.MaxHp}");
     }
 
     private void Update(IFramework framework)
@@ -47,12 +49,18 @@ internal sealed class ShieldTracker : IDisposable
             scratch.Clear();
             foreach (var (id, p) in pending)
             {
-                if (now - p.At > 1500 || Plugin.ObjectTable.SearchByEntityId(id) is not IBattleChara target || target.MaxHp != p.MaxHp)
+                if (now - p.At > 3000 || Plugin.ObjectTable.SearchByEntityId(id) is not IBattleChara target || target.MaxHp != p.MaxHp)
                 {
+                    if (plugin.EventLog.Enabled) plugin.EventLog.Add("Shield", $"Expired action={p.Action} target={id:X} baseline={p.Percent}% last={p.LastLoggedPercent}% ambiguous={p.Ambiguous}");
                     scratch.Add(id);
                     continue;
                 }
                 var percent = (int)target.ShieldPercentage;
+                if (percent != p.LastLoggedPercent)
+                {
+                    if (plugin.EventLog.Enabled) plugin.EventLog.Add("Shield", $"Gauge action={p.Action} target={id:X} {p.LastLoggedPercent}% -> {percent}% after {now - p.At}ms ambiguous={p.Ambiguous}");
+                    p.LastLoggedPercent = percent;
+                }
                 if (percent <= p.Percent)
                 {
                     p.Percent = percent;
