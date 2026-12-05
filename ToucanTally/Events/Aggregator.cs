@@ -14,6 +14,7 @@ internal sealed class Aggregator
         public required float Window { get; init; }
         public uint Amount;
         public uint Overheal;
+        public uint ShieldAmount;
         public int Hits;
         public int Crits;
         public bool MixedActors;
@@ -47,6 +48,7 @@ internal sealed class Aggregator
 
         batch.Amount += combatEvent.Amount;
         batch.Overheal += combatEvent.Overheal;
+        batch.ShieldAmount += combatEvent.ShieldAmount;
         batch.Hits++;
         if (combatEvent.IsCrit)
         {
@@ -99,6 +101,7 @@ internal sealed class Aggregator
             ActorRole = batch.MixedActors ? Role.None : first.ActorRole,
             Amount = batch.Amount,
             Overheal = batch.Overheal,
+            ShieldAmount = batch.ShieldAmount,
             IconId = first.IconId,
             PeriodicIcons = first.PeriodicIcons,
             Modifier = modifier,

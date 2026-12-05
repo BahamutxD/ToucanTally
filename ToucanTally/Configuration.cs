@@ -216,6 +216,7 @@ public class Configuration : IPluginConfiguration
     public bool MergeAoe { get; set; } = true;
     public float AoeMergeSeconds { get; set; } = 0.3f;
     public bool MergeHeals { get; set; } = true;
+    public bool CombineHealingAndShields { get; set; } = true;
     public float HealMergeSeconds { get; set; } = 0.6f;
 
     public List<ScrollAreaConfig> Areas { get; set; } = [];

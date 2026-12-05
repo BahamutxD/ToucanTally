@@ -31,6 +31,8 @@ internal sealed class Overlay : IDisposable
     private readonly ConcurrentQueue<CombatEvent> queue = new();
     private readonly Dictionary<Guid, ScrollAreaRuntime> runtimes = new();
     private readonly Aggregator aggregator = new();
+    private readonly List<(CombatEvent Event, long At)> shieldPairs = new();
+    private readonly List<CombatEvent> routed = new();
     private readonly List<CombatEvent> ready = new();
     private readonly Preview preview = new();
 
@@ -77,6 +79,7 @@ internal sealed class Overlay : IDisposable
     {
         runtimes.Clear();
         queue.Clear();
+        shieldPairs.Clear();
     }
 
     public void Dispose()
@@ -135,6 +138,8 @@ internal sealed class Overlay : IDisposable
     private void Route(Configuration configuration, float deltaSeconds)
     {
         ready.Clear();
+        routed.Clear();
+        var now = Environment.TickCount64;
         while (queue.TryDequeue(out var combatEvent))
         {
             if (!configuration.Events.TryGetValue(combatEvent.Category, out var setting) || !setting.Enabled)
@@ -147,6 +152,45 @@ internal sealed class Overlay : IDisposable
                 continue;
             }
 
+            var heal = combatEvent.Category is EventCategory.IncomingHeal or EventCategory.OutgoingHeal;
+            var shield = combatEvent.Category is EventCategory.IncomingShield or EventCategory.OutgoingShield;
+            if (configuration.CombineHealingAndShields && (heal || shield) && !combatEvent.IsTick && combatEvent.SourceId != 0 && combatEvent.TargetId != 0 && combatEvent.ActionId != 0)
+            {
+                shieldPairs.Add((combatEvent, now));
+            }
+            else routed.Add(combatEvent);
+        }
+        for (var i = 0; i < shieldPairs.Count;)
+        {
+            var (first, at) = shieldPairs[i];
+            if (configuration.CombineHealingAndShields && now - at < 1500) { i++; continue; }
+            shieldPairs.RemoveAt(i);
+            var firstHeal = first.Category is EventCategory.IncomingHeal or EventCategory.OutgoingHeal;
+            var opposite = first.Category switch { EventCategory.IncomingHeal => EventCategory.IncomingShield, EventCategory.OutgoingHeal => EventCategory.OutgoingShield, EventCategory.IncomingShield => EventCategory.IncomingHeal, _ => EventCategory.OutgoingHeal };
+            var match = -1;
+            if (configuration.CombineHealingAndShields)
+            for (var j = 0; j < shieldPairs.Count; j++)
+            {
+                var (other, otherAt) = shieldPairs[j];
+                if (other.Category != opposite || other.SourceId != first.SourceId || other.TargetId != first.TargetId || other.ActionId != first.ActionId || Math.Abs(otherAt - at) > 1500) continue;
+                if (configuration.Events[first.Category].AreaId != configuration.Events[other.Category].AreaId) continue;
+                if (match >= 0) { match = -1; break; }
+                match = j;
+            }
+            if (match >= 0)
+            {
+                var other = shieldPairs[match].Event;
+                shieldPairs.RemoveAt(match);
+                var healing = firstHeal ? first : other;
+                healing.ShieldAmount = firstHeal ? other.Amount : first.Amount;
+                routed.Add(healing);
+                if (match < i) i--;
+            }
+            else routed.Add(first);
+        }
+        foreach (var combatEvent in routed)
+        {
+            var setting = configuration.Events[combatEvent.Category];
             // How long to wait for more hits of the same skill before showing them as one text, for example
             // "18,210 Overpower (5 hits)" for an AoE. Zero shows every hit on its own.
             var window = setting.ThrottleSeconds;

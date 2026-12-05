@@ -68,6 +68,9 @@ internal sealed class ShieldTracker : IDisposable
                     Label = plugin.Names.ActionName(ActionType.Action, p.Action),
                     IconId = plugin.Names.ActionIcon(ActionType.Action, p.Action),
                     Amount = amount,
+                    SourceId = p.Source,
+                    TargetId = id,
+                    ActionId = p.Action,
                     Actor = id == local ? string.Empty : target.Name.TextValue,
                 });
             }

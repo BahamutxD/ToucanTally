@@ -382,6 +382,12 @@ internal sealed class ConfigWindow : Window
             changed = true;
         }
 
+        var combineShields = configuration.CombineHealingAndShields;
+        if (ImGui.Checkbox("Combine healing and shields from the same action", ref combineShields))
+        {
+            configuration.CombineHealingAndShields = combineShields;
+            changed = true;
+        }
         var mergeHeals = configuration.MergeHeals;
         if (ImGui.Checkbox("Merge heals and heal-over-time ticks of one spell", ref mergeHeals))
         {

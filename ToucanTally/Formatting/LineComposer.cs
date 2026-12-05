@@ -77,6 +77,14 @@ internal static class LineComposer
             if (isShield) segments.Add(new Segment("]", color));
         }
 
+        if (combatEvent.ShieldAmount > 0)
+        {
+            var shieldCategory = combatEvent.Category == EventCategory.IncomingHeal ? EventCategory.IncomingShield : EventCategory.OutgoingShield;
+            var bracket = configuration.Events.TryGetValue(shieldCategory, out var shieldSetting) ? shieldSetting.Color : new Vector4(0.38f, 0.72f, 1f, 1f);
+            segments.Add(new Segment(" [", bracket));
+            segments.Add(new Segment(NumberFormatter.Format(combatEvent.ShieldAmount, configuration.Numbers), shieldGreen));
+            segments.Add(new Segment("]", bracket));
+        }
         if (isShield && !configuration.HideSkillNames)
             segments.Add(new Segment(" Shield", shieldGreen));
 

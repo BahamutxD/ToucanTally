@@ -38,6 +38,10 @@ internal sealed class CombatEvent
     public long ExecutionId { get; init; }
     public int ExpectedHits { get; init; }
     public uint Amount { get; init; }
+    public uint ShieldAmount { get; set; }
+    public uint SourceId { get; init; }
+    public uint TargetId { get; init; }
+    public uint ActionId { get; init; }
     public uint Overheal { get; init; }
     public uint IconId { get; init; }
     public uint[]? PeriodicIcons { get; init; }
