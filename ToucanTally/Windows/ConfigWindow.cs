@@ -482,10 +482,6 @@ internal sealed class ConfigWindow : Window
         changed |= EnumCombo("Text alignment", area.Align, a => area.Align = a);
 
 
-        if (ImGui.IsItemHovered())
-        {
-            ImGui.SetTooltip("Only for Static text moving up or down.\nOff: the first text appears in the middle of the box and the next ones follow in the box's direction.\nOn: the first text is at the bottom (Up) or top (Down), so the whole box height is used.\nNormal and sticky text share the same stack. Texts never move once shown.");
-        }
 
         var showIcons = area.ShowIcons;
         if (ImGui.Checkbox("Show icons", ref showIcons))
