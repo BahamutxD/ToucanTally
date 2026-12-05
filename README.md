@@ -1,93 +1,86 @@
 # ToucanTally Extended
 
-Modified fork of [Astraea's Toucan Tally](https://github.com/astraeaffxiv/ToucanTally), maintained by BahamutxD. Extended branding and migration added 2026-12-04. Licensed AGPL-3.0-or-later.
+**A customizable scrolling combat text plugin for Final Fantasy XIV.**
 
-Disable the original plugin before enabling Extended. On first launch, Extended attempts to import the original settings and custom font files without modifying the original configuration.
+ToucanTally Extended is an independently maintained fork of **[Toucan Tally by Astraea](https://github.com/astraeaffxiv/ToucanTally)**, extended and maintained by **[BahamutxD](https://github.com/BahamutxD/ToucanTally)**. The original project was requested by Nihal and was inspired by the World of Warcraft addon Parrot.
 
-Toucan Tally replaces the numbers that float over characters in Final Fantasy XIV. It hides the game's own
-flying text and pop-up text, and shows the same hits, heals and buffs in boxes that you place on your screen
-yourself. It is based on the World of Warcraft addon Parrot.
+The fork expands the original with additional UI customization, experimental DoT/HoT attribution, shields, healing display improvements and automatic hit merging. The game’s own floating text can be hidden and replaced with scrolling text areas you arrange yourself.
 
-## What you see
+> **Important:** Disable the original Toucan Tally before enabling ToucanTally Extended. The two plugins should not be active at the same time. For issues with this fork, use the [Extended repository](https://github.com/BahamutxD/ToucanTally), not the original author's issue tracker.
 
-Out of the box there are three boxes:
+## Install without compiling
 
-- **Outgoing**, on the right: your damage and your heals on other players.
-- **Incoming**, on the left: damage and heals on you.
-- **Notifications**, at the top: buffs and debuffs on you, the abilities you use, and your killing blows.
+The plugin can be installed from a custom Dalamud plugin repository.
 
-Every text has the icon of the skill or status that caused it. Some examples:
+1. In FFXIV, open Dalamud settings with `/xlsettings`.
+2. Under **Experimental > Custom Plugin Repositories**, add this repository URL:
+   ```text
+   https://raw.githubusercontent.com/BahamutxD/ToucanTally/main/repo.json
+   ```
+3. Enable the repository and save the settings.
+4. Open the Dalamud plugin installer with `/xlplugins`, find **ToucanTally Extended**, and install it. If it does not appear immediately, reopen the installer or restart the game.
+5. Disable the original Toucan Tally if it is still installed.
 
-| What happened | What the text looks like |
-|---|---|
-| You hit an enemy | `12,345 Heavy Swing` |
-| Your damage-over-time ticks | `1,571 Caustic Bite` |
-| An AoE hits several enemies | `18,210 Overpower (5 hits)` |
-| You heal a party member | `+5,412 Clemency` |
-| An enemy hits you | `-12,338 attack`, with the enemy's name underneath |
-| Someone heals you | `+21,093 Eukrasian Diagnosis` |
-| Several heals of one spell land together | `+31,200 Medica II (8 hits)` |
-| Your heal-over-time ticks on a party member | `+1,240 Regen` |
-| You gain or lose a buff | `+ Sprint`, `- Sprint` |
-| You use an ability | `Bloodwhetting` |
-| You kill something | `Killing blow`, with the enemy's name underneath |
+Updates are distributed through the same custom repository. **No local build is required** for normal installation. You can also find published builds under [Releases](https://github.com/BahamutxD/ToucanTally/releases).
 
-Crit heals keep the heal colour (green by default) but are still sticky. Damage that did nothing (0) is not shown.
+On the first launch, Extended attempts to import the original Toucan Tally configuration and custom fonts. The original files are left untouched. You can choose the traditional Dalamud appearance or Extended's custom dark UI theme in the settings window.
 
-Crits, crit direct hits and killing blows are sticky. They zoom in big in the middle of their box, stay there
-for a moment over the scrolling text, and then fade out.
+## Features
+
+- **Customizable combat text:** choose which outgoing and incoming damage, healing, buffs, debuffs and notifications appear.
+- **Scroll areas:** configure independent positions, fonts, colors, icons, text alignment and animation styles. Static vertical stacks begin at the opposite edge (bottom when growing up, top when growing down).
+- **Typography:** built-in game fonts or your own `.ttf` / `.otf` fonts; configurable outlines and sizing.
+- **Compact presentation:** hide ability icons or names, change number formats, customize critical/direct-hit markers, and adjust auto-attack visibility.
+- **Periodic effects:** improved tracking and naming of damage-over-time and heal-over-time events, including overlapping statuses.
+- **Heals and overheal:** outgoing HoT display, optional overheal amounts, and merge settings.
+- **Shields:** show estimated barrier gains as their own events; optionally combine healing and shields from the same action.
+- **Automatic multi-target merging:** group relevant AoE damage and healing events from one action.
+- **Filters:** hide specific abilities or status effects, or suppress low numbers.
+- **Debug diagnostics:** inspect received effects and shield gauge changes when troubleshooting.
+
+**Accuracy note:** Shield amounts are estimated from changes in the game's shield-percentage gauge, not measured as a separate exact shield amount. Shield updates may be delayed or missed, and overlapping barriers are difficult to attribute. DoT/HoT attribution and splitting among overlapping statuses may also be approximate. AoE grouping and heal/shield pairing use timing and identity heuristics. These are convenience features rather than a combat parser.
 
 ## Commands
 
-- `/toucanex` opens the settings.
-- `/toucanex move` shows the boxes so you can drag and resize them. A dragged box snaps to the edges and middle
-  of the other boxes and of the screen, and lines across the screen show what it lines up with. Hold Shift to
-  place it freely.
-- `/toucanex debug` opens the debug window. You only need it when something looks wrong.
+| Command | Description |
+|---|---|
+| `/toucanex` | Open the configuration window |
+| `/toucanex move` | Move or resize scroll areas; snapping can be overridden with Shift |
+| `/toucanex debug` | Open diagnostics |
 
 ## Settings
 
-- **General.** Turn hiding the game's own text on or off. Move the boxes, or show sample text to see your
-  layout without fighting. Pick the font, size and outline that every box uses unless you change it for one
-  box. Choose full numbers (12,345) or short ones (12.3k). Colour names by role. Show or hide the healer's
-  name on heals, and hide heals that were all overheal. Reset everything to the factory settings.
-- **Areas.** One entry per box. Set its size, text alignment and icons. Each box has two text styles: normal
-  text and sticky text. For each you pick a font, an animation (Straight, Parabola, Angled, Sprinkler or
-  Static), the direction it moves in, and how long it stays on screen. You can add as many boxes as you like.
-- **Events.** One row per kind of text, such as "Your damage" or "Buff gained". Turn it on or off, choose
-  which box it goes to, its colour, whether it is sticky, how long to wait to merge repeated hits, and the
-  smallest number worth showing.
-- **Modifiers.** Crit, direct hit, blocked, parried, resisted and overheal. Each one can add a word after the
-  skill name, colour the number, and make the text sticky.
-- **Filters.** Hide one skill or status you never want to see, or hide only its small numbers.
-- **About.** Who made it, and links to GitHub and Patreon.
+- **Home:** starting point with quick links to the main settings pages.
+- **General:** native text visibility, master fonts, number and icon options, healing, shields, merging and reset.
+- **Scroll areas:** area positions, dimensions, regular/sticky text styles, animation and icon settings.
+- **Events:** visibility, assigned area, color, merging, and minimum amounts by event type.
+- **Modifiers:** critical hit and other modifier styling.
+- **Filters:** skill and status visibility rules.
+- **About:** original creator, fork maintainer, license and links to both GitHub repositories.
 
-## How it works
+## Developer information
 
-For people who want to read the code. The plugin listens to four places in the game:
+The source is available in this repository. The plugin uses Dalamud and FFXIVClientStructs to observe combat text, action effects and periodic ticks.
 
-| Where | What the plugin does there |
-|---|---|
-| `BattleLog.AddToScreenLogWithScreenLogKind` | The game calls this for every hit, heal, miss and buff it wants to show. It tells who did it, to whom, with which skill, and the number. The plugin builds its own text from it, and stops the call so the game's own number never appears. |
-| `BattleLog.AddToScreenLogWithLogMessageId` | Most attacks pass through this one first, and it then calls the one above. The plugin only logs it and always lets it through. |
-| `ScreenLog.AddScreenLogEntry` | The very last step before the game puts text on screen. Crafting numbers only pass through here. Logged only. |
-| `ActionEffectHandler.Receive` | The server's message that says what a skill did to each target. It arrives a moment before the numbers. The plugin uses it to name damage-over-time ticks, work out overheal, announce your abilities and spot killing blows. |
-
-All four addresses come from the FFXIVClientStructs library, so the plugin has no custom signatures to update. When Dalamud updates during patch cycles, we can just piggy-back off the hard work of the reverse engineers.
-
-## Building it yourself
+To compile for development, you will need the appropriate .NET SDK, Dalamud development environment and FFXIVClientStructs dependencies:
 
 ```powershell
-dotnet build ToucanTally -c Debug
+dotnet build ToucanTally/ToucanTally.csproj -c Debug
 ```
 
-In Dalamud, go to Settings, Experimental, Dev Plugin Locations, and add
-`ToucanTally\bin\x64\Debug\ToucanTallyExtended.dll`. Then turn on ToucanTally Extended in `/xlplugins`.
+Release builds are produced by the [GitHub Actions workflow](https://github.com/BahamutxD/ToucanTally/actions). This is separate from the public installation procedure above.
 
-## AI disclosure
+## Credits and source projects
 
-See [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
+| Role | Credit |
+|---|---|
+| Original creator | **Astraea** — [Original Toucan Tally](https://github.com/astraeaffxiv/ToucanTally) |
+| Extended fork maintainer | **BahamutxD** — [ToucanTally Extended](https://github.com/BahamutxD/ToucanTally) |
+| Original request | **Nihal** |
+| Inspiration | **Parrot** for World of Warcraft |
 
-## License
+This fork retains the original author attribution, repository history and license. It is not an official release of the original project.
 
-AGPL-3.0-or-later.
+## License and AI disclosure
+
+Licensed under **GNU AGPL-3.0-or-later**. See [LICENSE](LICENSE) for the full terms and [AI_DISCLOSURE.md](AI_DISCLOSURE.md) for the project's AI disclosure.

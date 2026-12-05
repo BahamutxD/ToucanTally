@@ -51,7 +51,7 @@ _,-':::::::,-'::_:-'
  *
  * Created by Astraea
  * Requested by Nihal
- * Cheers to the Toucan Team
+ * Extended fork maintained by BahamutxD\n * Cheers to the Toucan Team
  *
  */
 public sealed class Plugin : IDalamudPlugin

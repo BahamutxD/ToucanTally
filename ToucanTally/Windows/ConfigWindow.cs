@@ -23,7 +23,8 @@ internal sealed class ConfigWindow : Window
         GameFontFamily.TrumpGothic,
     ];
 
-    private const string GitHubUrl = "https://github.com/astraeaffxiv/ToucanTally";
+    private const string OriginalGitHubUrl = "https://github.com/astraeaffxiv/ToucanTally";
+    private const string ExtendedGitHubUrl = "https://github.com/BahamutxD/ToucanTally";
     private const string PatreonUrl = "https://www.patreon.com/cw/FFXIV_Aether";
     private const string DeleteAreaPopup = "Delete area?";
     private const string ResetPopup = "Reset ToucanTally Extended?";
@@ -38,7 +39,7 @@ internal sealed class ConfigWindow : Window
         : base("ToucanTally Extended")
     {
         this.plugin = plugin;
-        Size = new Vector2(960, 680);
+        Size = new Vector2(1040, 720);
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
@@ -49,69 +50,187 @@ internal sealed class ConfigWindow : Window
     }
 
     private int page;
-    private static readonly string[] Pages = ["General", "Scroll areas", "Events", "Modifiers", "Filters", "About"];
-    private static readonly string[] Descriptions = ["Display, fonts, healing and merging", "Position, animate and style your combat text", "Choose which combat events appear", "Critical hits and other combat modifiers", "Control which abilities are displayed", "Credits and project information"];
-    private static readonly Vector4 Accent = new(0.44f, 0.85f, 0.75f, 1f);
+    private string pageSearch = string.Empty;
+    private ExtendedTheme? activeTheme;
+    private static readonly string[] Pages = ["Home", "General", "Scroll areas", "Events", "Modifiers", "Filters", "About"];
+    private static readonly string[] Descriptions =
+    [
+        "Everything you need to make combat text your own.",
+        "Customize text, fonts, healing, shields and merging.",
+        "Position your text and choose how it animates.",
+        "Decide what appears, where it appears and in which colour.",
+        "Highlight critical hits, direct hits and other effects.",
+        "Hide selected actions or set minimum display amounts.",
+        "Credits, licensing and the original and extended projects."
+    ];
+    private static readonly Vector4 Accent = new(0.35f, 0.85f, 0.82f, 1f);
+    private static readonly Vector4 Warning = new(1f, 0.75f, 0.36f, 1f);
+
+    // Applying the style in PreDraw also themes the parent window's title bar.
+    // Draw-only style overrides begin too late for that.
+    public override void PreDraw()
+    {
+        activeTheme?.Dispose();
+        activeTheme = new ExtendedTheme(!plugin.Configuration.UseDalamudTheme);
+    }
+
+    public override void PostDraw()
+    {
+        activeTheme?.Dispose();
+        activeTheme = null;
+    }
 
     public override void Draw()
     {
-        using var theme = new ExtendedTheme(!plugin.Configuration.UseDalamudTheme);
-        ImGui.TextColored(plugin.Configuration.UseDalamudTheme ? new Vector4(1f, 1f, 1f, 1f) : Accent, "TOUCANTALLY  /  EXTENDED");
+        DrawHeader();
+        ImGui.Separator();
+
+        var navigationWidth = Math.Clamp(ImGui.GetContentRegionAvail().X * 0.24f, 165f, 215f);
+        using (var navigation = ImRaii.Child("extendedNavigation", new Vector2(navigationWidth, -36), true))
+        {
+            if (navigation) DrawNavigation();
+        }
         ImGui.SameLine();
-        ImGui.TextDisabled(typeof(ConfigWindow).Assembly.GetName().Version?.ToString() ?? "");
-        ImGui.TextDisabled("Scrolling combat text");
+        using (var content = ImRaii.Child("extendedContent", new Vector2(0, -36), false))
+        {
+            if (content)
+            {
+                ImGui.Spacing();
+                if (page == 0) DrawHome();
+                else
+                {
+                    PageHeading(Pages[page], Descriptions[page]);
+                    switch (page)
+                    {
+                        case 1: DrawGeneral(); break;
+                        case 2: DrawAreas(); break;
+                        case 3: DrawEvents(); break;
+                        case 4: DrawModifiers(); break;
+                        case 5: DrawFilters(); break;
+                        case 6: DrawAbout(); break;
+                    }
+                }
+            }
+        }
+
+        ImGui.Separator();
+        if (ImGui.SmallButton("Extended GitHub")) Util.OpenLink(ExtendedGitHubUrl);
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Original Toucan Tally")) Util.OpenLink(OriginalGitHubUrl);
+        ImGui.SameLine();
+        ImGui.TextDisabled("Maintained by BahamutxD  |  Original by Astraea");
+
+        DrawDeleteAreaModal();
+        DrawResetModal();
+    }
+
+    private void DrawHeader()
+    {
         var native = plugin.Configuration.UseDalamudTheme;
-        if (ImGui.Checkbox("Use Dalamud theme", ref native))
+        ImGui.TextColored(native ? new Vector4(0.8f, 0.9f, 0.95f, 1f) : Accent, "TT+   TOUCANTALLY EXTENDED");
+        ImGui.SameLine();
+        ImGui.TextDisabled("v" + (typeof(Plugin).Assembly.GetName().Version?.ToString() ?? "?"));
+        ImGui.TextDisabled("Make your combat text feel like yours.");
+        if (ImGui.Checkbox("Preview text##header", ref plugin.Overlay.PreviewMode)) { }
+        ImGui.SameLine();
+        if (ImGui.Checkbox("Move areas##header", ref plugin.Overlay.MoveMode)) { }
+        ImGui.SameLine();
+        if (ImGui.Checkbox("Dalamud theme##header", ref native))
         {
             plugin.Configuration.UseDalamudTheme = native;
             plugin.SaveConfiguration();
         }
-        ImGui.SameLine();
-        ImGui.Checkbox("Preview##quick", ref plugin.Overlay.PreviewMode);
-        ImGui.SameLine();
-        ImGui.Checkbox("Move areas##quick", ref plugin.Overlay.MoveMode);
+    }
+
+    private void DrawNavigation()
+    {
+        ImGui.TextDisabled("FIND A PAGE");
+        ImGui.SetNextItemWidth(-1);
+        ImGui.InputText("##pageSearch", ref pageSearch, 48);
+        ImGui.Spacing();
+
+        ImGui.TextDisabled("START HERE");
+        NavigationItem(0, "Home");
+        ImGui.Spacing();
         ImGui.Separator();
-        var navWidth = Math.Clamp(ImGui.GetContentRegionAvail().X * 0.22f, 100f, 155f);
-        using (var nav = ImRaii.Child("extendedNav", new Vector2(navWidth, 0), true))
+        ImGui.TextDisabled("CUSTOMIZATION");
+        for (var i = 1; i <= 5; i++)
+            NavigationItem(i, Pages[i]);
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.TextDisabled("PROJECT");
+        NavigationItem(6, "About & credits");
+    }
+
+    private void NavigationItem(int index, string title)
+    {
+        if (pageSearch.Length != 0 &&
+            !title.Contains(pageSearch, StringComparison.OrdinalIgnoreCase) &&
+            !Descriptions[index].Contains(pageSearch, StringComparison.OrdinalIgnoreCase)) return;
+
+        if (ImGui.Selectable(title, page == index, ImGuiSelectableFlags.None, new Vector2(0, 34)))
+            page = index;
+    }
+
+    private static void PageHeading(string title, string subtitle)
+    {
+        ImGui.TextColored(Accent, title.ToUpperInvariant());
+        ImGui.TextWrapped(subtitle);
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
+    }
+
+    private void DrawHome()
+    {
+        PageHeading("Welcome to ToucanTally Extended", "An expanded take on Astraea's scrolling combat text plugin.");
+
+        using (var introduction = ImRaii.Child("homeIntroduction", new Vector2(0, 106), true, ImGuiWindowFlags.NoScrollbar))
         {
-            if (nav)
+            if (introduction)
             {
-                ImGui.TextDisabled("SETTINGS");
+                ImGui.TextColored(Accent, "YOUR COMBAT. YOUR DISPLAY.");
+                ImGui.TextWrapped("Replace the game's floating combat text with customizable scroll areas for damage, healing, buffs, DoTs and shields.");
                 ImGui.Spacing();
-                for (var i = 0; i < Pages.Length; i++)
-                    if (ImGui.Selectable(Pages[i], page == i, ImGuiSelectableFlags.None, new Vector2(0, 30))) page = i;
+                ImGui.TextColored(Warning, "Independent fork");
+                ImGui.SameLine();
+                ImGui.TextWrapped("Disable the original Toucan Tally before using Extended.");
             }
         }
-        ImGui.SameLine();
-        using (var panel = ImRaii.Child("extendedPanel", new Vector2(0, 0), false))
-        {
-            if (panel)
-            {
-                Heading(Pages[page]);
-                ImGui.TextWrapped(Descriptions[page]);
-                ImGui.Spacing();
-                ImGui.Separator();
-                ImGui.Spacing();
-                switch (page)
-                {
-                    case 0: DrawGeneral(); break;
-                    case 1: DrawAreas(); break;
-                    case 2: DrawEvents(); break;
-                    case 3: DrawModifiers(); break;
-                    case 4: DrawFilters(); break;
-                    case 5: DrawAbout(); break;
-                }
-            }
-        }
-        DrawDeleteAreaModal();
-        DrawResetModal();
+        ImGui.Spacing();
+
+        var available = ImGui.GetContentRegionAvail().X;
+        var columns = available >= 540f;
+        var width = columns ? (available - ImGui.GetStyle().ItemSpacing.X) / 2f : available;
+
+        HomeCard("Appearance", "Change fonts, icons, numbers, names and healing display.", "Customize display", 1, width);
+        if (columns) ImGui.SameLine();
+        HomeCard("Scroll areas", "Arrange screen regions, select animation styles and tune timing.", "Edit areas", 2, width);
+        HomeCard("Combat events", "Choose which hits, heals, shields and notifications are shown.", "Manage events", 3, width);
+        if (columns) ImGui.SameLine();
+        HomeCard("Modifiers", "Control critical-hit colours, markers and sticky effects.", "Edit modifiers", 4, width);
+        HomeCard("Filters", "Hide individual abilities or tiny values to reduce visual noise.", "Manage filters", 5, width);
+        if (columns) ImGui.SameLine();
+        HomeCard("Project & credits", "Read about the fork and visit both source repositories.", "View credits", 6, width);
+    }
+
+    private void HomeCard(string title, string description, string action, int destination, float width)
+    {
+        using var card = ImRaii.Child("homeCard##" + destination, new Vector2(width, 152), true, ImGuiWindowFlags.NoScrollbar);
+        if (!card) return;
+        ImGui.TextColored(Accent, title);
+        ImGui.Spacing();
+        ImGui.TextWrapped(description);
+        var buttonY = 152f - 42f;
+        if (ImGui.GetCursorPosY() < buttonY) ImGui.SetCursorPosY(buttonY);
+        if (ImGui.Button(action + "##" + destination)) page = destination;
     }
 
     private void Heading(string label)
     {
         ImGui.Spacing();
-        if (plugin.Configuration.UseDalamudTheme) ImGui.TextUnformatted(label);
-        else ImGui.TextColored(Accent, label);
+        ImGui.TextColored(Accent, label.ToUpperInvariant());
+        ImGui.Separator();
         ImGui.Spacing();
     }
 
@@ -203,16 +322,7 @@ internal sealed class ConfigWindow : Window
         plugin.SaveConfiguration();
     }
 
-    private static void Tab(string name, Action body)
-    {
-        using var tabItem = ImRaii.TabItem(name);
-        if (tabItem)
-        {
-            body();
-        }
-    }
-
-    private void DrawGeneral()
+private void DrawGeneral()
     {
         var configuration = plugin.Configuration;
         var changed = false;
@@ -805,31 +915,43 @@ internal sealed class ConfigWindow : Window
 
     private static void DrawAbout()
     {
-        ImGui.TextUnformatted("ToucanTally Extended");
-        ImGui.TextDisabled($"Version {typeof(Plugin).Assembly.GetName().Version}");
-        ImGui.Separator();
+        ImGui.TextColored(Accent, "AN EXTENDED FORK OF TOUCAN TALLY");
+        ImGui.TextWrapped("ToucanTally Extended builds on the original project with additional combat text options, periodic effects, shield tracking and an expanded configuration interface.");
+        ImGui.Spacing();
 
-        AboutRow("Created by", "Astraea");
-        AboutRow("Requested by", "Nihal");
-        AboutRow("Inspired by", "Parrot for World of Warcraft");
-        ImGui.Separator();
-
-        if (ImGui.Button("GitHub"))
+        using (var people = ImRaii.Child("aboutCredits", new Vector2(0, 178), true, ImGuiWindowFlags.NoScrollbar))
         {
-            Util.OpenLink(GitHubUrl);
+            if (people)
+            {
+                ImGui.TextColored(Accent, "PEOPLE");
+                ImGui.Separator();
+                AboutRow("Original creator", "Astraea");
+                AboutRow("Extended maintainer", "BahamutxD");
+                AboutRow("Originally requested by", "Nihal");
+                AboutRow("Inspired by", "Parrot for World of Warcraft");
+            }
         }
-
-        ImGui.SameLine();
-        if (ImGui.Button("Patreon"))
+        ImGui.Spacing();
+        using (var projects = ImRaii.Child("aboutRepositories", new Vector2(0, 155), true, ImGuiWindowFlags.NoScrollbar))
         {
-            Util.OpenLink(PatreonUrl);
+            if (projects)
+            {
+                ImGui.TextColored(Accent, "SOURCE PROJECTS");
+                ImGui.TextWrapped("The original and extended projects are separate. Report issues with Extended to the fork, not the original author.");
+                if (ImGui.Button("ToucanTally Extended (BahamutxD)")) Util.OpenLink(ExtendedGitHubUrl);
+                if (ImGui.Button("Original Toucan Tally (Astraea)")) Util.OpenLink(OriginalGitHubUrl);
+            }
         }
+        ImGui.Spacing();
+        ImGui.TextUnformatted("License: GNU AGPL-3.0-or-later");
+        ImGui.TextWrapped("The original license and attribution are preserved. Source code is available in both repositories.");
+        if (ImGui.Button("Original author's Patreon")) Util.OpenLink(PatreonUrl);
     }
 
     private static void AboutRow(string label, string value)
     {
         ImGui.TextDisabled(label);
-        ImGui.SameLine(140);
+        ImGui.SameLine(205);
         ImGui.TextUnformatted(value);
     }
 
