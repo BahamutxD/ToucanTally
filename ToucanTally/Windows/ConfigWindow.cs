@@ -481,12 +481,6 @@ internal sealed class ConfigWindow : Window
 
         changed |= EnumCombo("Text alignment", area.Align, a => area.Align = a);
 
-        var fromEdge = area.StackFromEdge;
-        if (ImGui.Checkbox("Static text: stack from the edge of the box", ref fromEdge))
-        {
-            area.StackFromEdge = fromEdge;
-            changed = true;
-        }
 
         if (ImGui.IsItemHovered())
         {
