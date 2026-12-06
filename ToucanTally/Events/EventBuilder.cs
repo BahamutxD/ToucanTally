@@ -169,13 +169,8 @@ internal sealed unsafe class EventBuilder
                     modifier = null;
                 }
                 statusId = share.Status;
-                if (statusId == 0 && share.Own > 1 && Plugin.ObjectTable.SearchByEntityId(enemyId) is IBattleChara enemy)
-                {
-                    var ids = new System.Collections.Generic.SortedSet<uint>();
-                    foreach (var status in enemy.StatusList)
-                        if (status.StatusId != 0 && IsYours(status.SourceId) && names.IsPeriodic(status.StatusId, false)) ids.Add(status.StatusId);
-                    if (ids.Count > 1) { combined = new uint[ids.Count]; ids.CopyTo(combined); }
-                }
+                if (statusId == 0 && share.OwnedStatuses is { Length: > 1 })
+                    combined = share.OwnedStatuses;
             }
 
             appliedBy = statuses.DotAction(enemyId, statusId);
@@ -556,7 +551,7 @@ internal sealed unsafe class EventBuilder
     }
 
     /// <summary>True when this entity is you or your pet or companion.</summary>
-    internal (int Own, int Total, uint Status, double Fraction) PeriodicShare(uint targetId, bool healing)
+    internal (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses) PeriodicShare(uint targetId, bool healing)
     {
         var target = Plugin.ObjectTable.SearchByEntityId(targetId) as IBattleChara;
         if (target == null) return default;
@@ -564,6 +559,7 @@ internal sealed unsafe class EventBuilder
         uint id = 0;
         double ownWeight = 0, totalWeight = 0;
         bool complete = true;
+        var ownedStatuses = new System.Collections.Generic.SortedSet<uint>();
         foreach (var status in target.StatusList)
         {
             if (status.StatusId == 0 || !names.IsPeriodic(status.StatusId, healing)) continue;
@@ -575,8 +571,15 @@ internal sealed unsafe class EventBuilder
             ownWeight += weight;
             own++;
             id = status.StatusId;
+            ownedStatuses.Add(id);
         }
-        return (own, total, own == 1 ? id : 0u, total == 0 ? 0 : complete && totalWeight > 0 ? ownWeight / totalWeight : (double)own / total);
+        uint[]? ids = null;
+        if (ownedStatuses.Count > 1)
+        {
+            ids = new uint[ownedStatuses.Count];
+            ownedStatuses.CopyTo(ids);
+        }
+        return (own, total, own == 1 ? id : 0u, total == 0 ? 0 : complete && totalWeight > 0 ? ownWeight / totalWeight : (double)own / total, ids);
     }
 
     private static bool IsYours(uint entityId)
