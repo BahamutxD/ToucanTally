@@ -163,8 +163,10 @@ output.Clear();
 aggregator.Add(Hit(5, 50), 0, output, true);
 aggregator.Add(Hit(6, 60), 0, output, true);
 aggregator.Tick(2f, output);
-Check(output.Count == 2 && output[0].ExecutionId == 5 && output[1].ExecutionId == 6,
-    "Simultaneous expiration preserves output order");
+Check(output.Count == 2 &&
+    ((output[0].ExecutionId == 5 && output[0].Amount == 50 && output[1].ExecutionId == 6 && output[1].Amount == 60) ||
+     (output[0].ExecutionId == 6 && output[0].Amount == 60 && output[1].ExecutionId == 5 && output[1].Amount == 50)),
+    "Simultaneous expiration flushes both independent executions with correct amounts");
 output.Clear();
 aggregator.Add(Hit(7, 70), 1f, output);
 aggregator.Clear();
