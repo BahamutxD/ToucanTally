@@ -29,11 +29,29 @@ internal sealed class HealMemory
     }
 
     private readonly List<Entry> entries = new();
+    private readonly Func<long> clock;
+
+    public HealMemory() : this(static () => Environment.TickCount64) { }
+
+    internal HealMemory(Func<long> clock) => this.clock = clock;
+
+    private void Expire(long now)
+    {
+        var count = 0;
+        while (count < entries.Count && now - entries[count].At > MaxAgeMs)
+            count++;
+        if (count != 0)
+            entries.RemoveRange(0, count);
+    }
+
+    private static bool Matches(Entry entry, uint sourceId, uint targetId, uint amount)
+        => entry.Target == targetId && entry.Amount == amount &&
+            (sourceId == 0 || sourceId == targetId || entry.Source == sourceId);
 
     public void Remember(uint sourceId, uint targetId, uint actionId, uint amount, uint overheal, bool fromPlayer)
     {
-        var now = Environment.TickCount64;
-        entries.RemoveAll(e => now - e.At > MaxAgeMs);
+        var now = clock();
+        Expire(now);
         entries.Add(new Entry { Source = sourceId, Target = targetId, Action = actionId, Amount = amount, Overheal = overheal, FromPlayer = fromPlayer, At = now });
         while (entries.Count > MaxEntries)
         {
@@ -47,20 +65,29 @@ internal sealed class HealMemory
     /// </summary>
     public bool HasMatch(uint sourceId, uint targetId, uint amount)
     {
-        var now = Environment.TickCount64;
-        return entries.Exists(e => now - e.At <= MaxAgeMs && e.Target == targetId && e.Amount == amount &&
-            (sourceId == 0 || sourceId == targetId || e.Source == sourceId));
+        Expire(clock());
+        for (var i = 0; i < entries.Count; i++)
+            if (Matches(entries[i], sourceId, targetId, amount))
+                return true;
+        return false;
     }
 
     public bool TryTake(uint sourceId, uint targetId, uint actionId, uint amount, out HealRecall recall)
     {
-        var now = Environment.TickCount64;
-        entries.RemoveAll(e => now - e.At > MaxAgeMs);
+        var now = clock();
+        Expire(now);
 
         var index = -1;
         if (actionId != 0)
         {
-            index = entries.FindIndex(e => (sourceId == 0 || sourceId == targetId || e.Source == sourceId) && e.Target == targetId && e.Action == actionId && e.Amount == amount);
+            for (var i = 0; i < entries.Count; i++)
+            {
+                if (entries[i].Action == actionId && Matches(entries[i], sourceId, targetId, amount))
+                {
+                    index = i;
+                    break;
+                }
+            }
         }
 
         if (index < 0 && actionId == 0)
@@ -68,8 +95,7 @@ internal sealed class HealMemory
             for (var i = 0; i < entries.Count; i++)
             {
                 var candidate = entries[i];
-                if (candidate.Target != targetId || candidate.Amount != amount ||
-                    (sourceId != 0 && sourceId != targetId && candidate.Source != sourceId)) continue;
+                if (!Matches(candidate, sourceId, targetId, amount)) continue;
                 if (index >= 0)
                 {
                     recall = default;

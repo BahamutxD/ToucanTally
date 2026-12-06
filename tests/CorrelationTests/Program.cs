@@ -14,6 +14,30 @@ Check(heals.TryTake(1, 2, 10, 100, out var heal) && heal.Overheal == 20 && heal.
 Check(heals.TryTake(0, 2, 0, 100, out heal) && heal.Action == 11, "Remaining unique heal must match");
 Check(!heals.HasMatch(0, 2, 100), "Consumed heals must not remain");
 
+long healNow = 100;
+var timedHeals = new HealMemory(() => healNow);
+timedHeals.Remember(1, 2, 10, 100, 20, true);
+healNow++;
+timedHeals.Remember(3, 2, 10, 100, 30, false);
+healNow = 3100;
+Check(timedHeals.HasMatch(1, 2, 100), "Heal age 3000 remains valid");
+Check(!timedHeals.TryTake(0, 2, 0, 100, out _), "Ambiguous heal at boundary must not be consumed");
+healNow++;
+Check(!timedHeals.HasMatch(1, 2, 100), "Heal age 3001 expires");
+Check(timedHeals.HasMatch(2, 2, 100), "Target source wildcard remains valid");
+Check(!timedHeals.TryTake(0, 2, 99, 100, out _), "Named heal must not fall back");
+Check(timedHeals.TryTake(2, 2, 0, 100, out heal) && heal.Action == 10 && heal.Overheal == 30 && !heal.FromPlayer, "Expiration resolves ambiguity and preserves attribution");
+for (uint i = 1; i <= 65; i++)
+    timedHeals.Remember(1, 2, 10, 100, i, true);
+Check(!timedHeals.HasMatch(3, 2, 100) && !timedHeals.HasMatch(1, 3, 100) && !timedHeals.HasMatch(1, 2, 101), "Heal keys remain isolated");
+for (uint i = 2; i <= 65; i++)
+    Check(timedHeals.TryTake(1, 2, 10, 100, out heal) && heal.Overheal == i && heal.FromPlayer, "Heal capacity and named FIFO");
+Check(!timedHeals.TryTake(1, 2, 10, 100, out heal) && heal == default, "Empty heal resets recall");
+timedHeals.Remember(1, 2, 10, 100, 1, true);
+healNow += 3001;
+timedHeals.Remember(1, 2, 10, 100, 2, false);
+Check(timedHeals.TryTake(1, 2, 0, 100, out heal) && heal.Overheal == 2, "Remember removes expired heal prefix");
+
 var ticks = new TickMemory();
 ticks.Remember(TickKind.Dot, 2, 100, 0, 0, (1, 2, 10, 0.25, null));
 ticks.Remember(TickKind.Dot, 2, 100, 3, 11);
