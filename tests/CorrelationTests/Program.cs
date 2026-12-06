@@ -26,6 +26,38 @@ Check(!ticks.HasMatch(TickKind.Dot, 2, 100), "Consumed ticks must not remain");
 ticks.Remember(TickKind.Hot, 2, 100, 1, 10, missingHp: 40);
 Check(ticks.TryTake(TickKind.Hot, 2, 100, out _, out _, out _, out var missingHp) && missingHp == 40, "Pre-tick missing HP must survive correlation");
 
+// Deterministic expiration boundaries and FIFO attribution after prefix removal.
+long tickNow = 100;
+var timedTicks = new TickMemory(() => tickNow);
+timedTicks.Remember(TickKind.Dot, 2, 100, 1, 10);
+tickNow = 101;
+var ownedStatuses = new uint[] { 11, 12 };
+timedTicks.Remember(TickKind.Dot, 2, 100, 3, 11, (1, 2, 11, 0.5, ownedStatuses), 40);
+timedTicks.Remember(TickKind.Hot, 2, 100, 4);
+timedTicks.Remember(TickKind.Dot, 2, 100, 5, 12);
+tickNow = 3100;
+Check(timedTicks.HasMatch(TickKind.Dot, 2, 100), "Age 3000 remains valid");
+tickNow = 3101;
+Check(timedTicks.HasMatch(TickKind.Dot, 2, 100) && timedTicks.HasMatch(TickKind.Dot, 2, 100), "HasMatch must not consume live ticks");
+Check(timedTicks.TryTake(TickKind.Dot, 2, 100, out source, out status, out share, out missingHp)
+    && source == 3 && status == 11 && missingHp == 40 && share.HasValue
+    && share.Value.Own == 1 && share.Value.Total == 2 && share.Value.Status == 11
+    && share.Value.Fraction == 0.5 && ReferenceEquals(share.Value.OwnedStatuses, ownedStatuses), "Expired prefix must not steal attribution");
+Check(timedTicks.TryTake(TickKind.Dot, 2, 100, out source) && source == 5, "FIFO survives interleaved kinds");
+tickNow = 3102;
+Check(!timedTicks.TryTake(TickKind.Hot, 2, 100, out source, out status, out share, out missingHp)
+    && source == 0 && status == 0 && share == null && missingHp == null, "Expired take resets outputs");
+timedTicks.Remember(TickKind.Dot, 2, 100, 1);
+tickNow += 3001;
+timedTicks.Remember(TickKind.Dot, 2, 100, 2);
+Check(timedTicks.TryTake(TickKind.Dot, 2, 100, out source) && source == 2, "Remember removes expired prefix");
+for (uint i = 1; i <= 129; i++)
+    timedTicks.Remember(TickKind.Dot, 2, 100, i);
+Check(!timedTicks.HasMatch(TickKind.Dot, 3, 100) && !timedTicks.HasMatch(TickKind.Dot, 2, 101), "Target and amount must match");
+for (uint i = 2; i <= 129; i++)
+    Check(timedTicks.TryTake(TickKind.Dot, 2, 100, out source) && source == i, "Capacity eviction preserves FIFO");
+Check(!timedTicks.HasMatch(TickKind.Dot, 2, 100), "Capacity retains exactly 128 entries");
+
 var calibration = new PeriodicCalibration();
 calibration.Observe(false, 1, 2, 10, 100);
 calibration.Observe(false, 1, 2, 10, 200);

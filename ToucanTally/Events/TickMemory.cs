@@ -33,11 +33,37 @@ internal sealed class TickMemory
     }
 
     private readonly List<Entry> entries = new();
+    private readonly Func<long> clock;
+
+    public TickMemory() : this(static () => Environment.TickCount64) { }
+
+    internal TickMemory(Func<long> clock) => this.clock = clock;
+
+    private void Expire(long now)
+    {
+        // Entries are appended in timestamp order; only the expired prefix needs inspection.
+        var count = 0;
+        while (count < entries.Count && now - entries[count].At > MaxAgeMs)
+            count++;
+        if (count != 0)
+            entries.RemoveRange(0, count);
+    }
+
+    private int FindMatch(TickKind kind, uint targetId, uint amount)
+    {
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var entry = entries[i];
+            if (entry.Kind == kind && entry.Target == targetId && entry.Amount == amount)
+                return i;
+        }
+        return -1;
+    }
 
     public void Remember(TickKind kind, uint targetId, uint amount, uint sourceId, uint statusId = 0, (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? share = null, uint? missingHp = null)
     {
-        var now = Environment.TickCount64;
-        entries.RemoveAll(e => now - e.At > MaxAgeMs);
+        var now = clock();
+        Expire(now);
         entries.Add(new Entry { Kind = kind, Target = targetId, Amount = amount, Source = sourceId, Status = statusId, At = now, Share = share, MissingHp = missingHp });
         while (entries.Count > MaxEntries)
         {
@@ -60,8 +86,8 @@ internal sealed class TickMemory
     /// </summary>
     public bool HasMatch(TickKind kind, uint targetId, uint amount)
     {
-        var now = Environment.TickCount64;
-        return entries.Exists(e => now - e.At <= MaxAgeMs && e.Kind == kind && e.Target == targetId && e.Amount == amount);
+        Expire(clock());
+        return FindMatch(kind, targetId, amount) >= 0;
     }
 
     public bool TryTake(TickKind kind, uint targetId, uint amount, out uint sourceId, out uint statusId)
@@ -74,9 +100,9 @@ internal sealed class TickMemory
     {
         missingHp = null;
         share = null;
-        var now = Environment.TickCount64;
-        entries.RemoveAll(e => now - e.At > MaxAgeMs);
-        var index = entries.FindIndex(e => e.Kind == kind && e.Target == targetId && e.Amount == amount);
+        var now = clock();
+        Expire(now);
+        var index = FindMatch(kind, targetId, amount);
         if (index < 0)
         {
             sourceId = 0;
