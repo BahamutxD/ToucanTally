@@ -62,11 +62,15 @@ internal sealed class ShieldTracker : IDisposable
                     if (plugin.EventLog.Enabled) plugin.EventLog.Add("Shield", $"Gauge action={p.Action} target={id:X} {p.LastLoggedPercent}% -> {percent}% after {now - p.At}ms ambiguous={p.Ambiguous}");
                     p.LastLoggedPercent = percent;
                 }
-                if (percent <= p.Percent)
+                // A loss of barrier invalidates the original baseline. A later
+                // increase cannot safely be assigned to this pending action.
+                if (percent < p.Percent)
                 {
-                    p.Percent = percent;
+                    if (plugin.EventLog.Enabled) plugin.EventLog.Add("Shield", $"Discarded action={p.Action} target={id:X}: gauge fell before confirmation");
+                    scratch.Add(id);
                     continue;
                 }
+                if (percent == p.Percent) continue;
                 scratch.Add(id);
                 if (local == 0 || p.Ambiguous || (!p.Own && id != local)) continue;
                 var amount = (uint)((ulong)p.MaxHp * (uint)(percent - p.Percent) / 100);
@@ -74,7 +78,7 @@ internal sealed class ShieldTracker : IDisposable
                 plugin.Overlay.Enqueue(new CombatEvent
                 {
                     Category = id == local ? EventCategory.IncomingShield : EventCategory.OutgoingShield,
-                    Label = plugin.Names.ActionName(ActionType.Action, p.Action),
+                    Label = "~" + plugin.Names.ActionName(ActionType.Action, p.Action),
                     IconId = plugin.Names.ActionIcon(ActionType.Action, p.Action),
                     Amount = amount,
                     SourceId = p.Source,
