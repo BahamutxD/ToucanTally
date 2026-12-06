@@ -223,8 +223,8 @@ internal sealed class Names
             var traits = Plugin.DataManager.GetExcelSheet<Trait>(ClientLanguage.English);
             if (traits != null)
                 foreach (var trait in traits)
-                    if (trait.Name.ExtractText() == "Dualcast" && trait.Icon != 0 && !PlaceholderIcons.Contains(trait.Icon))
-                        return procIcons[statusId] = trait.Icon;
+                    if (trait.Name.ExtractText() == "Dualcast" && trait.Icon > 0 && !PlaceholderIcons.Contains((uint)trait.Icon))
+                        return procIcons[statusId] = (uint)trait.Icon;
         }
         // Follow-up actions can have no job level in the sheet. Use known action rows first.
         var explicitAction = name switch
