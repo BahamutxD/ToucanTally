@@ -56,6 +56,13 @@ public enum AutoAttackDisplay
     Hidden,
 }
 
+public enum BuffIconPreference
+{
+    Smart,
+    GrantingAbility,
+    OriginalStatus,
+}
+
 public enum NumberFormat
 {
     Full,
@@ -170,6 +177,7 @@ public class Configuration : IPluginConfiguration
     public bool UseDalamudTheme { get; set; }
     public int Version { get; set; } = 2;
 
+    public BuffIconPreference BuffIcons { get; set; } = BuffIconPreference.Smart;
     public bool HideNative { get; set; } = true;
     public bool SnapAreas { get; set; } = true;
     public MasterStyle Master { get; set; } = new();

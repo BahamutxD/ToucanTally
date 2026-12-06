@@ -107,6 +107,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             Trace = message => EventLog.Add("Tick", message),
         };
+        EventBuilder.BuffIcons = () => Configuration.BuffIcons;
         Overlay = new Overlay(this);
         ShieldTracker = new ShieldTracker(this);
         GameSettings = new GameSettings(EventLog);

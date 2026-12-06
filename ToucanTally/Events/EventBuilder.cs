@@ -15,6 +15,7 @@ namespace ToucanTally.Events;
 internal sealed unsafe class EventBuilder
 {
     private readonly Names names;
+    public System.Func<BuffIconPreference> BuffIcons { get; set; } = () => BuffIconPreference.Smart;
     internal CastMemory Casts { get; } = new();
     private readonly StatusMemory statuses;
     private readonly HealMemory heals;
@@ -466,8 +467,14 @@ internal sealed unsafe class EventBuilder
         var icon = 0u;
         if (category is EventCategory.BuffGain or EventCategory.BuffFade)
         {
-            icon = names.ActionIcon(ActionType.Action, statuses.BuffAction(statusId, category == EventCategory.BuffFade));
-            if (icon == 0) icon = names.PeriodicActionIcon(statusId);
+            var grantingAction = statuses.BuffAction(statusId, category == EventCategory.BuffFade);
+            var preference = Plugin.ObjectTable.LocalPlayer != null ? BuffIcons() : BuffIconPreference.OriginalStatus;
+            if (preference == BuffIconPreference.Smart) icon = names.ProcIcon(statusId);
+            if (preference != BuffIconPreference.OriginalStatus)
+            {
+                if (icon == 0) icon = names.ActionIcon(ActionType.Action, grantingAction);
+                if (icon == 0) icon = names.PeriodicActionIcon(statusId);
+            }
         }
         if (icon == 0) icon = names.StatusIcon(statusId);
         return new CombatEvent

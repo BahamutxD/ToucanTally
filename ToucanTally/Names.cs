@@ -202,6 +202,39 @@ internal sealed class Names
         return icon;
     }
 
+    private readonly Dictionary<uint, uint> procIcons = new();
+
+    // Conservative English-name rules. Explicit aliases cover procs whose names differ
+    // from the enabled action; Ready suffixes are resolved only to a unique PvE icon.
+    public uint ProcIcon(uint statusId)
+    {
+        if (procIcons.TryGetValue(statusId, out var cached)) return cached;
+        var name = periodicStatuses?.GetRowOrDefault(statusId)?.Name.ExtractText() ?? string.Empty;
+        var actionName = name switch
+        {
+            "Firestarter" => "Fire III",
+            "Thunderhead" => "Thunder",
+            "Wrathful" => "Primal Wrath",
+            _ => name.EndsWith(" Ready", System.StringComparison.OrdinalIgnoreCase)
+                ? name[..^6] : string.Empty,
+        };
+        var icons = new HashSet<uint>();
+        var sheet = Plugin.DataManager.GetExcelSheet<Action>(ClientLanguage.English);
+        if (actionName.Length != 0 && sheet != null)
+        {
+            foreach (var action in sheet)
+            {
+                if (action.IsPvP || action.ClassJob.RowId == 0 || action.ClassJobLevel == 0 ||
+                    !string.Equals(action.Name.ExtractText(), actionName, System.StringComparison.OrdinalIgnoreCase)) continue;
+                var icon = ActionIcon(ActionType.Action, action.RowId);
+                if (icon != 0) icons.Add(icon);
+            }
+        }
+        uint result = 0;
+        if (icons.Count == 1) foreach (var icon in icons) result = icon;
+        return procIcons[statusId] = result;
+    }
+
     public string StatusName(uint id)
     {
         return statuses?.GetRowOrDefault(id)?.Name.ExtractText() ?? string.Empty;

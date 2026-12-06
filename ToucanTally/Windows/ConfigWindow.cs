@@ -409,6 +409,10 @@ private void DrawGeneral()
             ImGui.SetTooltip("Hides the icon on every line, in every box.");
         }
 
+        changed |= EnumCombo("Buff icon preference", configuration.BuffIcons, m => configuration.BuffIcons = m);
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("Smart: prefer enabled abilities for recognised procs.\nGrantingAbility: prefer the action that applied the buff.\nOriginalStatus: always use the game's status icon.");
+
         var hideModifierText = configuration.HideModifierText;
         if (ImGui.Checkbox("Hide modifier labels", ref hideModifierText))
         {
