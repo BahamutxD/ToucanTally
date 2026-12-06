@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 namespace ToucanTally.Events;
 
@@ -9,10 +10,11 @@ internal sealed class HealingBudget
 
     public uint Apply(uint target, uint current, uint maximum, uint amount)
     {
-        if (!remaining.TryGetValue(target, out var missing))
+        ref var missing = ref CollectionsMarshal.GetValueRefOrAddDefault(remaining, target, out var exists);
+        if (!exists)
             missing = maximum > current ? maximum - current : 0;
         var effective = amount < missing ? amount : missing;
-        remaining[target] = missing - effective;
+        missing -= effective;
         return amount - effective;
     }
 }
