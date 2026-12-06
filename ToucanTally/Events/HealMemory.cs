@@ -19,6 +19,7 @@ internal sealed class HealMemory
 
     private sealed class Entry
     {
+        public uint Source;
         public uint Target;
         public uint Action;
         public uint Amount;
@@ -29,11 +30,11 @@ internal sealed class HealMemory
 
     private readonly List<Entry> entries = new();
 
-    public void Remember(uint targetId, uint actionId, uint amount, uint overheal, bool fromPlayer)
+    public void Remember(uint sourceId, uint targetId, uint actionId, uint amount, uint overheal, bool fromPlayer)
     {
         var now = Environment.TickCount64;
         entries.RemoveAll(e => now - e.At > MaxAgeMs);
-        entries.Add(new Entry { Target = targetId, Action = actionId, Amount = amount, Overheal = overheal, FromPlayer = fromPlayer, At = now });
+        entries.Add(new Entry { Source = sourceId, Target = targetId, Action = actionId, Amount = amount, Overheal = overheal, FromPlayer = fromPlayer, At = now });
         while (entries.Count > MaxEntries)
         {
             entries.RemoveAt(0);
@@ -44,7 +45,7 @@ internal sealed class HealMemory
     /// Finds the remembered heal for this flying text and removes it. An action of 0 means the flying text did not
     /// say which action it was, so the heal is matched on target and amount alone (oldest first).
     /// </summary>
-    public bool TryTake(uint targetId, uint actionId, uint amount, out HealRecall recall)
+    public bool TryTake(uint sourceId, uint targetId, uint actionId, uint amount, out HealRecall recall)
     {
         var now = Environment.TickCount64;
         entries.RemoveAll(e => now - e.At > MaxAgeMs);
@@ -52,12 +53,12 @@ internal sealed class HealMemory
         var index = -1;
         if (actionId != 0)
         {
-            index = entries.FindIndex(e => e.Target == targetId && e.Action == actionId && e.Amount == amount);
+            index = entries.FindIndex(e => (sourceId == 0 || sourceId == targetId || e.Source == sourceId) && e.Target == targetId && e.Action == actionId && e.Amount == amount);
         }
 
-        if (index < 0)
+        if (index < 0 && actionId == 0)
         {
-            index = entries.FindIndex(e => e.Target == targetId && e.Amount == amount);
+            index = entries.FindIndex(e => (sourceId == 0 || sourceId == targetId || e.Source == sourceId) && e.Target == targetId && e.Amount == amount);
         }
 
         if (index < 0)

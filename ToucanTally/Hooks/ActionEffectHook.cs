@@ -284,7 +284,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                     var amount = Effects.Amount(effect);
                     var missing = target.MaxHp > target.CurrentHp ? target.MaxHp - target.CurrentHp : 0;
                     var overheal = amount > missing ? amount - missing : 0;
-                    plugin.HealMemory.Remember(targetId, actionId, amount, overheal, fromPlayer);
+                    plugin.HealMemory.Remember(casterId, targetId, actionId, amount, overheal, fromPlayer);
                 }
 
                 break;

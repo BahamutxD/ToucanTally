@@ -267,7 +267,7 @@ internal sealed unsafe class EventBuilder
         // it was for heals where the flying text does not say (delayed heals, such as ground effects).
         var hasAction = actionKind != ActionType.None || actionId != 0;
         var overheal = 0u;
-        if (heals.TryTake(targetId, hasAction ? actionId : 0, healed, out var recall))
+        if (heals.TryTake(EntityId(source), targetId, hasAction ? actionId : 0, healed, out var recall))
         {
             overheal = recall.Overheal;
             if (!hasAction || names.ActionName(actionKind, actionId).Length == 0)

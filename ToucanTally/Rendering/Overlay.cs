@@ -30,6 +30,7 @@ internal sealed class Overlay : IDisposable
     private readonly FontService fonts = new();
     private readonly ConcurrentQueue<CombatEvent> queue = new();
     private readonly Dictionary<Guid, ScrollAreaRuntime> runtimes = new();
+    private readonly List<Guid> removedAreas = new();
     private readonly Aggregator aggregator = new();
     private readonly List<(CombatEvent Event, long At)> shieldPairs = new();
     private readonly List<CombatEvent> routed = new();
@@ -143,9 +144,10 @@ internal sealed class Overlay : IDisposable
     {
         ready.Clear();
         routed.Clear();
-        foreach (var id in new List<Guid>(runtimes.Keys))
-            if (!configuration.Areas.Exists(a => a.Id == id))
-                runtimes.Remove(id);
+        removedAreas.Clear();
+        foreach (var id in runtimes.Keys)
+            if (!configuration.Areas.Exists(a => a.Id == id)) removedAreas.Add(id);
+        foreach (var id in removedAreas) runtimes.Remove(id);
         shieldPairs.RemoveAll(p => !configuration.Events.TryGetValue(p.Event.Category, out var setting) || !setting.Enabled || Filtered(p.Event, setting, configuration));
         var now = Environment.TickCount64;
         while (queue.TryDequeue(out var combatEvent))
