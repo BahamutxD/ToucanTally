@@ -78,14 +78,24 @@ internal sealed class Names
         return string.IsNullOrWhiteSpace(text) ? english : text.Trim();
     }
 
+    private readonly Dictionary<(ActionType, uint), string> actionNames = new();
+    private readonly Dictionary<uint, string> statusNames = new();
+    private const int NameCacheLimit = 4096;
+
     public string ActionName(ActionType kind, uint id)
     {
-        return kind switch
+        if (kind is not (ActionType.Action or ActionType.PvPAction or ActionType.Item)) return string.Empty;
+        var key = (kind, id);
+        if (actionNames.TryGetValue(key, out var cached)) return cached;
+        var name = kind switch
         {
             ActionType.Action or ActionType.PvPAction => actions?.GetRowOrDefault(id)?.Name.ExtractText() ?? string.Empty,
             ActionType.Item => items?.GetRowOrDefault(id)?.Name.ExtractText() ?? string.Empty,
             _ => string.Empty,
         };
+        if (actionNames.Count >= NameCacheLimit) actionNames.Clear();
+        actionNames[key] = name;
+        return name;
     }
 
     /// <summary>
@@ -185,15 +195,15 @@ internal sealed class Names
     public uint PeriodicActionIcon(uint statusId)
     {
         if (statusId == 0) return 0;
-        // Doton has several internal action rows with different icons. Prefer the
-        // actual player-facing ninjutsu, not a ground-effect helper.
-        if (periodicStatuses?.GetRowOrDefault(statusId)?.Name.ExtractText() == "Doton")
-        {
-            var doton = ActionIcon(ActionType.Action, 2270);
-            if (doton != 0) return doton;
-        }
         if (periodicActionIcons.TryGetValue(statusId, out var cached)) return cached;
         var name = periodicStatuses?.GetRowOrDefault(statusId)?.Name.ExtractText();
+        // Doton has several internal action rows with different icons. Prefer the
+        // actual player-facing ninjutsu, not a ground-effect helper.
+        if (name == "Doton")
+        {
+            var doton = ActionIcon(ActionType.Action, 2270);
+            if (doton != 0) return periodicActionIcons[statusId] = doton;
+        }
         uint icon = 0;
         var playerIcons = new HashSet<uint>();
         var allIcons = new HashSet<uint>();
@@ -276,7 +286,11 @@ internal sealed class Names
 
     public string StatusName(uint id)
     {
-        return statuses?.GetRowOrDefault(id)?.Name.ExtractText() ?? string.Empty;
+        if (statusNames.TryGetValue(id, out var cached)) return cached;
+        var name = statuses?.GetRowOrDefault(id)?.Name.ExtractText() ?? string.Empty;
+        if (statusNames.Count >= NameCacheLimit) statusNames.Clear();
+        statusNames[id] = name;
+        return name;
     }
 
     public uint StatusIcon(uint id)
