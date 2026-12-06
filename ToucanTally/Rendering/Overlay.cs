@@ -146,9 +146,18 @@ internal sealed class Overlay : IDisposable
         routed.Clear();
         removedAreas.Clear();
         foreach (var id in runtimes.Keys)
-            if (!configuration.Areas.Exists(a => a.Id == id)) removedAreas.Add(id);
+            if (!HasArea(configuration, id)) removedAreas.Add(id);
         foreach (var id in removedAreas) runtimes.Remove(id);
-        shieldPairs.RemoveAll(p => !configuration.Events.TryGetValue(p.Event.Category, out var setting) || !setting.Enabled || Filtered(p.Event, setting, configuration));
+        // Stable compaction keeps FIFO pairing order without a per-frame capturing predicate.
+        var kept = 0;
+        for (var i = 0; i < shieldPairs.Count; i++)
+        {
+            var pair = shieldPairs[i];
+            if (!configuration.Events.TryGetValue(pair.Event.Category, out var setting) || !setting.Enabled || Filtered(pair.Event, setting, configuration)) continue;
+            if (kept != i) shieldPairs[kept] = pair;
+            kept++;
+        }
+        if (kept < shieldPairs.Count) shieldPairs.RemoveRange(kept, shieldPairs.Count - kept);
         var now = Environment.TickCount64;
         while (queue.TryDequeue(out var combatEvent))
         {
@@ -228,7 +237,7 @@ internal sealed class Overlay : IDisposable
             if (!configuration.Events.TryGetValue(combatEvent.Category, out var setting) || !setting.Enabled || Filtered(combatEvent, setting, configuration)) continue;
             if (!runtimes.TryGetValue(setting.AreaId, out var runtime))
             {
-                if (!configuration.Areas.Exists(a => a.Id == setting.AreaId))
+                if (!HasArea(configuration, setting.AreaId))
                 {
                     continue;
                 }
@@ -245,6 +254,13 @@ internal sealed class Overlay : IDisposable
     /// True when the settings say this event should not show: its number is below the minimum set on the Events
     /// page, it is a heal that was all overheal, or it is hidden on the Filters page.
     /// </summary>
+    private static bool HasArea(Configuration configuration, Guid id)
+    {
+        foreach (var area in configuration.Areas)
+            if (area.Id == id) return true;
+        return false;
+    }
+
     private static bool Filtered(CombatEvent combatEvent, EventSetting setting, Configuration configuration)
     {
         if (combatEvent.IsAutoAttack && configuration.AutoAttacks == AutoAttackDisplay.Hidden)
