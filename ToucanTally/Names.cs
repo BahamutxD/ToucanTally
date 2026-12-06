@@ -171,13 +171,15 @@ internal sealed class Names
     private readonly Dictionary<uint, uint> periodicActionIcons = new();
 
     // Ground effects may report a status without a corresponding ApplyStatusTarget event.
-    // Only accept an exact English name match with a unique real action icon.
+    // Prefer a unique player PvE action icon over same-name PvP or NPC variants.
     public uint PeriodicActionIcon(uint statusId)
     {
         if (statusId == 0) return 0;
         if (periodicActionIcons.TryGetValue(statusId, out var cached)) return cached;
         var name = periodicStatuses?.GetRowOrDefault(statusId)?.Name.ExtractText();
         uint icon = 0;
+        var playerIcons = new HashSet<uint>();
+        var allIcons = new HashSet<uint>();
         var englishActions = Plugin.DataManager.GetExcelSheet<Action>(ClientLanguage.English);
         if (!string.IsNullOrWhiteSpace(name) && englishActions != null)
         {
@@ -186,14 +188,14 @@ internal sealed class Names
                 if (!string.Equals(action.Name.ExtractText(), name, System.StringComparison.OrdinalIgnoreCase)) continue;
                 var candidate = ActionIcon(ActionType.Action, action.RowId);
                 if (candidate == 0) continue;
-                if (icon != 0 && icon != candidate)
-                {
-                    icon = 0;
-                    break;
-                }
-                icon = candidate;
+                allIcons.Add(candidate);
+                if (!action.IsPvP && action.ClassJob.RowId != 0 && action.ClassJobLevel > 0)
+                    playerIcons.Add(candidate);
             }
         }
+        var candidates = playerIcons.Count > 0 ? playerIcons : allIcons;
+        if (candidates.Count == 1)
+            foreach (var candidate in candidates) icon = candidate;
         periodicActionIcons[statusId] = icon;
         return icon;
     }
