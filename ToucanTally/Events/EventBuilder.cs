@@ -193,7 +193,7 @@ internal sealed unsafe class EventBuilder
                 if (labels.Count > 0) label = string.Join(" + ", labels);
                 icons = resolved.ToArray();
             }
-            Trace?.Invoke($"DoT tick {amount} on {Name(target)} shown as {label} estimated={estimated} (message source {(foundSource ? tickSource.ToString("X") : "unknown")})");
+            Trace?.Invoke($"DoT tick {amount} on {Name(target)} shown as {label} estimated={estimated} (message source {(foundSource ? (tickSource == 0 ? "unknown source" : tickSource.ToString("X")) : "no match")})");
             return new CombatEvent
             {
                 Category = EventCategory.OutgoingDamage,
@@ -353,7 +353,7 @@ internal sealed unsafe class EventBuilder
         if (onPlayer)
         {
             var (statusId, appliedBy) = namedStatus != 0 ? (namedStatus, 0u) : statuses.ActiveOnPlayer(LocalPlayerId(), known ? tickSource : 0);
-            Trace?.Invoke($"HoT tick {amount} on you: source {(known ? tickSource.ToString("X") : "unknown")}, status {(statusId == 0 ? "none found" : names.StatusName(statusId))}{(overheal > 0 ? ", you were at full HP" : string.Empty)}");
+            Trace?.Invoke($"HoT tick {amount} on you: source {(known ? (tickSource == 0 ? "unknown source" : tickSource.ToString("X")) : "no match")}, status {(statusId == 0 ? "none found" : names.StatusName(statusId))}{(overheal > 0 ? ", you were at full HP" : string.Empty)}");
             return new CombatEvent
             {
                 Category = EventCategory.IncomingHeal,
@@ -370,14 +370,14 @@ internal sealed unsafe class EventBuilder
         // On someone else: only when it is one of your own heal-over-time effects.
         if (!known || !IsYours(tickSource))
         {
-            Trace?.Invoke($"HoT tick {amount} on {Name(target)} ignored: caused by {tickSource:X}, not you");
+            Trace?.Invoke($"HoT tick {amount} on {Name(target)} ignored: {(known ? (tickSource == 0 ? "unknown source" : $"source {tickSource:X} is not yours") : "no matching network event")}");
             return null;
         }
 
         var (hotId, hotAppliedBy) = namedStatus != 0 ? (namedStatus, 0u) : statuses.ActiveHot(targetId, tickSource);
         if (hotId == 0)
         {
-            Trace?.Invoke($"HoT tick {amount} on {Name(target)} unnamed, no unique HoT remembered ({statuses.Describe(targetId)}), message source {(known ? tickSource.ToString("X") : "unknown")}");
+            Trace?.Invoke($"HoT tick {amount} on {Name(target)} unnamed, no unique HoT remembered ({statuses.Describe(targetId)}), message source {(known ? (tickSource == 0 ? "unknown source" : tickSource.ToString("X")) : "no match")}");
         }
 
         Trace?.Invoke($"HoT tick {amount} on {Name(target)} shown as {names.StatusName(hotId)}{(overheal > 0 ? " (full HP)" : string.Empty)}");
