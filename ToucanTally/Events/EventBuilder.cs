@@ -463,12 +463,19 @@ internal sealed unsafe class EventBuilder
         };
         var sign = kind is FlyTextKind.Buff or FlyTextKind.Debuff ? "+" : "-";
         var name = names.StatusName(statusId);
+        var icon = 0u;
+        if (category is EventCategory.BuffGain or EventCategory.BuffFade)
+        {
+            icon = names.ActionIcon(ActionType.Action, statuses.BuffAction(statusId, category == EventCategory.BuffFade));
+            if (icon == 0) icon = names.PeriodicActionIcon(statusId);
+        }
+        if (icon == 0) icon = names.StatusIcon(statusId);
         return new CombatEvent
         {
             Category = category,
             Label = $"{sign} {name}",
             Name = name,
-            IconId = names.StatusIcon(statusId),
+            IconId = icon,
         };
     }
 

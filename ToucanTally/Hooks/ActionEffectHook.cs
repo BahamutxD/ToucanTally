@@ -234,6 +234,8 @@ internal sealed unsafe class ActionEffectHook : IDisposable
             {
                 var statusId = effect.Value;
                 var beneficial = plugin.Names.IsBeneficial(statusId);
+                if (localPlayerId != 0 && targetId == localPlayerId && beneficial)
+                    plugin.StatusMemory.RememberBuff(statusId, actionId);
                 if (beneficial && (fromPlayer || targetId == localPlayerId) && target != null && IsFriendly(target))
                     plugin.ShieldTracker.Observe(target, casterId, actionId, fromPlayer, hasHeal);
 
@@ -269,6 +271,8 @@ internal sealed unsafe class ActionEffectHook : IDisposable
             }
 
             case EffectType.ApplyStatusSource:
+                if (localPlayerId != 0 && casterId == localPlayerId && plugin.Names.IsBeneficial(effect.Value))
+                    plugin.StatusMemory.RememberBuff(effect.Value, actionId);
                 if ((fromPlayer || casterId == localPlayerId) && plugin.Names.IsBeneficial(effect.Value) && Plugin.ObjectTable.SearchByEntityId(casterId) is IBattleChara shieldTarget && IsFriendly(shieldTarget))
                     plugin.ShieldTracker.Observe(shieldTarget, casterId, actionId, fromPlayer, hasHeal);
                 if (casterId == localPlayerId && plugin.Names.IsBeneficial(effect.Value) && plugin.Names.IsPeriodic(effect.Value, true))
