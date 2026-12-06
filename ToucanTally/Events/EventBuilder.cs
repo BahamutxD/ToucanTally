@@ -146,7 +146,7 @@ internal sealed unsafe class EventBuilder
             var estimated = false;
             uint statusId = 0, appliedBy = 0;
             uint[]? combined = null;
-            if (namedStatus != 0 && foundSource)
+            if (namedStatus != 0 && foundSource && tickSource != 0)
             {
                 if (!IsYours(tickSource)) return null;
                 statusId = namedStatus;
