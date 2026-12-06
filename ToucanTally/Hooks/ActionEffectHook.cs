@@ -144,7 +144,11 @@ internal sealed unsafe class ActionEffectHook : IDisposable
         {
             foreach (var effect in effects[i].Effects)
             {
-                if ((EffectType)effect.Type is EffectType.Damage or EffectType.BlockedDamage or EffectType.ParriedDamage) damageCount++;
+                var recipient = (effect.Param4 & 0x80) != 0 ? casterEntityId : targetEntityIds[i].ObjectId;
+                // Outgoing aggregation must not wait for incoming or self damage.
+                if (casterIsYours && recipient != localPlayerId &&
+                    (EffectType)effect.Type is (EffectType.Damage or EffectType.BlockedDamage or EffectType.ParriedDamage) &&
+                    Effects.Amount(effect) > 0) damageCount++;
                 if ((EffectType)effect.Type == EffectType.Heal) healCount++;
             }
         }
