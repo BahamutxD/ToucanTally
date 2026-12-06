@@ -30,21 +30,25 @@ internal sealed class ShieldTracker : IDisposable
     public void Observe(IBattleChara target, uint source, uint action, bool own, bool hasHeal)
     {
         var now = Environment.TickCount64;
-        if (pending.TryGetValue(target.EntityId, out var previous) && now - previous.At <= 3000)
+        var targetId = target.EntityId;
+        if (pending.TryGetValue(targetId, out var previous) && now - previous.At <= 3000)
         {
             if (previous.Source != source || previous.Action != action) previous.Ambiguous = true;
             previous.HasHeal |= hasHeal;
             return;
         }
-        pending[target.EntityId] = new Pending { Source = source, Action = action, Own = own, HasHeal = hasHeal,
-            MaxHp = target.MaxHp, Percent = target.ShieldPercentage, LastLoggedPercent = target.ShieldPercentage, At = now };
-        if (plugin.EventLog.Enabled) plugin.EventLog.Add("Shield", $"Observe action={action} target={target.EntityId:X} gauge={target.ShieldPercentage}% maxHP={target.MaxHp}");
+        var maxHp = target.MaxHp;
+        var percent = target.ShieldPercentage;
+        pending[targetId] = new Pending { Source = source, Action = action, Own = own, HasHeal = hasHeal,
+            MaxHp = maxHp, Percent = percent, LastLoggedPercent = percent, At = now };
+        if (plugin.EventLog.Enabled) plugin.EventLog.Add("Shield", $"Observe action={action} target={targetId:X} gauge={percent}% maxHP={maxHp}");
     }
 
     private void Update(IFramework framework)
     {
         try
         {
+            if (pending.Count == 0) return;
             var now = Environment.TickCount64;
             var local = Plugin.ObjectTable.LocalPlayer?.EntityId ?? 0;
             scratch.Clear();
