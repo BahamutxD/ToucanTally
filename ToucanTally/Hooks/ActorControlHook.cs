@@ -103,8 +103,9 @@ internal sealed class ActorControlHook : IDisposable
             Calls++;
             if (plugin.EventLog.Enabled) plugin.TickMemory.RecordRaw(category, entityId, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
 
-            // Remember it before the game handles it, so it is there when the flying text of the tick comes in.
-            if ((category == DotCategory || category == HotCategory) && arg2 > 0 && arg3 != 0)
+            // Remember it before the game handles it, including ticks with an unknown source (0).
+            // A missing source is not proof of player ownership.
+            if ((category == DotCategory || category == HotCategory) && arg2 > 0)
             {
                 plugin.TickMemory.Remember(category == DotCategory ? TickKind.Dot : TickKind.Hot, entityId, arg2, arg3, arg1);
             }
