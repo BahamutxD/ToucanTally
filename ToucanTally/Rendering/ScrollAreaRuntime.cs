@@ -137,6 +137,8 @@ internal sealed class ScrollAreaRuntime
 
     private static void DrawStream(Stream stream, Stream other, StackState stack, ScrollAreaConfig area, TextStyle style, Configuration configuration, FontService fonts, ImDrawListPtr drawList, Vector2 origin, float deltaSeconds)
     {
+        if (stream.Lines.Count == 0 && stream.Pending.Count == 0) return;
+
         // "Use master font" on: take the font from the General page instead of this box's own setting.
         var font = style.InheritFont ? configuration.Master.Font : style.Font;
         var customFont = style.InheritFont ? configuration.Master.CustomFont : style.CustomFont;
@@ -217,15 +219,17 @@ internal sealed class ScrollAreaRuntime
     /// </summary>
     private static void Advance(Stream stream, Stream other, StackState stack, ScrollAreaConfig area, TextStyle style, float baseSize, float lineHeight, float width, float height, float deltaSeconds)
     {
-        for (var i = stream.Lines.Count - 1; i >= 0; i--)
+        var kept = 0;
+        var step = deltaSeconds / style.TravelSeconds;
+        for (var i = 0; i < stream.Lines.Count; i++)
         {
             var line = stream.Lines[i];
-            line.Progress += deltaSeconds / style.TravelSeconds;
-            if (line.Progress >= 1f)
-            {
-                stream.Lines.RemoveAt(i);
-            }
+            line.Progress += step;
+            if (line.Progress >= 1f) continue;
+            if (kept != i) stream.Lines[kept] = line;
+            kept++;
         }
+        if (kept < stream.Lines.Count) stream.Lines.RemoveRange(kept, stream.Lines.Count - kept);
 
         if (style.Animation == AnimationStyle.Static)
         {
@@ -242,17 +246,18 @@ internal sealed class ScrollAreaRuntime
                     continue;
                 }
 
-                var taken = new bool[MaxStaticSideways];
+                var taken = 0;
                 foreach (var line in stream.Lines)
                 {
                     if (line.Slot >= 0 && line.Slot < MaxStaticSideways)
                     {
-                        taken[line.Slot] = true;
+                        taken |= 1 << line.Slot;
                     }
                 }
 
-                var slot = Array.IndexOf(taken, false);
-                if (slot < 0) break;
+                var slot = 0;
+                while (slot < MaxStaticSideways && (taken & (1 << slot)) != 0) slot++;
+                if (slot == MaxStaticSideways) break;
 
                 stream.Pending.Dequeue();
                 stream.Lines.Add(new Line { Content = content, Side = 1, Index = stream.Counter++, Slot = slot });
