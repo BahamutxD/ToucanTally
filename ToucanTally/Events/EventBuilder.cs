@@ -367,6 +367,31 @@ internal sealed unsafe class EventBuilder
             };
         }
 
+        // A matched combined tick with no source can only be estimated from active HoTs.
+        // Do not infer ownership for unmatched messages or named foreign ticks.
+        if (known && tickSource == 0 && namedStatus == 0)
+        {
+            var share = PeriodicShare(targetId, true);
+            if (share.Own == 0) return null;
+            var estimatedAmount = (uint)((ulong)amount * (uint)share.Own / (uint)share.Total);
+            if (estimatedAmount == 0) return null;
+            var estimatedOverheal = overheal > 0 ? estimatedAmount : 0u;
+            Trace?.Invoke($"HoT tick {amount} on {Name(target)} estimated as {estimatedAmount} ({share.Own}/{share.Total} active HoTs)");
+            return new CombatEvent
+            {
+                Category = EventCategory.OutgoingHeal,
+                Label = "~ " + (share.Status == 0 ? names.Regen : names.StatusName(share.Status)),
+                LabelIsSkill = share.Status != 0,
+                Actor = Name(target),
+                ActorRole = Actors.RoleOf(target),
+                Amount = estimatedAmount,
+                Overheal = estimatedOverheal,
+                IconId = TickIcon(0, share.Status),
+                Modifier = estimatedOverheal > 0 ? Modifier.Overheal : (Modifier?)null,
+                IsTick = true,
+            };
+        }
+
         // On someone else: only when it is one of your own heal-over-time effects.
         if (!known || !IsYours(tickSource))
         {
