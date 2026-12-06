@@ -112,22 +112,25 @@ internal readonly struct TextFonts
         var runs = new List<Run>(4);
         var x = 0f;
         var start = 0;
-        while (start < text.Length)
+        if (text.Length == 0) return runs;
+        var isFallback = UsesFallback(text[0]);
+        var font = isFallback ? fallback : primary;
+        var width = Advance(font, text[0], size);
+        for (var i = 1; i < text.Length; i++)
         {
-            var isFallback = UsesFallback(text[start]);
-            var font = isFallback ? fallback : primary;
-            var end = start;
-            var width = 0f;
-            while (end < text.Length && UsesFallback(text[end]) == isFallback)
+            var nextFallback = UsesFallback(text[i]);
+            if (nextFallback != isFallback)
             {
-                width += Advance(font, text[end], size);
-                end++;
+                runs.Add(new Run(text[start..i], font, new Vector2(x, isFallback ? baselineShift : 0f)));
+                x += width;
+                start = i;
+                isFallback = nextFallback;
+                font = isFallback ? fallback : primary;
+                width = 0f;
             }
-
-            runs.Add(new Run(text[start..end], font, new Vector2(x, isFallback ? baselineShift : 0f)));
-            x += width;
-            start = end;
+            width += Advance(font, text[i], size);
         }
+        runs.Add(new Run(text[start..], font, new Vector2(x, isFallback ? baselineShift : 0f)));
 
         return runs;
     }
