@@ -118,6 +118,27 @@ aggregator.Add(Hit(1, 300), 0, output, true);
 Check(output.Count == 1 && output[0].Amount == 400 && output[0].Hits == 2, "First execution merges independently");
 aggregator.Tick(2f, output);
 Check(output.Count == 2 && output[1].Amount == 200, "Incomplete execution flushes on timeout");
+long castNow = 100;
+var timedCasts = new CastMemory(() => castNow);
+timedCasts.Remember(1, 1, 2, 3, 100, false, 2);
+castNow = 101;
+timedCasts.Remember(2, 1, 2, 3, 100, false, 3);
+timedCasts.Remember(3, 1, 2, 3, 100, true, 4);
+castNow = 5100;
+Check(timedCasts.Take(1, 2, 3, 100, false) == (1L, 2), "Cast age 5000 remains valid");
+Check(timedCasts.Take(2, 2, 3, 100, false) == default &&
+    timedCasts.Take(1, 3, 3, 100, false) == default &&
+    timedCasts.Take(1, 2, 4, 100, false) == default &&
+    timedCasts.Take(1, 2, 3, 101, false) == default, "Cast keys remain isolated");
+castNow = 5102;
+Check(timedCasts.Take(1, 2, 3, 100, false) == default &&
+    timedCasts.Take(1, 2, 3, 100, true) == default, "Cast age 5001 expires");
+for (var i = 1; i <= 2049; i++)
+    timedCasts.Remember(i, 1, 2, 3, 100, false, i);
+for (var i = 2; i <= 2049; i++)
+    Check(timedCasts.Take(1, 2, 3, 100, false) == ((long)i, i), "Cast capacity preserves FIFO and hit count");
+Check(timedCasts.Take(1, 2, 3, 100, false) == default, "Cast memory is empty after consumption");
+
 var casts = new CastMemory();
 var first = casts.NextId();
 var second = casts.NextId();
