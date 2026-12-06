@@ -31,4 +31,9 @@ calibration.Observe(false, 1, 2, 10, 300);
 Check(calibration.Weight(false, 1, 2, 10) == 200, "Three samples must yield mean");
 Check(calibration.Weight(true, 1, 2, 10) == 0 && calibration.Weight(false, 3, 2, 10) == 0
     && calibration.Weight(false, 1, 3, 10) == 0 && calibration.Weight(false, 1, 2, 11) == 0, "Calibration keys must remain isolated");
+var budget = new HealingBudget();
+Check(budget.Apply(1, 500, 1000, 300) == 0, "First heal fits missing HP");
+Check(budget.Apply(1, 500, 1000, 300) == 100, "Second heal shares remaining HP");
+Check(budget.Apply(1, 500, 1000, 50) == 50, "Further heal is fully overheal");
+Check(budget.Apply(2, 500, 1000, 300) == 0, "Targets have independent budgets");
 Console.WriteLine("Correlation regression tests passed.");

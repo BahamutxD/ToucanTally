@@ -8,5 +8,6 @@
     <Compile Include="../../ToucanTally/Events/HealMemory.cs" Link="HealMemory.cs" />
     <Compile Include="../../ToucanTally/Events/TickMemory.cs" Link="TickMemory.cs" />
     <Compile Include="../../ToucanTally/Events/PeriodicCalibration.cs" Link="PeriodicCalibration.cs" />
+    <Compile Include="../../ToucanTally/Events/HealingBudget.cs" Link="HealingBudget.cs" />
   </ItemGroup>
 </Project>
