@@ -98,6 +98,7 @@ internal sealed class ScrollAreaRuntime
     private readonly Stream normal = new();
     private readonly Stream sticky = new();
     private readonly StackState stack = new();
+    private bool stickyFirst;
 
     /// <summary>Queues a new text for this box. It appears as soon as there is room.</summary>
     public void Add(ComposedLine line)
@@ -115,8 +116,17 @@ internal sealed class ScrollAreaRuntime
     public void Draw(ScrollAreaConfig area, Configuration configuration, FontService fonts, ImDrawListPtr drawList, Vector2 viewportPos, Vector2 viewportSize, float deltaSeconds)
     {
         var origin = viewportPos + new Vector2(area.X * viewportSize.X, area.Y * viewportSize.Y);
-        DrawStream(normal, sticky, stack, area, area.Normal, configuration, fonts, drawList, origin, deltaSeconds);
-        DrawStream(sticky, normal, stack, area, area.Sticky, configuration, fonts, drawList, origin, deltaSeconds);
+        if (stickyFirst)
+        {
+            DrawStream(sticky, normal, stack, area, area.Sticky, configuration, fonts, drawList, origin, deltaSeconds);
+            DrawStream(normal, sticky, stack, area, area.Normal, configuration, fonts, drawList, origin, deltaSeconds);
+        }
+        else
+        {
+            DrawStream(normal, sticky, stack, area, area.Normal, configuration, fonts, drawList, origin, deltaSeconds);
+            DrawStream(sticky, normal, stack, area, area.Sticky, configuration, fonts, drawList, origin, deltaSeconds);
+        }
+        stickyFirst = !stickyFirst;
 
         // Once the box is empty the next text starts from the beginning of the stack again.
         if (normal.Lines.Count == 0 && sticky.Lines.Count == 0)
@@ -242,13 +252,7 @@ internal sealed class ScrollAreaRuntime
                 }
 
                 var slot = Array.IndexOf(taken, false);
-                if (slot < 0)
-                {
-                    // Every place is taken: the oldest text makes room by leaving. The others stay where they are.
-                    var oldest = stream.Lines.MaxBy(l => l.Progress)!;
-                    slot = oldest.Slot;
-                    stream.Lines.Remove(oldest);
-                }
+                if (slot < 0) break;
 
                 stream.Pending.Dequeue();
                 stream.Lines.Add(new Line { Content = content, Side = 1, Index = stream.Counter++, Slot = slot });

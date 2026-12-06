@@ -101,7 +101,7 @@ internal sealed class ActorControlHook : IDisposable
         try
         {
             Calls++;
-            plugin.TickMemory.RecordRaw(category, entityId, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
+            if (plugin.EventLog.Enabled) plugin.TickMemory.RecordRaw(category, entityId, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
 
             // Remember it before the game handles it, so it is there when the flying text of the tick comes in.
             if ((category == DotCategory || category == HotCategory) && arg2 > 0 && arg3 != 0)
@@ -109,7 +109,7 @@ internal sealed class ActorControlHook : IDisposable
                 plugin.TickMemory.Remember(category == DotCategory ? TickKind.Dot : TickKind.Hot, entityId, arg2, arg3, arg1);
             }
 
-            if (Mode == NetCaptureMode.All || (Mode == NetCaptureMode.Ticks && Array.IndexOf(TickCategories, category) >= 0))
+            if (plugin.EventLog.Enabled && (Mode == NetCaptureMode.All || (Mode == NetCaptureMode.Ticks && Array.IndexOf(TickCategories, category) >= 0)))
             {
                 Captured++;
                 var who = Plugin.ObjectTable.SearchByEntityId(entityId)?.Name.TextValue ?? "?";

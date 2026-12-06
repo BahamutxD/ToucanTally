@@ -159,11 +159,13 @@ internal sealed class Names
     // English sheet descriptions provide a language-independent heuristic, not a potency table.
     private readonly ExcelSheet<Status>? periodicStatuses = Plugin.DataManager.GetExcelSheet<Status>(ClientLanguage.English);
 
+    private readonly Dictionary<(uint, bool), bool> periodicKinds = new();
     public bool IsPeriodic(uint id, bool healing)
     {
+        if (periodicKinds.TryGetValue((id, healing), out var cached)) return cached;
         var description = periodicStatuses?.GetRowOrDefault(id)?.Description.ExtractText() ?? string.Empty;
         var text = description.ToLowerInvariant();
-        return healing
+        return periodicKinds[(id, healing)] = healing
             ? text.Contains("regenerating hp") || text.Contains("restoring hp over time") || text.Contains("hp is gradually restored") || text.Contains("healing over time")
             : text.Contains("damage over time") || text.Contains("sustained damage") || (text.Contains("sustained") && text.Contains("damage"));
     }

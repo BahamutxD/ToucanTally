@@ -115,7 +115,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
     {
         // Who used the action: you, your pet or summon, or someone else.
         var localPlayerId = Plugin.ObjectTable.LocalPlayer?.EntityId ?? 0;
-        var casterIsYou = casterEntityId == localPlayerId;
+        var casterIsYou = localPlayerId != 0 && casterEntityId == localPlayerId;
         var casterIsYours = casterIsYou || (caster != null && Actors.RelationOf((BattleChara*)caster) == Relation.YourPet);
 
         // Your own abilities (oGCDs) are announced here, the moment the server confirms them.
@@ -148,6 +148,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
             {
                 var healing = (EffectType)effect.Type == EffectType.Heal;
                 if (!healing && (EffectType)effect.Type is not (EffectType.Damage or EffectType.BlockedDamage or EffectType.ParriedDamage)) continue;
+                if (!casterIsYours && targetEntityIds[i].ObjectId != localPlayerId) continue;
                 plugin.EventBuilder.Casts.Remember(castId, casterEntityId, targetEntityIds[i].ObjectId, header->ActionId, Effects.Amount(effect), healing, healing ? healCount : damageCount);
             }
         }
@@ -233,7 +234,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
             {
                 var statusId = effect.Value;
                 var beneficial = plugin.Names.IsBeneficial(statusId);
-                if (beneficial && target != null && IsFriendly(target))
+                if (beneficial && (fromPlayer || targetId == localPlayerId) && target != null && IsFriendly(target))
                     plugin.ShieldTracker.Observe(target, casterId, actionId, fromPlayer, hasHeal);
 
                 // A DoT comes from an action that hits for damage, or from a spell or weaponskill (some, such as
@@ -268,7 +269,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
             }
 
             case EffectType.ApplyStatusSource:
-                if (plugin.Names.IsBeneficial(effect.Value) && Plugin.ObjectTable.SearchByEntityId(casterId) is IBattleChara shieldTarget && IsFriendly(shieldTarget))
+                if ((fromPlayer || casterId == localPlayerId) && plugin.Names.IsBeneficial(effect.Value) && Plugin.ObjectTable.SearchByEntityId(casterId) is IBattleChara shieldTarget && IsFriendly(shieldTarget))
                     plugin.ShieldTracker.Observe(shieldTarget, casterId, actionId, fromPlayer, hasHeal);
                 if (casterId == localPlayerId && plugin.Names.IsBeneficial(effect.Value) && plugin.Names.IsPeriodic(effect.Value, true))
                 {

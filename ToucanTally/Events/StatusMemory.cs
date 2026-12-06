@@ -35,6 +35,23 @@ internal sealed class StatusMemory
     private readonly Dictionary<uint, List<Entry>> hots = new();
     private readonly List<Entry> onPlayer = new();
 
+    private long lastCleanup;
+    private void Cleanup()
+    {
+        var now = Environment.TickCount64;
+        if (now - lastCleanup < 30000) return;
+        lastCleanup = now;
+        foreach (var map in new[] { dots, hots })
+        {
+            foreach (var key in new List<uint>(map.Keys))
+            {
+                map[key].RemoveAll(e => now - e.LastSeen > ForgetMs);
+                if (map[key].Count == 0) map.Remove(key);
+            }
+        }
+        onPlayer.RemoveAll(e => now - e.LastSeen > ForgetMs);
+    }
+
     public void RememberDot(uint targetId, uint statusId, uint actionId) => Remember(ListFor(dots, targetId), statusId, actionId);
 
     public void RememberHot(uint targetId, uint statusId, uint actionId) => Remember(ListFor(hots, targetId), statusId, actionId);
@@ -63,7 +80,7 @@ internal sealed class StatusMemory
     public uint DotAction(uint targetId, uint statusId)
     {
         if (statusId == 0 || !dots.TryGetValue(targetId, out var list)) return 0;
-        var entry = list.FindLast(e => e.StatusId == statusId);
+        var entry = list.FindLast(e => e.StatusId == statusId && Environment.TickCount64 - e.LastSeen <= ForgetMs);
         return entry?.ActionId ?? 0;
     }
 
@@ -74,8 +91,9 @@ internal sealed class StatusMemory
         return $"dots=[{Format(dots)}] hots=[{Format(hots)}]";
     }
 
-    private static List<Entry> ListFor(Dictionary<uint, List<Entry>> map, uint targetId)
+    private List<Entry> ListFor(Dictionary<uint, List<Entry>> map, uint targetId)
     {
+        Cleanup();
         if (!map.TryGetValue(targetId, out var list))
         {
             list = new List<Entry>();
@@ -113,6 +131,7 @@ internal sealed class StatusMemory
         (uint Status, uint Action) result = default;
         foreach (var entry in list)
         {
+            if (Environment.TickCount64 - entry.LastSeen > ForgetMs) continue;
             if (!IsPresent(chara, entry.StatusId, requiredSource)) continue;
             if (result.Status != 0) return default;
             result = (entry.StatusId, entry.ActionId);
