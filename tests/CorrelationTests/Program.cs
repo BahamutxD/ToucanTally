@@ -149,6 +149,30 @@ aggregator.Add(Hit(1, 300), 0, output, true);
 Check(output.Count == 1 && output[0].Amount == 400 && output[0].Hits == 2, "First execution merges independently");
 aggregator.Tick(2f, output);
 Check(output.Count == 2 && output[1].Amount == 200, "Incomplete execution flushes on timeout");
+output.Clear();
+aggregator.Add(Hit(3, 10), 1f, output);
+aggregator.Add(Hit(4, 20), 1f, output);
+aggregator.Tick(0.5f, output);
+Check(output.Count == 0, "Manual aggregation waits for its window");
+aggregator.Tick(0.5f, output);
+Check(output.Count == 1 && output[0].Amount == 30 && output[0].Hits == 2 &&
+    output[0].ExecutionId == 0, "Manual aggregation merges mixed executions");
+aggregator.Tick(1f, output);
+Check(output.Count == 1, "Expired batch flushes only once");
+output.Clear();
+aggregator.Add(Hit(5, 50), 0, output, true);
+aggregator.Add(Hit(6, 60), 0, output, true);
+aggregator.Tick(2f, output);
+Check(output.Count == 2 && output[0].ExecutionId == 5 && output[1].ExecutionId == 6,
+    "Simultaneous expiration preserves output order");
+output.Clear();
+aggregator.Add(Hit(7, 70), 1f, output);
+aggregator.Clear();
+aggregator.Tick(2f, output);
+Check(output.Count == 0, "Clear discards pending batches");
+aggregator.Add(Hit(8, 80), 0, output);
+Check(output.Count == 1 && output[0].Amount == 80, "Zero window bypasses aggregation");
+
 long castNow = 100;
 var timedCasts = new CastMemory(() => castNow);
 timedCasts.Remember(1, 1, 2, 3, 100, false, 2);

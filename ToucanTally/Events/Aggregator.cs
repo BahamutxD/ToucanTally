@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 namespace ToucanTally.Events;
 
@@ -27,7 +28,7 @@ internal sealed class Aggregator
     }
 
     private readonly Dictionary<(EventCategory, string, long), Batch> batches = new();
-    private readonly List<(EventCategory, string, long)> expired = new();
+    private readonly List<((EventCategory, string, long) Key, Batch Batch)> expired = new();
 
     public void Clear()
     {
@@ -46,10 +47,10 @@ internal sealed class Aggregator
         }
 
         var key = (combatEvent.Category, combatEvent.Label, execution);
-        if (!batches.TryGetValue(key, out var batch))
+        Batch batch;
         {
-            batch = new Batch { First = combatEvent, Window = window };
-            batches[key] = batch;
+            ref var slot = ref CollectionsMarshal.GetValueRefOrAddDefault(batches, key, out _);
+            batch = slot ??= new Batch { First = combatEvent, Window = window };
         }
 
         if (batch.Hits > 0 && combatEvent.Actor != batch.First.Actor)
@@ -85,16 +86,16 @@ internal sealed class Aggregator
             batch.Age += deltaSeconds;
             if (batch.Age >= batch.Window)
             {
-                expired.Add(key);
+                expired.Add((key, batch));
             }
         }
 
-        foreach (var key in expired)
+        foreach (var (key, batch) in expired)
         {
-            var batch = batches[key];
             batches.Remove(key);
             output.Add(Merge(batch));
         }
+        expired.Clear();
     }
 
     private static CombatEvent Merge(Batch batch)
