@@ -170,6 +170,14 @@ internal sealed class Names
             : text.Contains("damage over time") || text.Contains("sustained damage") || (text.Contains("sustained") && text.Contains("damage"));
     }
 
+    private readonly Dictionary<uint, bool> barrierKinds = new();
+    public bool IsBarrier(uint id)
+    {
+        if (barrierKinds.TryGetValue(id, out var cached)) return cached;
+        var description = periodicStatuses?.GetRowOrDefault(id)?.Description.ExtractText() ?? string.Empty;
+        return barrierKinds[id] = Events.BarrierDescription.Matches(description);
+    }
+
     private readonly Dictionary<uint, uint> periodicActionIcons = new();
 
     // Ground effects may report a status without a corresponding ApplyStatusTarget event.
