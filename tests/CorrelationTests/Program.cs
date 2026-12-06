@@ -23,6 +23,9 @@ Check(ticks.TryTake(TickKind.Dot, 2, 100, out var source, out var status, out va
 Check(ticks.TryTake(TickKind.Dot, 2, 100, out source, out status) && source == 3 && status == 11, "Equal ticks must retain FIFO order");
 Check(!ticks.HasMatch(TickKind.Dot, 2, 100), "Consumed ticks must not remain");
 
+ticks.Remember(TickKind.Hot, 2, 100, 1, 10, missingHp: 40);
+Check(ticks.TryTake(TickKind.Hot, 2, 100, out _, out _, out _, out var missingHp) && missingHp == 40, "Pre-tick missing HP must survive correlation");
+
 var calibration = new PeriodicCalibration();
 calibration.Observe(false, 1, 2, 10, 100);
 calibration.Observe(false, 1, 2, 10, 200);

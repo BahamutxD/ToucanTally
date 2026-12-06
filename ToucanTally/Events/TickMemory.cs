@@ -28,16 +28,17 @@ internal sealed class TickMemory
         public uint Source;
         public uint Status;
         public long At;
+        public uint? MissingHp;
         public (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? Share;
     }
 
     private readonly List<Entry> entries = new();
 
-    public void Remember(TickKind kind, uint targetId, uint amount, uint sourceId, uint statusId = 0, (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? share = null)
+    public void Remember(TickKind kind, uint targetId, uint amount, uint sourceId, uint statusId = 0, (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? share = null, uint? missingHp = null)
     {
         var now = Environment.TickCount64;
         entries.RemoveAll(e => now - e.At > MaxAgeMs);
-        entries.Add(new Entry { Kind = kind, Target = targetId, Amount = amount, Source = sourceId, Status = statusId, At = now, Share = share });
+        entries.Add(new Entry { Kind = kind, Target = targetId, Amount = amount, Source = sourceId, Status = statusId, At = now, Share = share, MissingHp = missingHp });
         while (entries.Count > MaxEntries)
         {
             entries.RemoveAt(0);
@@ -67,7 +68,11 @@ internal sealed class TickMemory
         => TryTake(kind, targetId, amount, out sourceId, out statusId, out _);
 
     public bool TryTake(TickKind kind, uint targetId, uint amount, out uint sourceId, out uint statusId, out (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? share)
+        => TryTake(kind, targetId, amount, out sourceId, out statusId, out share, out _);
+
+    public bool TryTake(TickKind kind, uint targetId, uint amount, out uint sourceId, out uint statusId, out (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? share, out uint? missingHp)
     {
+        missingHp = null;
         share = null;
         var now = Environment.TickCount64;
         entries.RemoveAll(e => now - e.At > MaxAgeMs);
@@ -82,6 +87,7 @@ internal sealed class TickMemory
         sourceId = entries[index].Source;
         statusId = entries[index].Status;
         share = entries[index].Share;
+        missingHp = entries[index].MissingHp;
         entries.RemoveAt(index);
         return true;
     }

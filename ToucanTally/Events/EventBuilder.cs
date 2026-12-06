@@ -346,11 +346,12 @@ internal sealed unsafe class EventBuilder
     private CombatEvent? HealTick(bool crit, uint amount, BattleChara* target, bool onPlayer)
     {
         var targetId = EntityId(target);
-        var overheal = hp.WasFull(targetId) ? amount : 0;
-        var modifier = overheal > 0 ? Modifier.Overheal : crit ? Modifier.Crit : (Modifier?)null;
+        var wasFull = hp.WasFull(targetId);
 
         // Who caused this tick, from the server's tick message, when one was seen (0 when not).
-        var known = ticks.TryTake(TickKind.Hot, targetId, amount, out var tickSource, out var namedStatus, out var tickShare);
+        var known = ticks.TryTake(TickKind.Hot, targetId, amount, out var tickSource, out var namedStatus, out var tickShare, out var missingHp);
+        var overheal = missingHp.HasValue ? (amount > missingHp.Value ? amount - missingHp.Value : 0u) : wasFull ? amount : 0u;
+        var modifier = overheal == amount ? Modifier.Overheal : crit ? Modifier.Crit : (Modifier?)null;
         if (known && namedStatus != 0 && tickSource != 0 && !crit && overheal == 0)
             calibration.Observe(true, tickSource, targetId, namedStatus, amount);
         if (!known)
@@ -385,7 +386,7 @@ internal sealed unsafe class EventBuilder
             if (share.Own == 0) return null;
             var estimatedAmount = (uint)(amount * share.Fraction);
             if (estimatedAmount == 0) return null;
-            var estimatedOverheal = overheal > 0 ? estimatedAmount : 0u;
+            var estimatedOverheal = (uint)(overheal * share.Fraction);
             Trace?.Invoke($"HoT tick {amount} on {Name(target)} estimated as {estimatedAmount} ({share.Own}/{share.Total} active HoTs)");
             return new CombatEvent
             {
@@ -397,7 +398,7 @@ internal sealed unsafe class EventBuilder
                 Amount = estimatedAmount,
                 Overheal = estimatedOverheal,
                 IconId = TickIcon(0, share.Status),
-                Modifier = estimatedOverheal > 0 ? Modifier.Overheal : (Modifier?)null,
+                Modifier = estimatedOverheal == estimatedAmount ? Modifier.Overheal : (Modifier?)null,
                 IsTick = true,
             };
         }
