@@ -656,6 +656,28 @@ private void DrawGeneral()
         }
 
         ImGui.Separator();
+        if ((area.Normal.Animation == AnimationStyle.Static && area.Normal.Direction is Direction.Up or Direction.Down) ||
+            (area.Sticky.Animation == AnimationStyle.Static && area.Sticky.Direction is Direction.Up or Direction.Down))
+        {
+            var preferFirst = area.PreferFirstStaticSlot;
+            if (ImGui.Checkbox("Prefer first available slot", ref preferFirst))
+            {
+                area.PreferFirstStaticSlot = preferFirst;
+                changed = true;
+            }
+            if (preferFirst)
+            {
+                var margin = Math.Clamp(area.StaticFreeSlotMargin, 0, 20);
+                if (ImGui.SliderInt("Free slot margin", ref margin, 0, 20))
+                {
+                    area.StaticFreeSlotMargin = margin;
+                    changed = true;
+                }
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip("Restart at the first slot when it and this many following slots are clear. Slot size follows the incoming text height.");
+            }
+        }
+
         Heading("Normal text");
         changed |= DrawStyle("normal", area.Normal);
 

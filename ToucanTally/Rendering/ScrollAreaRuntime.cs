@@ -135,7 +135,7 @@ internal sealed class ScrollAreaRuntime
         var lineHeight = baseSize * LineSpacing;
         var isStatic = style.Animation == AnimationStyle.Static;
 
-        Advance(stream, other, stack, style, baseSize, lineHeight, area.Width, area.Height, deltaSeconds);
+        Advance(stream, other, stack, area, style, baseSize, lineHeight, area.Width, area.Height, deltaSeconds);
 
         // Static texts moving left or right sit in a few fixed places across the box.
         var slotStep = area.Width / MaxStaticSideways;
@@ -205,7 +205,7 @@ internal sealed class ScrollAreaRuntime
     /// waiting texts in. Static texts come in straight away in a free place. Moving texts come in once the one
     /// before has moved far enough that they will not overlap.
     /// </summary>
-    private static void Advance(Stream stream, Stream other, StackState stack, TextStyle style, float baseSize, float lineHeight, float width, float height, float deltaSeconds)
+    private static void Advance(Stream stream, Stream other, StackState stack, ScrollAreaConfig area, TextStyle style, float baseSize, float lineHeight, float width, float height, float deltaSeconds)
     {
         for (var i = stream.Lines.Count - 1; i >= 0; i--)
         {
@@ -225,7 +225,7 @@ internal sealed class ScrollAreaRuntime
                 var content = stream.Pending.Peek();
                 if (!sideways)
                 {
-                    var y = PlaceStatic(stream, other, stack, style, content, baseSize, lineHeight, height);
+                    var y = PlaceStatic(stream, other, stack, area, style, content, baseSize, lineHeight, height);
                     if (float.IsNaN(y)) break;
                     stream.Pending.Dequeue();
                     stream.Lines.Add(new Line { Content = content, Side = 1, Index = stream.Counter++, StackY = y, Height = MathF.Min(height, RowsHeight(content, baseSize)) });
@@ -270,7 +270,7 @@ internal sealed class ScrollAreaRuntime
     /// begins at the opposite edge. New lines seek free space in their direction of growth.
     /// When full, wait for a slot rather than removing existing text.
     /// </summary>
-    private static float PlaceStatic(Stream own, Stream other, StackState stack, TextStyle style, ComposedLine content, float baseSize, float lineHeight, float height)
+    private static float PlaceStatic(Stream own, Stream other, StackState stack, ScrollAreaConfig area, TextStyle style, ComposedLine content, float baseSize, float lineHeight, float height)
     {
         var up = style.Direction != Direction.Down;
         var h = MathF.Min(height, RowsHeight(content, baseSize));
@@ -280,7 +280,14 @@ internal sealed class ScrollAreaRuntime
         var preferred = stack.Valid && active.Length > 0 ? (up ? stack.LastY - h - gap : stack.LastY + stack.LastHeight + gap) : start;
         bool Free(float y) => y >= 0f && y + h <= height &&
             !active.Any(l => Covers(l, y, h, gap));
-        var y = preferred;
+        // Slots are measured using the incoming line's resting height and normal spacing.
+        // Reserve a contiguous clear run from the starting edge before restarting there.
+        var margin = Math.Clamp(area.StaticFreeSlotMargin, 0, 20);
+        var required = h + margin * (h + gap);
+        var runStart = up ? height - required : 0f;
+        var restart = area.PreferFirstStaticSlot && required <= height &&
+            !active.Any(l => Covers(l, runStart, required, gap));
+        var y = restart ? start : preferred;
         if (!Free(y))
         {
             var candidates = active.Select(l => up ? l.StackY - h - gap : l.StackY + l.Height + gap)

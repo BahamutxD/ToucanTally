@@ -134,6 +134,8 @@ public class ScrollAreaConfig
     /// moving up, the top when moving down), so the whole box height is used.
     /// </summary>
     public bool StackFromEdge { get; set; }
+    public bool PreferFirstStaticSlot { get; set; }
+    public int StaticFreeSlotMargin { get; set; } = 2;
 
     public TextStyle Normal { get; set; } = new();
     public TextStyle Sticky { get; set; } = new() { FontSize = 40, Outline = Outline.Thick, Animation = AnimationStyle.Static, TravelSeconds = 2.5f, IntroScale = 3.0f };
