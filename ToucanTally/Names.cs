@@ -177,6 +177,13 @@ internal sealed class Names
     public uint PeriodicActionIcon(uint statusId)
     {
         if (statusId == 0) return 0;
+        // Doton has several internal action rows with different icons. Prefer the
+        // actual player-facing ninjutsu, not a ground-effect helper.
+        if (periodicStatuses?.GetRowOrDefault(statusId)?.Name.ExtractText() == "Doton")
+        {
+            var doton = ActionIcon(ActionType.Action, 2270);
+            if (doton != 0) return doton;
+        }
         if (periodicActionIcons.TryGetValue(statusId, out var cached)) return cached;
         var name = periodicStatuses?.GetRowOrDefault(statusId)?.Name.ExtractText();
         uint icon = 0;
@@ -215,6 +222,9 @@ internal sealed class Names
             "Firestarter" => "Fire III",
             "Thunderhead" => "Thunder",
             "Wrathful" => "Primal Wrath",
+            "Dive Ready" => "Mirage Dive",
+            "Silken Symmetry" => "Reverse Cascade",
+            "Silken Flow" => "Fountainfall",
             _ => name.EndsWith(" Ready", System.StringComparison.OrdinalIgnoreCase)
                 ? name[..^6] : string.Empty,
         };

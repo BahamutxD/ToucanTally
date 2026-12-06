@@ -247,8 +247,8 @@ internal sealed unsafe class EventBuilder
     /// </summary>
     private uint TickIcon(uint actionId, uint statusId)
     {
-        var icon = actionId == 0 ? 0 : names.ActionIcon(ActionType.Action, actionId);
-        if (icon == 0) icon = names.PeriodicActionIcon(statusId);
+        var icon = names.PeriodicActionIcon(statusId);
+        if (icon == 0 && actionId != 0) icon = names.ActionIcon(ActionType.Action, actionId);
         Trace?.Invoke($"Periodic icon: status={names.Status(statusId)} action={actionId} resolvedIcon={icon} fallback={icon == 0}");
         return icon != 0 ? icon : names.StatusIcon(statusId);
     }
