@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 namespace ToucanTally.Events;
 
@@ -9,7 +10,19 @@ internal sealed class OwnershipMemory
     public void Remember(uint entity, uint owner, long now)
     {
         if (entity == 0 || owner == 0) return;
-        if (entries.Count >= 256 && !entries.ContainsKey(entity)) entries.Clear();
+        if (entries.Count >= 256)
+        {
+            // Preserve the existing clear-on-new-entity policy at capacity.
+            {
+                ref var existing = ref CollectionsMarshal.GetValueRefOrNullRef(entries, entity);
+                if (!System.Runtime.CompilerServices.Unsafe.IsNullRef(ref existing))
+                {
+                    existing = (owner, now);
+                    return;
+                }
+            }
+            entries.Clear();
+        }
         entries[entity] = (owner, now);
     }
     public void Forget(uint entity) => entries.Remove(entity);

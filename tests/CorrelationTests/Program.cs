@@ -212,3 +212,15 @@ aggregator.Add(Shield(5), 0, output, true);
 Check(output.Count == 1 && output[0].SourceId == 1 && output[0].TargetId == 0 && output[0].ActionId == 3 && output[0].ExecutionId == 4, "Merged metadata retains only common identifiers");
 Check(output[0].PureShield && output[0].ShieldAmount == 200, "Pure shield aggregation preserves type and amount");
 Console.WriteLine("Correlation regression tests passed.");
+
+// Ownership cache capacity and timestamp boundaries.
+var ownershipCapacity = new OwnershipMemory();
+for (uint entity = 1; entity <= 256; entity++) ownershipCapacity.Remember(entity, 10, 100);
+ownershipCapacity.Remember(256, 20, 200);
+Check(ownershipCapacity.WasOwned(1, 10, 200) && ownershipCapacity.WasOwned(256, 20, 200), "Existing ownership update at capacity preserves other entries");
+Check(!ownershipCapacity.WasOwned(256, 10, 200), "Ownership replacement changes owner");
+ownershipCapacity.Remember(257, 30, 200);
+Check(!ownershipCapacity.WasOwned(1, 10, 200) && ownershipCapacity.WasOwned(257, 30, 5200), "New entity at capacity clears cache and exact lifetime remains valid");
+Check(!ownershipCapacity.WasOwned(257, 30, 5201), "Ownership expires after lifetime");
+ownershipCapacity.Remember(258, 30, 200);
+Check(!ownershipCapacity.WasOwned(258, 30, 199) && !ownershipCapacity.WasOwned(258, 30, 200), "Backward clock invalidates ownership");
