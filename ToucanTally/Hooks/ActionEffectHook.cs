@@ -150,8 +150,9 @@ internal sealed unsafe class ActionEffectHook : IDisposable
             {
                 var healing = (EffectType)effect.Type == EffectType.Heal;
                 if (!healing && (EffectType)effect.Type is not (EffectType.Damage or EffectType.BlockedDamage or EffectType.ParriedDamage)) continue;
-                if (!casterIsYours && targetEntityIds[i].ObjectId != localPlayerId) continue;
-                plugin.EventBuilder.Casts.Remember(castId, casterEntityId, targetEntityIds[i].ObjectId, header->ActionId, Effects.Amount(effect), healing, healing ? healCount : damageCount);
+                var recipient = (effect.Param4 & 0x80) != 0 ? casterEntityId : targetEntityIds[i].ObjectId;
+                if (!casterIsYours && recipient != localPlayerId) continue;
+                plugin.EventBuilder.Casts.Remember(castId, casterEntityId, recipient, header->ActionId, Effects.Amount(effect), healing, healing ? healCount : damageCount);
             }
         }
 
@@ -183,7 +184,11 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                     continue;
                 }
 
-                Track(effect, header->ActionId, targetId, target, casterEntityId, localPlayerId, casterIsYours, actionDealtDamage, healCount > 0);
+                var onCaster = (effect.Param4 & 0x80) != 0 &&
+                    (EffectType)effect.Type is (EffectType.Heal or EffectType.Damage or EffectType.BlockedDamage or EffectType.ParriedDamage);
+                var recipient = onCaster ? casterEntityId : targetId;
+                var recipientActor = onCaster ? Plugin.ObjectTable.SearchByEntityId(casterEntityId) as IBattleChara : target;
+                Track(effect, header->ActionId, recipient, recipientActor, casterEntityId, localPlayerId, casterIsYours, actionDealtDamage, healCount > 0);
             }
 
             LogTarget(i, targetId, effects[i]);
