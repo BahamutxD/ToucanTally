@@ -10,5 +10,6 @@
     <Compile Include="../../ToucanTally/Events/PeriodicCalibration.cs" Link="PeriodicCalibration.cs" />
     <Compile Include="../../ToucanTally/Events/HealingBudget.cs" Link="HealingBudget.cs" />
     <Compile Include="../../ToucanTally/Events/BarrierDescription.cs" Link="BarrierDescription.cs" />
+    <Compile Include="../../ToucanTally/Events/OwnershipMemory.cs" Link="OwnershipMemory.cs" />
   </ItemGroup>
 </Project>

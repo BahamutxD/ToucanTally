@@ -44,4 +44,12 @@ Check(BarrierDescription.Matches("Nullifies damage up to a specified amount."), 
 Check(!BarrierDescription.Matches("Damage taken is reduced by 10%."), "Mitigation alone is not a barrier");
 Check(!BarrierDescription.Matches("Restoring HP over time."), "Regen is not a barrier");
 Check(!BarrierDescription.Matches(""), "Unknown descriptions must not match");
+var ownership = new OwnershipMemory();
+ownership.Remember(10, 1, 100);
+Check(ownership.WasOwned(10, 1, 200), "Recently observed pet retains owner");
+Check(!ownership.WasOwned(10, 2, 200), "Different owner must not match");
+Check(!ownership.WasOwned(10, 1, 5101), "Ownership expires");
+ownership.Remember(10, 1, 6000);
+ownership.Forget(10);
+Check(!ownership.WasOwned(10, 1, 6001), "Reused entity invalidates ownership");
 Console.WriteLine("Correlation regression tests passed.");

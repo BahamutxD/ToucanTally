@@ -595,8 +595,11 @@ internal sealed unsafe class EventBuilder
             return true;
         }
 
-        var character = Plugin.ObjectTable.SearchByEntityId(entityId) as IBattleChara;
-        return character != null && Actors.RelationOf((BattleChara*)character.Address) is Relation.You or Relation.YourPet;
+        var actor = Plugin.ObjectTable.SearchByEntityId(entityId);
+        if (actor is IBattleChara character)
+            return Actors.RelationOf((BattleChara*)character.Address) is Relation.You or Relation.YourPet;
+        if (actor != null) { Actors.ForgetOwnership(entityId); return false; }
+        return Actors.WasOwned(entityId, LocalPlayerId());
     }
 
     private static uint LocalPlayerId()

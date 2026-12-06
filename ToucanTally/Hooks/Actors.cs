@@ -20,6 +20,9 @@ internal enum Relation
 /// </summary>
 internal static unsafe class Actors
 {
+    private static readonly OwnershipMemory ownership = new();
+    public static bool WasOwned(uint entity, uint owner) => ownership.WasOwned(entity, owner, System.Environment.TickCount64);
+    public static void ForgetOwnership(uint entity) => ownership.Forget(entity);
     private const byte TankRole = 1;
     private const byte HealerRole = 4;
 
@@ -44,8 +47,10 @@ internal static unsafe class Actors
         var subKind = (BattleNpcSubKind)((GameObject*)character)->SubKind;
         if (subKind is BattleNpcSubKind.Pet or BattleNpcSubKind.Buddy && character->OwnerId == localPlayer.EntityId)
         {
+            ownership.Remember(((GameObject*)character)->EntityId, localPlayer.EntityId, System.Environment.TickCount64);
             return Relation.YourPet;
         }
+        ownership.Forget(((GameObject*)character)->EntityId);
 
         if (character->IsPartyMember || subKind == BattleNpcSubKind.NpcPartyMember)
         {
