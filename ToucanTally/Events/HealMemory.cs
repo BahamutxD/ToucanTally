@@ -45,6 +45,13 @@ internal sealed class HealMemory
     /// Finds the remembered heal for this flying text and removes it. An action of 0 means the flying text did not
     /// say which action it was, so only an unambiguous candidate is accepted.
     /// </summary>
+    public bool HasMatch(uint sourceId, uint targetId, uint amount)
+    {
+        var now = Environment.TickCount64;
+        return entries.Exists(e => now - e.At <= MaxAgeMs && e.Target == targetId && e.Amount == amount &&
+            (sourceId == 0 || sourceId == targetId || e.Source == sourceId));
+    }
+
     public bool TryTake(uint sourceId, uint targetId, uint actionId, uint amount, out HealRecall recall)
     {
         var now = Environment.TickCount64;

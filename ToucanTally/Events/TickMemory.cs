@@ -28,15 +28,16 @@ internal sealed class TickMemory
         public uint Source;
         public uint Status;
         public long At;
+        public (int Own, int Total, uint Status)? Share;
     }
 
     private readonly List<Entry> entries = new();
 
-    public void Remember(TickKind kind, uint targetId, uint amount, uint sourceId, uint statusId = 0)
+    public void Remember(TickKind kind, uint targetId, uint amount, uint sourceId, uint statusId = 0, (int Own, int Total, uint Status)? share = null)
     {
         var now = Environment.TickCount64;
         entries.RemoveAll(e => now - e.At > MaxAgeMs);
-        entries.Add(new Entry { Kind = kind, Target = targetId, Amount = amount, Source = sourceId, Status = statusId, At = now });
+        entries.Add(new Entry { Kind = kind, Target = targetId, Amount = amount, Source = sourceId, Status = statusId, At = now, Share = share });
         while (entries.Count > MaxEntries)
         {
             entries.RemoveAt(0);
@@ -56,8 +57,18 @@ internal sealed class TickMemory
     /// Same, and also the status that ticked when the message names it (0 when it does not; ground effects and some
     /// heal over time effects name it, ordinary damage over time effects do not).
     /// </summary>
-    public bool TryTake(TickKind kind, uint targetId, uint amount, out uint sourceId, out uint statusId)
+    public bool HasMatch(TickKind kind, uint targetId, uint amount)
     {
+        var now = Environment.TickCount64;
+        return entries.Exists(e => now - e.At <= MaxAgeMs && e.Kind == kind && e.Target == targetId && e.Amount == amount);
+    }
+
+    public bool TryTake(TickKind kind, uint targetId, uint amount, out uint sourceId, out uint statusId)
+        => TryTake(kind, targetId, amount, out sourceId, out statusId, out _);
+
+    public bool TryTake(TickKind kind, uint targetId, uint amount, out uint sourceId, out uint statusId, out (int Own, int Total, uint Status)? share)
+    {
+        share = null;
         var now = Environment.TickCount64;
         entries.RemoveAll(e => now - e.At > MaxAgeMs);
         var index = entries.FindIndex(e => e.Kind == kind && e.Target == targetId && e.Amount == amount);
@@ -70,6 +81,7 @@ internal sealed class TickMemory
 
         sourceId = entries[index].Source;
         statusId = entries[index].Status;
+        share = entries[index].Share;
         entries.RemoveAt(index);
         return true;
     }

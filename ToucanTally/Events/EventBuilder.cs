@@ -142,7 +142,7 @@ internal sealed unsafe class EventBuilder
             // A tick caused by someone else (another player's DoT on the same enemy) is not shown. When no message
             // was seen, it falls back to checking that one of your own DoTs is really on that enemy.
             var enemyId = EntityId(target);
-            var foundSource = ticks.TryTake(TickKind.Dot, enemyId, (uint)amount, out var tickSource, out var namedStatus);
+            var foundSource = ticks.TryTake(TickKind.Dot, enemyId, (uint)amount, out var tickSource, out var namedStatus, out var tickShare);
             var estimated = false;
             uint statusId = 0, appliedBy = 0;
             uint[]? combined = null;
@@ -153,7 +153,7 @@ internal sealed unsafe class EventBuilder
             }
             else
             {
-                var share = PeriodicShare(enemyId, false);
+                var share = tickShare ?? PeriodicShare(enemyId, false);
                 if (share.Own == 0) return null;
                 // Multiple owned statuses make the skill ambiguous, not the total damage.
                 // Keep the full amount when every classified periodic status is ours and
@@ -268,6 +268,16 @@ internal sealed unsafe class EventBuilder
         // it was for heals where the flying text does not say (delayed heals, such as ground effects).
         var hasAction = actionKind != ActionType.None || actionId != 0;
         var overheal = 0u;
+        if (!hasAction && ticks.HasMatch(TickKind.Hot, targetId, healed) && heals.HasMatch(EntityId(source), targetId, healed))
+        {
+            Trace?.Invoke($"Ambiguous unnamed heal {healed} on {Name(target)}: both direct and periodic candidates; attribution withheld");
+            return onPlayer ? new CombatEvent
+            {
+                Category = EventCategory.IncomingHeal,
+                Label = names.Regen,
+                Amount = healed,
+            } : null;
+        }
         if (heals.TryTake(EntityId(source), targetId, hasAction ? actionId : 0, healed, out var recall))
         {
             overheal = recall.Overheal;
@@ -342,7 +352,7 @@ internal sealed unsafe class EventBuilder
         var modifier = overheal > 0 ? Modifier.Overheal : crit ? Modifier.Crit : (Modifier?)null;
 
         // Who caused this tick, from the server's tick message, when one was seen (0 when not).
-        var known = ticks.TryTake(TickKind.Hot, targetId, amount, out var tickSource, out var namedStatus);
+        var known = ticks.TryTake(TickKind.Hot, targetId, amount, out var tickSource, out var namedStatus, out var tickShare);
         if (!known)
         {
             // No known tick message matched: list the recent network messages that contain this amount, so the real
@@ -371,7 +381,7 @@ internal sealed unsafe class EventBuilder
         // Do not infer ownership for unmatched messages or named foreign ticks.
         if (known && tickSource == 0 && namedStatus == 0)
         {
-            var share = PeriodicShare(targetId, true);
+            var share = tickShare ?? PeriodicShare(targetId, true);
             if (share.Own == 0) return null;
             var estimatedAmount = (uint)((ulong)amount * (uint)share.Own / (uint)share.Total);
             if (estimatedAmount == 0) return null;
@@ -541,7 +551,7 @@ internal sealed unsafe class EventBuilder
     }
 
     /// <summary>True when this entity is you or your pet or companion.</summary>
-    private (int Own, int Total, uint Status) PeriodicShare(uint targetId, bool healing)
+    internal (int Own, int Total, uint Status) PeriodicShare(uint targetId, bool healing)
     {
         var target = Plugin.ObjectTable.SearchByEntityId(targetId) as IBattleChara;
         if (target == null) return default;

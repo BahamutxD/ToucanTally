@@ -107,7 +107,8 @@ internal sealed class ActorControlHook : IDisposable
             // A missing source is not proof of player ownership.
             if ((category == DotCategory || category == HotCategory) && arg2 > 0)
             {
-                plugin.TickMemory.Remember(category == DotCategory ? TickKind.Dot : TickKind.Hot, entityId, arg2, arg3, arg1);
+                plugin.TickMemory.Remember(category == DotCategory ? TickKind.Dot : TickKind.Hot, entityId, arg2, arg3, arg1,
+                    arg1 == 0 || arg3 == 0 ? plugin.EventBuilder.PeriodicShare(entityId, category == HotCategory) : null);
             }
 
             if (plugin.EventLog.Enabled && (Mode == NetCaptureMode.All || (Mode == NetCaptureMode.Ticks && Array.IndexOf(TickCategories, category) >= 0)))
