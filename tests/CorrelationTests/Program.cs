@@ -90,6 +90,30 @@ calibration.Observe(false, 1, 2, 10, 300);
 Check(calibration.Weight(false, 1, 2, 10) == 200, "Three samples must yield mean");
 Check(calibration.Weight(true, 1, 2, 10) == 0 && calibration.Weight(false, 3, 2, 10) == 0
     && calibration.Weight(false, 1, 3, 10) == 0 && calibration.Weight(false, 1, 2, 11) == 0, "Calibration keys must remain isolated");
+long calibrationNow = 100;
+var timedCalibration = new PeriodicCalibration(() => calibrationNow);
+for (var i = 0; i < 8; i++) timedCalibration.Observe(false, 1, 2, 10, 100);
+timedCalibration.Observe(false, 1, 2, 10, 180);
+Check(timedCalibration.Weight(false, 1, 2, 10) == 110, "Calibration count caps at eight");
+calibrationNow += 60000;
+Check(timedCalibration.Weight(false, 1, 2, 10) == 110, "Calibration age 60000 remains valid");
+calibrationNow++;
+Check(timedCalibration.Weight(false, 1, 2, 10) == 0, "Calibration age 60001 expires");
+timedCalibration.Observe(false, 1, 2, 10, 200);
+timedCalibration.Observe(false, 1, 2, 10, 200);
+Check(timedCalibration.Weight(false, 1, 2, 10) == 0, "Expired calibration resets sample count");
+timedCalibration.Observe(false, 1, 2, 10, 200);
+Check(timedCalibration.Weight(false, 1, 2, 10) == 200, "Expired calibration resets mean");
+var capacityCalibration = new PeriodicCalibration(() => calibrationNow);
+for (uint i = 1; i <= 1025; i++)
+{
+    calibrationNow++;
+    for (var j = 0; j < 3; j++) capacityCalibration.Observe(false, 1, 2, i, 100);
+}
+Check(capacityCalibration.Weight(false, 1, 2, 1) == 0 &&
+    capacityCalibration.Weight(false, 1, 2, 2) == 100 &&
+    capacityCalibration.Weight(false, 1, 2, 1025) == 100, "Calibration evicts oldest at capacity");
+
 var budget = new HealingBudget();
 Check(budget.Apply(1, 500, 1000, 300) == 0, "First heal fits missing HP");
 Check(budget.Apply(1, 500, 1000, 300) == 100, "Second heal shares remaining HP");
