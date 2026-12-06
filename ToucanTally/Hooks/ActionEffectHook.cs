@@ -118,7 +118,11 @@ internal sealed unsafe class ActionEffectHook : IDisposable
         // Who used the action: you, your pet or summon, or someone else.
         var localPlayerId = Plugin.ObjectTable.LocalPlayer?.EntityId ?? 0;
         var casterIsYou = localPlayerId != 0 && casterEntityId == localPlayerId;
-        var casterIsYours = casterIsYou || (caster != null && Actors.RelationOf((BattleChara*)caster) == Relation.YourPet);
+        var casterIsYours = casterIsYou || (caster != null
+            ? Actors.RelationOf((BattleChara*)caster) == Relation.YourPet
+            : Plugin.ObjectTable.SearchByEntityId(casterEntityId) is IBattleChara knownCaster
+                ? Actors.RelationOf((BattleChara*)knownCaster.Address) == Relation.YourPet
+                : Plugin.ObjectTable.SearchByEntityId(casterEntityId) == null && Actors.WasOwned(casterEntityId, localPlayerId));
 
         // Your own abilities (oGCDs) are announced here, the moment the server confirms them.
         var isAction = (ActionType)header->ActionType == ActionType.Action;
