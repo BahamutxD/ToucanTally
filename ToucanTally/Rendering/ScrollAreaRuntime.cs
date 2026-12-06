@@ -418,12 +418,7 @@ internal sealed class ScrollAreaRuntime
             {
                 var iconMin = new Vector2(iconX + i * (iconSize + IconGap), top);
                 var tint = ImGui.ColorConvertFloat4ToU32(new Vector4(1, 1, 1, alpha * area.IconAlpha));
-                // Status textures have a smaller silhouette than action textures.
-                // Magnify their central artwork inside the existing icon slot,
-                // without changing text spacing or the size of action icons.
-                var inset = iconId >= 200000 && iconId < 300000 ? 0.10f : 0f;
-                drawList.AddImage(wrap.Handle, iconMin, iconMin + new Vector2(iconSize, iconSize),
-                    new Vector2(inset), new Vector2(1f - inset), tint);
+                drawList.AddImage(wrap.Handle, iconMin, iconMin + new Vector2(iconSize, iconSize), Vector2.Zero, Vector2.One, tint);
             }
         }
 

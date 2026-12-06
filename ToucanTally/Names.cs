@@ -217,6 +217,15 @@ internal sealed class Names
     {
         if (procIcons.TryGetValue(statusId, out var cached)) return cached;
         var name = periodicStatuses?.GetRowOrDefault(statusId)?.Name.ExtractText() ?? string.Empty;
+        // Dualcast is a passive trait, not a castable action.
+        if (name == "Dualcast")
+        {
+            var traits = Plugin.DataManager.GetExcelSheet<Trait>(ClientLanguage.English);
+            if (traits != null)
+                foreach (var trait in traits)
+                    if (trait.Name.ExtractText() == "Dualcast" && trait.Icon != 0 && !PlaceholderIcons.Contains(trait.Icon))
+                        return procIcons[statusId] = trait.Icon;
+        }
         // Follow-up actions can have no job level in the sheet. Use known action rows first.
         var explicitAction = name switch
         {
