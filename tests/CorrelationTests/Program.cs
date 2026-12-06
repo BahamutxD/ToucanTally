@@ -229,10 +229,35 @@ ownershipCapacity.Remember(256, 20, 200);
 Check(ownershipCapacity.WasOwned(1, 10, 200) && ownershipCapacity.WasOwned(256, 20, 200), "Existing ownership update at capacity preserves other entries");
 Check(!ownershipCapacity.WasOwned(256, 10, 200), "Ownership replacement changes owner");
 ownershipCapacity.Remember(257, 30, 200);
-Check(!ownershipCapacity.WasOwned(1, 10, 200) && ownershipCapacity.WasOwned(257, 30, 5200), "New entity at capacity clears cache and exact lifetime remains valid");
+Check(ownershipCapacity.WasOwned(257, 30, 5200), "New entity at capacity is stored and exact lifetime remains valid");
+Check(!ownershipCapacity.WasOwned(1, 10, 200), "New entity at capacity evicts the oldest entry");
+Check(ownershipCapacity.WasOwned(2, 10, 200) && ownershipCapacity.WasOwned(255, 10, 200) && ownershipCapacity.WasOwned(256, 20, 200), "New entity at capacity keeps other live entries");
 Check(!ownershipCapacity.WasOwned(257, 30, 5201), "Ownership expires after lifetime");
 ownershipCapacity.Remember(258, 30, 200);
 Check(!ownershipCapacity.WasOwned(258, 30, 199) && !ownershipCapacity.WasOwned(258, 30, 200), "Backward clock invalidates ownership");
+
+// Eviction prefers expired entries, then the oldest live entry, and never exceeds capacity.
+var evictOldest = new OwnershipMemory();
+for (uint entity = 1; entity <= 256; entity++) evictOldest.Remember(entity, 10, 1000 + entity);
+evictOldest.Remember(500, 10, 1300);
+Check(!evictOldest.WasOwned(1, 10, 1300) && evictOldest.WasOwned(2, 10, 1300) && evictOldest.WasOwned(500, 10, 1300), "Eviction removes exactly the oldest live entry");
+evictOldest.Remember(1, 10, 1301);
+Check(!evictOldest.WasOwned(2, 10, 1301) && evictOldest.WasOwned(1, 10, 1301) && evictOldest.WasOwned(3, 10, 1301), "Oldest entry follows updates");
+var evictExpired = new OwnershipMemory();
+for (uint entity = 1; entity <= 256; entity++) evictExpired.Remember(entity, 10, entity <= 100 ? 0 : 9000);
+evictExpired.Remember(500, 10, 9001);
+Check(evictExpired.WasOwned(101, 10, 9001) && evictExpired.WasOwned(256, 10, 9001) && evictExpired.WasOwned(500, 10, 9001), "Eviction keeps live entries when expired ones exist");
+Check(!evictExpired.WasOwned(1, 10, 9001) && !evictExpired.WasOwned(100, 10, 9001), "Eviction drops expired entries");
+var evictBackward = new OwnershipMemory();
+for (uint entity = 1; entity <= 255; entity++) evictBackward.Remember(entity, 10, 100);
+evictBackward.Remember(256, 10, 5000);
+evictBackward.Remember(500, 10, 50);
+Check(evictBackward.WasOwned(500, 10, 50) && !evictBackward.WasOwned(1, 10, 50), "Entries from a later clock are dropped at capacity");
+var evictLoop = new OwnershipMemory();
+for (uint entity = 1; entity <= 5000; entity++) evictLoop.Remember(entity, 10, 100 + entity);
+var liveCount = 0;
+for (uint entity = 1; entity <= 5000; entity++) if (evictLoop.WasOwned(entity, 10, 5100)) liveCount++;
+Check(liveCount == 256 && evictLoop.WasOwned(5000, 10, 5100) && !evictLoop.WasOwned(4744, 10, 5100) && evictLoop.WasOwned(4745, 10, 5100), "Sustained inserts keep the newest 256 entries");
 
  
 // Compare the allocation-reduced formatter against the original implementation.
