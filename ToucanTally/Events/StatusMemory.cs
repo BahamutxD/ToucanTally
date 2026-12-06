@@ -48,21 +48,42 @@ internal sealed class StatusMemory
         return action;
     }
 
+    private readonly List<uint> expiredTargets = new();
     private long lastCleanup;
+
+    private void CleanupMap(Dictionary<uint, List<Entry>> map, long now)
+    {
+        expiredTargets.Clear();
+        foreach (var pair in map)
+        {
+            RemoveExpired(pair.Value, now);
+            if (pair.Value.Count == 0) expiredTargets.Add(pair.Key);
+        }
+        foreach (var key in expiredTargets) map.Remove(key);
+        expiredTargets.Clear();
+    }
+
+    private static void RemoveExpired(List<Entry> list, long now, uint? replacedStatus = null)
+    {
+        // Compact in place, preserving the order of surviving statuses.
+        var write = 0;
+        for (var read = 0; read < list.Count; read++)
+        {
+            var entry = list[read];
+            if (entry.StatusId == replacedStatus || now - entry.LastSeen > ForgetMs) continue;
+            if (write != read) list[write] = entry;
+            write++;
+        }
+        if (write < list.Count) list.RemoveRange(write, list.Count - write);
+    }
     private void Cleanup()
     {
         var now = Environment.TickCount64;
         if (now - lastCleanup < 30000) return;
         lastCleanup = now;
-        foreach (var map in new[] { dots, hots })
-        {
-            foreach (var key in new List<uint>(map.Keys))
-            {
-                map[key].RemoveAll(e => now - e.LastSeen > ForgetMs);
-                if (map[key].Count == 0) map.Remove(key);
-            }
-        }
-        onPlayer.RemoveAll(e => now - e.LastSeen > ForgetMs);
+        CleanupMap(dots, now);
+        CleanupMap(hots, now);
+        RemoveExpired(onPlayer, now);
     }
 
     public void RememberDot(uint targetId, uint statusId, uint actionId) => Remember(ListFor(dots, targetId), statusId, actionId);
@@ -93,8 +114,13 @@ internal sealed class StatusMemory
     public uint DotAction(uint targetId, uint statusId)
     {
         if (statusId == 0 || !dots.TryGetValue(targetId, out var list)) return 0;
-        var entry = list.FindLast(e => e.StatusId == statusId && Environment.TickCount64 - e.LastSeen <= ForgetMs);
-        return entry?.ActionId ?? 0;
+        var now = Environment.TickCount64;
+        for (var i = list.Count - 1; i >= 0; i--)
+        {
+            var entry = list[i];
+            if (entry.StatusId == statusId && now - entry.LastSeen <= ForgetMs) return entry.ActionId;
+        }
+        return 0;
     }
 
     public string Describe(uint targetId)
@@ -119,7 +145,7 @@ internal sealed class StatusMemory
     private static void Remember(List<Entry> list, uint statusId, uint actionId)
     {
         var now = Environment.TickCount64;
-        list.RemoveAll(e => e.StatusId == statusId || now - e.LastSeen > ForgetMs);
+        RemoveExpired(list, now, statusId);
         list.Add(new Entry { StatusId = statusId, ActionId = actionId, LastSeen = now });
         while (list.Count > MaxPerList)
         {
