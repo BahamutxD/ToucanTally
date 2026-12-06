@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../ToucanTally/Events/HealMemory.cs" Link="HealMemory.cs" />
+    <Compile Include="../../ToucanTally/Events/TickMemory.cs" Link="TickMemory.cs" />
+    <Compile Include="../../ToucanTally/Events/PeriodicCalibration.cs" Link="PeriodicCalibration.cs" />
+  </ItemGroup>
+</Project>

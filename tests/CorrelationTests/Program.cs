@@ -1,0 +1,34 @@
+using System;
+using ToucanTally.Events;
+
+static void Check(bool condition, string message)
+{
+    if (!condition) throw new Exception(message);
+}
+
+var heals = new HealMemory();
+heals.Remember(1, 2, 10, 100, 20, true);
+heals.Remember(3, 2, 11, 100, 0, false);
+Check(!heals.TryTake(0, 2, 0, 100, out _), "Ambiguous unnamed heal must not match");
+Check(heals.TryTake(1, 2, 10, 100, out var heal) && heal.Overheal == 20 && heal.FromPlayer, "Named heal must preserve attribution");
+Check(heals.TryTake(0, 2, 0, 100, out heal) && heal.Action == 11, "Remaining unique heal must match");
+Check(!heals.HasMatch(0, 2, 100), "Consumed heals must not remain");
+
+var ticks = new TickMemory();
+ticks.Remember(TickKind.Dot, 2, 100, 0, 0, (1, 2, 10, 0.25, null));
+ticks.Remember(TickKind.Dot, 2, 100, 3, 11);
+Check(!ticks.HasMatch(TickKind.Hot, 2, 100), "Tick kinds must remain separate");
+Check(ticks.TryTake(TickKind.Dot, 2, 100, out var source, out var status, out var share)
+    && source == 0 && status == 0 && share.HasValue && share.Value.Fraction == 0.25, "Unknown source and snapshot must survive");
+Check(ticks.TryTake(TickKind.Dot, 2, 100, out source, out status) && source == 3 && status == 11, "Equal ticks must retain FIFO order");
+Check(!ticks.HasMatch(TickKind.Dot, 2, 100), "Consumed ticks must not remain");
+
+var calibration = new PeriodicCalibration();
+calibration.Observe(false, 1, 2, 10, 100);
+calibration.Observe(false, 1, 2, 10, 200);
+Check(calibration.Weight(false, 1, 2, 10) == 0, "Insufficient samples must not be used");
+calibration.Observe(false, 1, 2, 10, 300);
+Check(calibration.Weight(false, 1, 2, 10) == 200, "Three samples must yield mean");
+Check(calibration.Weight(true, 1, 2, 10) == 0 && calibration.Weight(false, 3, 2, 10) == 0
+    && calibration.Weight(false, 1, 3, 10) == 0 && calibration.Weight(false, 1, 2, 11) == 0, "Calibration keys must remain isolated");
+Console.WriteLine("Correlation regression tests passed.");

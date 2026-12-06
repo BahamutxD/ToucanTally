@@ -19,6 +19,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Run correlation regression tests
+        run: dotnet run --project tests/CorrelationTests/CorrelationTests.csproj -c Release
       - name: Fetch Dalamud SDK files
         shell: pwsh
         run: |
