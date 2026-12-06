@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.GameFonts;
@@ -285,25 +284,40 @@ internal sealed class ScrollAreaRuntime
         var h = MathF.Min(height, RowsHeight(content, baseSize));
         var gap = baseSize * Gap;
         var start = up ? MathF.Max(0f, height - h) : 0f;
-        var active = own.Lines.Concat(other.Lines).Where(l => l.Height > 0f).ToArray();
-        var preferred = stack.Valid && active.Length > 0 ? (up ? stack.LastY - h - gap : stack.LastY + stack.LastHeight + gap) : start;
+        var preferred = stack.Valid && (HasStackedLines(own) || HasStackedLines(other))
+            ? (up ? stack.LastY - h - gap : stack.LastY + stack.LastHeight + gap) : start;
         bool Free(float y) => y >= 0f && y + h <= height &&
-            !active.Any(l => Covers(l, y, h, gap));
+            !Overlaps(own, y, h, gap) && !Overlaps(other, y, h, gap);
         // Slots are measured using the incoming line's resting height and normal spacing.
         // Reserve a contiguous clear run from the starting edge before restarting there.
         var margin = Math.Clamp(area.StaticFreeSlotMargin, 0, 20);
         var required = h + margin * (h + gap);
         var runStart = up ? height - required : 0f;
         var restart = area.PreferFirstStaticSlot && required <= height &&
-            !active.Any(l => Covers(l, runStart, required, gap));
+            !Overlaps(own, runStart, required, gap) && !Overlaps(other, runStart, required, gap);
         var y = restart ? start : preferred;
         if (!Free(y))
         {
-            var candidates = active.Select(l => up ? l.StackY - h - gap : l.StackY + l.Height + gap)
-                .Append(start).Append(0f).Append(MathF.Max(0f, height - h))
-                .Where(Free);
-            var free = up ? candidates.OrderByDescending(v => v) : candidates.OrderBy(v => v);
-            y = free.DefaultIfEmpty(float.NaN).First();
+            var best = float.NaN;
+            ConsiderLines(own);
+            ConsiderLines(other);
+            Consider(start);
+            Consider(0f);
+            Consider(MathF.Max(0f, height - h));
+            y = best;
+
+            void ConsiderLines(Stream stream)
+            {
+                foreach (var line in stream.Lines)
+                    if (line.Height > 0f)
+                        Consider(up ? line.StackY - h - gap : line.StackY + line.Height + gap);
+            }
+
+            void Consider(float candidate)
+            {
+                if (Free(candidate) && (float.IsNaN(best) || (up ? candidate > best : candidate < best)))
+                    best = candidate;
+            }
             if (float.IsNaN(y))
             {
                 // No free position remains: leave existing text alone and wait for a slot.
@@ -315,6 +329,20 @@ internal sealed class ScrollAreaRuntime
         stack.LastY = y;
         stack.LastHeight = h;
         return y;
+    }
+
+    private static bool HasStackedLines(Stream stream)
+    {
+        foreach (var line in stream.Lines)
+            if (line.Height > 0f) return true;
+        return false;
+    }
+
+    private static bool Overlaps(Stream stream, float y, float h, float gap)
+    {
+        foreach (var line in stream.Lines)
+            if (line.Height > 0f && Covers(line, y, h, gap)) return true;
+        return false;
     }
 
     private static bool Covers(Line line, float y, float h, float gap)
