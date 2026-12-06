@@ -187,7 +187,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
             }
         }
 
-        var healingBudget = new ToucanTally.Events.HealingBudget();
+        ToucanTally.Events.HealingBudget? healingBudget = null;
         for (var i = 0; i < targetCount; i++)
         {
             var targetId = targetEntityIds[i].ObjectId;
@@ -205,7 +205,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                     (EffectType)effect.Type is (EffectType.Heal or EffectType.Damage or EffectType.BlockedDamage or EffectType.ParriedDamage);
                 var recipient = onCaster ? casterEntityId : targetId;
                 var recipientActor = onCaster ? Plugin.ObjectTable.SearchByEntityId(casterEntityId) as IBattleChara : target;
-                Track(effect, header->ActionId, recipient, recipientActor, casterEntityId, localPlayerId, casterIsYours, actionDealtDamage, healCount > 0, healingBudget);
+                Track(effect, header->ActionId, recipient, recipientActor, casterEntityId, localPlayerId, casterIsYours, actionDealtDamage, healCount > 0, ref healingBudget);
             }
 
             LogTarget(i, targetId, effects[i]);
@@ -250,7 +250,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
     /// Takes notes from one effect: which status was put on whom (to name DoT and HoT ticks later), how much of a
     /// heal was overheal (the target's HP is still pre-heal at this point), and whether a hit was a killing blow.
     /// </summary>
-    private void Track(Effect effect, uint actionId, uint targetId, IBattleChara? target, uint casterId, uint localPlayerId, bool fromPlayer, bool actionDealtDamage, bool hasHeal, ToucanTally.Events.HealingBudget healingBudget)
+    private void Track(Effect effect, uint actionId, uint targetId, IBattleChara? target, uint casterId, uint localPlayerId, bool fromPlayer, bool actionDealtDamage, bool hasHeal, ref ToucanTally.Events.HealingBudget? healingBudget)
     {
         switch ((EffectType)effect.Type)
         {
@@ -310,7 +310,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                 if (target != null && (fromPlayer || targetId == localPlayerId))
                 {
                     var amount = Effects.Amount(effect);
-                    var overheal = healingBudget.Apply(targetId, target.CurrentHp, target.MaxHp, amount);
+                    var overheal = ToucanTally.Events.HealingBudget.ApplyLazy(ref healingBudget, targetId, target.CurrentHp, target.MaxHp, amount);
                     plugin.HealMemory.Remember(casterId, targetId, actionId, amount, overheal, fromPlayer);
                 }
 

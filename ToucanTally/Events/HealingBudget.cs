@@ -8,6 +8,10 @@ internal sealed class HealingBudget
 {
     private readonly Dictionary<uint, uint> remaining = new();
 
+    // Allocate only when a tracked heal actually needs a packet budget.
+    public static uint ApplyLazy(ref HealingBudget? budget, uint target, uint current, uint maximum, uint amount)
+        => (budget ??= new HealingBudget()).Apply(target, current, maximum, amount);
+
     public uint Apply(uint target, uint current, uint maximum, uint amount)
     {
         ref var missing = ref CollectionsMarshal.GetValueRefOrAddDefault(remaining, target, out var exists);

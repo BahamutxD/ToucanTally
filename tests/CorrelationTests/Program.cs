@@ -114,6 +114,15 @@ Check(capacityCalibration.Weight(false, 1, 2, 1) == 0 &&
     capacityCalibration.Weight(false, 1, 2, 2) == 100 &&
     capacityCalibration.Weight(false, 1, 2, 1025) == 100, "Calibration evicts oldest at capacity");
 
+HealingBudget? lazyBudget = null;
+Check(HealingBudget.ApplyLazy(ref lazyBudget, 1, 500, 1000, 300) == 0 && lazyBudget != null, "First tracked heal initializes packet budget");
+var originalBudget = lazyBudget;
+Check(HealingBudget.ApplyLazy(ref lazyBudget, 1, 500, 1000, 300) == 100 && ReferenceEquals(originalBudget, lazyBudget), "Lazy budget preserves cumulative overheal");
+Check(HealingBudget.ApplyLazy(ref lazyBudget, 2, 500, 1000, 300) == 0, "Lazy budget isolates targets");
+lazyBudget = null;
+Check(HealingBudget.ApplyLazy(ref lazyBudget, 1, 500, 1000, 0) == 0, "Zero heal initializes lazy budget");
+Check(HealingBudget.ApplyLazy(ref lazyBudget, 1, 0, 1000, 600) == 100, "New packet budget preserves initial HP even after zero heal");
+
 var budget = new HealingBudget();
 Check(budget.Apply(1, 500, 1000, 300) == 0, "First heal fits missing HP");
 Check(budget.Apply(1, 500, 1000, 300) == 100, "Second heal shares remaining HP");
