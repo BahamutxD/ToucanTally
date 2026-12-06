@@ -1,31 +1,26 @@
+using System;
 using System.Globalization;
 
 namespace ToucanTally.Formatting;
 
-/// <summary>
-/// This class is responsible for making numbers pretty,
-/// or ugly when someone wants to abbreviate them with k/m.
-/// </summary>
 internal static class NumberFormatter
 {
-    public static string Format(uint amount, NumberFormat format)
+    public static string Format(uint amount, NumberFormat format, string prefix = "", string suffix = "")
     {
+        Span<char> buffer = stackalloc char[32];
+        int written;
         if (format == NumberFormat.Full || amount < 1000)
         {
-            return amount.ToString("N0", CultureInfo.InvariantCulture);
+            if (!amount.TryFormat(buffer, out written, "N0", CultureInfo.InvariantCulture))
+                throw new InvalidOperationException("Number buffer too small.");
         }
-
-        if (amount < 1_000_000)
+        else
         {
-            return Short(amount / 1000f, "k");
+            var value = amount < 1_000_000 ? amount / 1000f : amount / 1_000_000f;
+            if (!value.TryFormat(buffer, out written, value < 10 ? "F1" : "F0", CultureInfo.InvariantCulture))
+                throw new InvalidOperationException("Number buffer too small.");
+            buffer[written++] = amount < 1_000_000 ? 'k' : 'm';
         }
-
-        return Short(amount / 1_000_000f, "m");
-    }
-
-    private static string Short(float value, string suffix)
-    {
-        var digits = value < 10 ? 1 : 0;
-        return value.ToString($"F{digits}", CultureInfo.InvariantCulture) + suffix;
+        return string.Concat(prefix.AsSpan(), buffer[..written], suffix.AsSpan());
     }
 }

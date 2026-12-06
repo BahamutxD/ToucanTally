@@ -66,12 +66,15 @@ internal sealed class EventLog
             return true;
         }
 
-        foreach (var term in filter.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        var remaining = filter.AsSpan();
+        while (!remaining.IsEmpty)
         {
-            if (line.Contains(term, StringComparison.OrdinalIgnoreCase))
-            {
+            var separator = remaining.IndexOf(';');
+            var term = (separator < 0 ? remaining : remaining[..separator]).Trim();
+            if (!term.IsEmpty && line.AsSpan().Contains(term, StringComparison.OrdinalIgnoreCase))
                 return true;
-            }
+            if (separator < 0) break;
+            remaining = remaining[(separator + 1)..];
         }
 
         return false;

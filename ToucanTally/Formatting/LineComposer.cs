@@ -73,7 +73,7 @@ internal static class LineComposer
                 _ => string.Empty,
             };
             if (isShield) segments.Add(new Segment("[", color));
-            segments.Add(new Segment(sign + NumberFormatter.Format(combatEvent.Amount, configuration.Numbers) + mark, isShield ? shieldGreen : modifierColor));
+            segments.Add(new Segment(NumberFormatter.Format(combatEvent.Amount, configuration.Numbers, sign, mark), isShield ? shieldGreen : modifierColor));
             if (isShield) segments.Add(new Segment("]", color));
         }
 
@@ -103,7 +103,7 @@ internal static class LineComposer
 
         if (combatEvent.Overheal > 0 && configuration.ShowOverhealAmount)
         {
-            segments.Add(new Segment($" ({NumberFormatter.Format(combatEvent.Overheal, configuration.Numbers)} over)", color));
+            segments.Add(new Segment(NumberFormatter.Format(combatEvent.Overheal, configuration.Numbers, " (", " over)"), color));
         }
 
         if (combatEvent.Hits > 1)

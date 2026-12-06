@@ -63,11 +63,7 @@ public enum BuffIconPreference
     OriginalStatus,
 }
 
-public enum NumberFormat
-{
-    Full,
-    Short,
-}
+
 
 /// <summary>
 /// A font choice: one of the game's own fonts, or (when CustomFont is a path to a .ttf/.otf file) that font file

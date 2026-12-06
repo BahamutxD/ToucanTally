@@ -211,7 +211,7 @@ aggregator.Add(Shield(2), 0, output, true);
 aggregator.Add(Shield(5), 0, output, true);
 Check(output.Count == 1 && output[0].SourceId == 1 && output[0].TargetId == 0 && output[0].ActionId == 3 && output[0].ExecutionId == 4, "Merged metadata retains only common identifiers");
 Check(output[0].PureShield && output[0].ShieldAmount == 200, "Pure shield aggregation preserves type and amount");
-Console.WriteLine("Correlation regression tests passed.");
+
 
 // Ownership cache capacity and timestamp boundaries.
 var ownershipCapacity = new OwnershipMemory();
@@ -224,3 +224,45 @@ Check(!ownershipCapacity.WasOwned(1, 10, 200) && ownershipCapacity.WasOwned(257,
 Check(!ownershipCapacity.WasOwned(257, 30, 5201), "Ownership expires after lifetime");
 ownershipCapacity.Remember(258, 30, 200);
 Check(!ownershipCapacity.WasOwned(258, 30, 199) && !ownershipCapacity.WasOwned(258, 30, 200), "Backward clock invalidates ownership");
+
+ 
+// Compare the allocation-reduced formatter against the original implementation.
+string OriginalNumber(uint amount, ToucanTally.NumberFormat format)
+{
+    if (format == ToucanTally.NumberFormat.Full || amount < 1000)
+        return amount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+    var value = amount < 1_000_000 ? amount / 1000f : amount / 1_000_000f;
+    return value.ToString(value < 10 ? "F1" : "F0", System.Globalization.CultureInfo.InvariantCulture)
+        + (amount < 1_000_000 ? "k" : "m");
+}
+var numbers = new uint[] { 0, 1, 999, 1000, 1050, 9949, 9950, 9999, 10000, 999999, 1000000, 9999999, 10000000, uint.MaxValue };
+var random = new Random(12345);
+foreach (var format in new[] { ToucanTally.NumberFormat.Full, ToucanTally.NumberFormat.Short })
+{
+    foreach (var amount in numbers)
+        Check(ToucanTally.Formatting.NumberFormatter.Format(amount, format, "+", "!") == "+" + OriginalNumber(amount, format) + "!", "Number formatting boundary");
+    for (var i = 0; i < 10000; i++)
+    {
+        var amount = (uint)random.NextInt64(0, (long)uint.MaxValue + 1);
+        Check(ToucanTally.Formatting.NumberFormatter.Format(amount, format) == OriginalNumber(amount, format), "Number formatting parity");
+    }
+}
+Console.WriteLine("Correlation and formatting regression tests passed.");
+if (Array.IndexOf(args, "--benchmark") >= 0)
+{
+    void Measure(string name, Func<uint, string> format)
+    {
+        const int iterations = 200000;
+        for (var i = 0; i < 10000; i++) _ = format(numbers[i % numbers.Length]);
+        var watch = new System.Diagnostics.Stopwatch();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        watch.Start();
+        var checksum = 0L;
+        for (var i = 0; i < iterations; i++) checksum += format(numbers[i % numbers.Length]).Length;
+        watch.Stop();
+        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Console.WriteLine($"{name}: {watch.Elapsed.TotalMilliseconds:F2} ms, {bytes / (double)iterations:F2} bytes/op, checksum {checksum}");
+    }
+    Measure("Original decorated short", amount => "+" + OriginalNumber(amount, ToucanTally.NumberFormat.Short) + "!");
+    Measure("Optimized decorated short", amount => ToucanTally.Formatting.NumberFormatter.Format(amount, ToucanTally.NumberFormat.Short, "+", "!"));
+}
