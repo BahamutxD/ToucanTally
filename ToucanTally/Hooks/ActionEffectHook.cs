@@ -139,7 +139,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
 
         // Record each execution before the original handler emits screen-log events.
         var castId = plugin.EventBuilder.Casts.NextId();
-        int damageCount = 0, healCount = 0;
+        int damageCount = 0, healCount = 0, incomingHealCount = 0, outgoingHealCount = 0;
         for (var i = 0; i < targetCount; i++)
         {
             foreach (var effect in effects[i].Effects)
@@ -149,7 +149,15 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                 if (casterIsYours && recipient != localPlayerId &&
                     (EffectType)effect.Type is (EffectType.Damage or EffectType.BlockedDamage or EffectType.ParriedDamage) &&
                     Effects.Amount(effect) > 0) damageCount++;
-                if ((EffectType)effect.Type == EffectType.Heal) healCount++;
+                if ((EffectType)effect.Type == EffectType.Heal)
+                {
+                    healCount++;
+                    if (Effects.Amount(effect) > 0)
+                    {
+                        if (recipient == localPlayerId) incomingHealCount++;
+                        else if (casterIsYours) outgoingHealCount++;
+                    }
+                }
             }
         }
         for (var i = 0; i < targetCount; i++)
@@ -160,7 +168,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                 if (!healing && (EffectType)effect.Type is not (EffectType.Damage or EffectType.BlockedDamage or EffectType.ParriedDamage)) continue;
                 var recipient = (effect.Param4 & 0x80) != 0 ? casterEntityId : targetEntityIds[i].ObjectId;
                 if (!casterIsYours && recipient != localPlayerId) continue;
-                plugin.EventBuilder.Casts.Remember(castId, casterEntityId, recipient, header->ActionId, Effects.Amount(effect), healing, healing ? healCount : damageCount);
+                plugin.EventBuilder.Casts.Remember(castId, casterEntityId, recipient, header->ActionId, Effects.Amount(effect), healing, healing ? (recipient == localPlayerId ? incomingHealCount : outgoingHealCount) : damageCount);
             }
         }
 
