@@ -11,5 +11,9 @@
     <Compile Include="../../ToucanTally/Events/HealingBudget.cs" Link="HealingBudget.cs" />
     <Compile Include="../../ToucanTally/Events/BarrierDescription.cs" Link="BarrierDescription.cs" />
     <Compile Include="../../ToucanTally/Events/OwnershipMemory.cs" Link="OwnershipMemory.cs" />
+    <Compile Include="../../ToucanTally/Events/Aggregator.cs" Link="Aggregator.cs" />
+    <Compile Include="../../ToucanTally/Events/CombatEvent.cs" Link="CombatEvent.cs" />
+    <Compile Include="../../ToucanTally/Events/EventCategory.cs" Link="EventCategory.cs" />
+    <Compile Include="../../ToucanTally/Events/CastMemory.cs" Link="CastMemory.cs" />
   </ItemGroup>
 </Project>
