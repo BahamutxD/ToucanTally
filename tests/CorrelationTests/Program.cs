@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using ToucanTally.Events;
+using ToucanTally.Rendering;
 
 static void Check(bool condition, string message)
 {
@@ -307,6 +309,58 @@ foreach (var format in new[] { ToucanTally.NumberFormat.Full, ToucanTally.Number
     Check(!CasterOwnership.IsYours(false, true, false, CasterLookupState.Missing, true, Counting, 7, 1) && fallbackCalls == 2, "Native caster pointer takes precedence over lookups");
     Check(CasterOwnership.IsYours(true, false, false, CasterLookupState.NonBattle, false, Counting, 7, 1) && fallbackCalls == 2, "Local player is always yours");
 }
+// Text run splitting must match the original list-and-substring implementation.
+{
+    static List<(string Text, bool IsFallback, float X)> OriginalSplit(string text, FakeGlyphs source)
+    {
+        var runs = new List<(string, bool, float)>(4);
+        var x = 0f;
+        var start = 0;
+        if (text.Length == 0) return runs;
+        var isFallback = source.UsesFallback(text[0]);
+        var width = source.Advance(isFallback, text[0]);
+        for (var i = 1; i < text.Length; i++)
+        {
+            var nextFallback = source.UsesFallback(text[i]);
+            if (nextFallback != isFallback)
+            {
+                runs.Add((text[start..i], isFallback, x));
+                x += width;
+                start = i;
+                isFallback = nextFallback;
+                width = 0f;
+            }
+            width += source.Advance(isFallback, text[i]);
+        }
+        runs.Add((text[start..], isFallback, x));
+        return runs;
+    }
+    var glyphs = new FakeGlyphs();
+    var alphabet = "abcxyzXYZ0123 !?\u03b2\u03b3\u65e5\u672c\u8a9e\u3042";
+    var splitRandom = new Random(4242);
+    var splitBuffer = new TextRun[256];
+    for (var round = 0; round < 5000; round++)
+    {
+        var length = splitRandom.Next(0, 60);
+        var chars = new char[length];
+        for (var i = 0; i < length; i++) chars[i] = alphabet[splitRandom.Next(alphabet.Length)];
+        var text = new string(chars);
+        var expected = OriginalSplit(text, glyphs);
+        var count = TextRunSplitter.Split(text, splitBuffer, glyphs);
+        var same = count == expected.Count;
+        for (var i = 0; same && i < count; i++)
+            same = text.Substring(splitBuffer[i].Start, splitBuffer[i].Length) == expected[i].Text
+                && splitBuffer[i].IsFallback == expected[i].IsFallback && splitBuffer[i].X == expected[i].X;
+        Check(same, "Text run split parity");
+    }
+    var mixed = new TextRun[8];
+    Check(TextRunSplitter.Split("", mixed, glyphs) == 0, "Empty text has no runs");
+    Check(TextRunSplitter.Split("abc", mixed, glyphs) == 1 && mixed[0] is { Start: 0, Length: 3, IsFallback: false, X: 0f }, "Primary-only text is one run");
+    Check(TextRunSplitter.Split("\u03b2\u03b3", mixed, glyphs) == 1 && mixed[0].IsFallback, "Fallback-only text is one run");
+    Check(TextRunSplitter.Split("a\u03b2a", mixed, glyphs) == 3 && mixed[1] is { Start: 1, Length: 1, IsFallback: true } && mixed[1].X == glyphs.Advance(false, 'a') && mixed[2].X == glyphs.Advance(false, 'a') + glyphs.Advance(true, '\u03b2'), "Alternating text offsets accumulate advances");
+    var worst = new TextRun[6];
+    Check(TextRunSplitter.Split("a\u03b2a\u03b2a\u03b2", worst, glyphs) == 6, "Worst case needs one run per character");
+}
 Console.WriteLine("Correlation and formatting regression tests passed.");
 if (Array.IndexOf(args, "--benchmark") >= 0)
 {
@@ -325,4 +379,11 @@ if (Array.IndexOf(args, "--benchmark") >= 0)
     }
     Measure("Original decorated short", amount => "+" + OriginalNumber(amount, ToucanTally.NumberFormat.Short) + "!");
     Measure("Optimized decorated short", amount => ToucanTally.Formatting.NumberFormatter.Format(amount, ToucanTally.NumberFormat.Short, "+", "!"));
+}
+
+// Deterministic stand-in for the primary and fallback fonts: Latin letters, digits and punctuation are primary.
+readonly struct FakeGlyphs : IGlyphSource
+{
+    public bool UsesFallback(char c) => c > 0x2FF;
+    public float Advance(bool fallback, char c) => fallback ? 1.5f + c % 7 * 0.25f : 0.5f + c % 5 * 0.125f;
 }

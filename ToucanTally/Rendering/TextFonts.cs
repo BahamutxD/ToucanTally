@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 
@@ -67,17 +66,27 @@ internal readonly struct TextFonts
             return;
         }
 
-        // Split once and reuse the pieces for all nine copies.
-        var runs = Split(text, size);
+        // Split once and reuse the pieces for all nine copies. The pieces are slices of the text, kept on the stack.
+        Span<TextRun> runs = text.Length <= StackRuns ? stackalloc TextRun[StackRuns] : new TextRun[text.Length];
+        var used = runs[..TextRunSplitter.Split(text, runs, new Glyphs(this, size))];
+        var baselineShift = BaselineShift(size);
         foreach (var offset in outlineOffsets)
         {
-            DrawRuns(drawList, runs, size, position + offset, outlineColor);
+            DrawRuns(drawList, text, used, size, baselineShift, position + offset, outlineColor);
         }
 
-        DrawRuns(drawList, runs, size, position, color);
+        DrawRuns(drawList, text, used, size, baselineShift, position, color);
     }
 
-    private readonly record struct Run(string Text, ImFontPtr Font, Vector2 Offset);
+    private const int StackRuns = 32;
+
+    /// <summary>Lets the splitter ask this font pair about characters and advances.</summary>
+    private readonly struct Glyphs(TextFonts fonts, float size) : IGlyphSource
+    {
+        public bool UsesFallback(char c) => fonts.UsesFallback(c);
+
+        public float Advance(bool fallback, char c) => TextFonts.Advance(fallback ? fonts.fallback : fonts.primary, c, size);
+    }
 
     private bool NeedsFallback(string text)
     {
@@ -102,44 +111,14 @@ internal readonly struct TextFonts
         return hasFallback && !char.IsControl(c) && primary.FindGlyphNoFallback(c) == null && fallback.FindGlyphNoFallback(c) != null;
     }
 
-    /// <summary>
-    /// Splits the text into pieces that each use one font. Axis pieces are moved so they share the primary font's
-    /// baseline; the two fonts have different ascents.
-    /// </summary>
-    private List<Run> Split(string text, float size)
-    {
-        var baselineShift = (primary.Ascent / primary.FontSize - fallback.Ascent / fallback.FontSize) * size;
-        var runs = new List<Run>(4);
-        var x = 0f;
-        var start = 0;
-        if (text.Length == 0) return runs;
-        var isFallback = UsesFallback(text[0]);
-        var font = isFallback ? fallback : primary;
-        var width = Advance(font, text[0], size);
-        for (var i = 1; i < text.Length; i++)
-        {
-            var nextFallback = UsesFallback(text[i]);
-            if (nextFallback != isFallback)
-            {
-                runs.Add(new Run(text[start..i], font, new Vector2(x, isFallback ? baselineShift : 0f)));
-                x += width;
-                start = i;
-                isFallback = nextFallback;
-                font = isFallback ? fallback : primary;
-                width = 0f;
-            }
-            width += Advance(font, text[i], size);
-        }
-        runs.Add(new Run(text[start..], font, new Vector2(x, isFallback ? baselineShift : 0f)));
+    /// <summary>Axis pieces are moved so they share the primary font's baseline; the two fonts have different ascents.</summary>
+    private float BaselineShift(float size) => (primary.Ascent / primary.FontSize - fallback.Ascent / fallback.FontSize) * size;
 
-        return runs;
-    }
-
-    private static void DrawRuns(ImDrawListPtr drawList, List<Run> runs, float size, Vector2 position, uint color)
+    private void DrawRuns(ImDrawListPtr drawList, string text, ReadOnlySpan<TextRun> runs, float size, float baselineShift, Vector2 position, uint color)
     {
         foreach (var run in runs)
         {
-            drawList.AddText(run.Font, size, position + run.Offset, color, run.Text);
+            drawList.AddText(run.IsFallback ? fallback : primary, size, position + new Vector2(run.X, run.IsFallback ? baselineShift : 0f), color, text.AsSpan(run.Start, run.Length));
         }
     }
 
