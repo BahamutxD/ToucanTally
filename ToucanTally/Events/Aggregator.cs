@@ -18,6 +18,11 @@ internal sealed class Aggregator
         public int Hits;
         public int Crits;
         public bool MixedActors;
+        public bool MixedSources;
+        public bool MixedTargets;
+        public bool MixedActions;
+        public bool MixedExecutions;
+        public bool AllPureShield = true;
         public float Age;
     }
 
@@ -52,6 +57,11 @@ internal sealed class Aggregator
             batch.MixedActors = true;
         }
 
+        batch.MixedSources |= combatEvent.SourceId != batch.First.SourceId;
+        batch.MixedTargets |= combatEvent.TargetId != batch.First.TargetId;
+        batch.MixedActions |= combatEvent.ActionId != batch.First.ActionId;
+        batch.MixedExecutions |= combatEvent.ExecutionId != batch.First.ExecutionId;
+        batch.AllPureShield &= combatEvent.PureShield;
         batch.Amount += combatEvent.Amount;
         batch.Overheal += combatEvent.Overheal;
         batch.ShieldAmount += combatEvent.ShieldAmount;
@@ -108,6 +118,11 @@ internal sealed class Aggregator
             Amount = batch.Amount,
             Overheal = batch.Overheal,
             ShieldAmount = batch.ShieldAmount,
+            PureShield = batch.AllPureShield,
+            SourceId = batch.MixedSources ? 0u : first.SourceId,
+            TargetId = batch.MixedTargets ? 0u : first.TargetId,
+            ActionId = batch.MixedActions ? 0u : first.ActionId,
+            ExecutionId = batch.MixedExecutions ? 0 : first.ExecutionId,
             IconId = first.IconId,
             PeriodicIcons = first.PeriodicIcons,
             Modifier = modifier,
