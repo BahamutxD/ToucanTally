@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Plugin.Services;
 
@@ -46,13 +47,8 @@ internal sealed class HpTracker : IDisposable
             return false;
         }
 
-        if (!samples.TryGetValue(entityId, out var sample))
-        {
-            sample = default;
-        }
-
+        ref var sample = ref CollectionsMarshal.GetValueRefOrAddDefault(samples, entityId, out _);
         sample.Asked = Environment.TickCount64;
-        samples[entityId] = sample;
         return sample.FullBefore;
     }
 
@@ -62,10 +58,11 @@ internal sealed class HpTracker : IDisposable
         {
             var now = Environment.TickCount64;
             var localId = Plugin.ObjectTable.LocalPlayer?.EntityId ?? 0;
-            if (localId != 0 && !samples.ContainsKey(localId))
+            if (localId != 0)
             {
-                samples[localId] = new Sample { Asked = now };
+                samples.TryAdd(localId, new Sample { Asked = now });
             }
+            if (samples.Count == 0) return;
 
             scratch.Clear();
             scratch.AddRange(samples.Keys);
@@ -85,7 +82,8 @@ internal sealed class HpTracker : IDisposable
 
                 var chara = Plugin.ObjectTable.SearchByEntityId(id) as IBattleChara;
                 sample.FullBefore = sample.FullNow;
-                sample.FullNow = chara != null && chara.MaxHp > 0 && chara.CurrentHp >= chara.MaxHp;
+                var maxHp = chara?.MaxHp ?? 0;
+                sample.FullNow = chara != null && maxHp > 0 && chara.CurrentHp >= maxHp;
                 samples[id] = sample;
             }
         }
