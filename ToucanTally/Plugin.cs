@@ -106,6 +106,7 @@ public sealed class Plugin : IDalamudPlugin
         EventBuilder = new EventBuilder(Names, StatusMemory, HealMemory, HpTracker, TickMemory)
         {
             Trace = message => EventLog.Add("Tick", message),
+            TraceEnabled = () => EventLog.Enabled,
         };
         EventBuilder.BuffIcons = () => Configuration.BuffIcons;
         Overlay = new Overlay(this);

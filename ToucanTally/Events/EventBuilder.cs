@@ -26,6 +26,14 @@ internal sealed unsafe class EventBuilder
     /// <summary>Optional debug output, set by the plugin so ticks that are dropped can be explained in the log.</summary>
     public System.Action<string>? Trace { get; set; }
 
+    /// <summary>
+    /// Tells whether <see cref="Trace"/> output is wanted right now. Trace messages are built from interpolated strings
+    /// that resolve names and describe memory, so they are only built when this says the log is on.
+    /// </summary>
+    public System.Func<bool>? TraceEnabled { get; set; }
+
+    private bool Tracing => Trace != null && (TraceEnabled == null || TraceEnabled());
+
     public EventBuilder(Names names, StatusMemory statuses, HealMemory heals, HpTracker hp, TickMemory ticks)
     {
         this.names = names;
@@ -58,7 +66,7 @@ internal sealed unsafe class EventBuilder
             && kind is FlyTextKind.AutoAttackOrDot or FlyTextKind.AutoAttackOrDotDh or FlyTextKind.AutoAttackOrDotCrit or FlyTextKind.AutoAttackOrDotCritDh
                 or FlyTextKind.Damage or FlyTextKind.DamageDh or FlyTextKind.DamageCrit or FlyTextKind.DamageCritDh)
         {
-            Trace?.Invoke($"Damage text on {Name(target)} with itself as the source, not treated as a DoT tick: kind={kind} option={option} actionKind={actionKind} action={names.ActionName(actionKind, actionId)}#{actionId} amount={value1}");
+            if (Tracing) Trace!($"Damage text on {Name(target)} with itself as the source, not treated as a DoT tick: kind={kind} option={option} actionKind={actionKind} action={names.ActionName(actionKind, actionId)}#{actionId} amount={value1}");
         }
 
         switch (kind)
@@ -191,7 +199,7 @@ internal sealed unsafe class EventBuilder
                 if (labels.Count > 0) label = string.Join(" + ", labels);
                 icons = resolved.ToArray();
             }
-            Trace?.Invoke($"DoT tick {amount} on {Name(target)} shown as {label} estimated={estimated} (message source {(foundSource ? (tickSource == 0 ? "unknown source" : tickSource.ToString("X")) : "no match")})");
+            if (Tracing) Trace!($"DoT tick {amount} on {Name(target)} shown as {label} estimated={estimated} (message source {(foundSource ? (tickSource == 0 ? "unknown source" : tickSource.ToString("X")) : "no match")})");
             return new CombatEvent
             {
                 Category = EventCategory.OutgoingDamage,
@@ -247,7 +255,7 @@ internal sealed unsafe class EventBuilder
     {
         var icon = names.PeriodicActionIcon(statusId);
         if (icon == 0 && actionId != 0) icon = names.ActionIcon(ActionType.Action, actionId);
-        Trace?.Invoke($"Periodic icon: status={names.Status(statusId)} action={actionId} resolvedIcon={icon} fallback={icon == 0}");
+        if (Tracing) Trace!($"Periodic icon: status={names.Status(statusId)} action={actionId} resolvedIcon={icon} fallback={icon == 0}");
         return icon != 0 ? icon : names.StatusIcon(statusId);
     }
 
@@ -268,7 +276,7 @@ internal sealed unsafe class EventBuilder
         var overheal = 0u;
         if (!hasAction && ticks.HasMatch(TickKind.Hot, targetId, healed) && heals.HasMatch(EntityId(source), targetId, healed))
         {
-            Trace?.Invoke($"Ambiguous unnamed heal {healed} on {Name(target)}: both direct and periodic candidates; attribution withheld");
+            if (Tracing) Trace!($"Ambiguous unnamed heal {healed} on {Name(target)}: both direct and periodic candidates; attribution withheld");
             return onPlayer ? new CombatEvent
             {
                 Category = EventCategory.IncomingHeal,
@@ -358,13 +366,13 @@ internal sealed unsafe class EventBuilder
         {
             // No known tick message matched: list the recent network messages that contain this amount, so the real
             // heal over time message can be found in the log.
-            Trace?.Invoke($"HoT tick {amount} on {Name(target)}: no tick message matched. Network messages with that amount: {ticks.FindRaw(amount)}");
+            if (Tracing) Trace!($"HoT tick {amount} on {Name(target)}: no tick message matched. Network messages with that amount: {ticks.FindRaw(amount)}");
         }
 
         if (onPlayer)
         {
             var (statusId, appliedBy) = namedStatus != 0 ? (namedStatus, 0u) : statuses.ActiveOnPlayer(LocalPlayerId(), known ? tickSource : 0);
-            Trace?.Invoke($"HoT tick {amount} on you: source {(known ? (tickSource == 0 ? "unknown source" : tickSource.ToString("X")) : "no match")}, status {(statusId == 0 ? "none found" : names.StatusName(statusId))}{(overheal > 0 ? ", you were at full HP" : string.Empty)}");
+            if (Tracing) Trace!($"HoT tick {amount} on you: source {(known ? (tickSource == 0 ? "unknown source" : tickSource.ToString("X")) : "no match")}, status {(statusId == 0 ? "none found" : names.StatusName(statusId))}{(overheal > 0 ? ", you were at full HP" : string.Empty)}");
             return new CombatEvent
             {
                 Category = EventCategory.IncomingHeal,
@@ -387,7 +395,7 @@ internal sealed unsafe class EventBuilder
             var estimatedAmount = (uint)(amount * share.Fraction);
             if (estimatedAmount == 0) return null;
             var estimatedOverheal = (uint)(overheal * share.Fraction);
-            Trace?.Invoke($"HoT tick {amount} on {Name(target)} estimated as {estimatedAmount} ({share.Own}/{share.Total} active HoTs)");
+            if (Tracing) Trace!($"HoT tick {amount} on {Name(target)} estimated as {estimatedAmount} ({share.Own}/{share.Total} active HoTs)");
             return new CombatEvent
             {
                 Category = EventCategory.OutgoingHeal,
@@ -406,17 +414,17 @@ internal sealed unsafe class EventBuilder
         // On someone else: only when it is one of your own heal-over-time effects.
         if (!known || !IsYours(tickSource))
         {
-            Trace?.Invoke($"HoT tick {amount} on {Name(target)} ignored: {(known ? (tickSource == 0 ? "unknown source" : $"source {tickSource:X} is not yours") : "no matching network event")}");
+            if (Tracing) Trace!($"HoT tick {amount} on {Name(target)} ignored: {(known ? (tickSource == 0 ? "unknown source" : $"source {tickSource:X} is not yours") : "no matching network event")}");
             return null;
         }
 
         var (hotId, hotAppliedBy) = namedStatus != 0 ? (namedStatus, 0u) : statuses.ActiveHot(targetId, tickSource);
         if (hotId == 0)
         {
-            Trace?.Invoke($"HoT tick {amount} on {Name(target)} unnamed, no unique HoT remembered ({statuses.Describe(targetId)}), message source {(known ? (tickSource == 0 ? "unknown source" : tickSource.ToString("X")) : "no match")}");
+            if (Tracing) Trace!($"HoT tick {amount} on {Name(target)} unnamed, no unique HoT remembered ({statuses.Describe(targetId)}), message source {(known ? (tickSource == 0 ? "unknown source" : tickSource.ToString("X")) : "no match")}");
         }
 
-        Trace?.Invoke($"HoT tick {amount} on {Name(target)} shown as {names.StatusName(hotId)}{(overheal > 0 ? " (full HP)" : string.Empty)}");
+        if (Tracing) Trace!($"HoT tick {amount} on {Name(target)} shown as {names.StatusName(hotId)}{(overheal > 0 ? " (full HP)" : string.Empty)}");
 
         return new CombatEvent
         {
