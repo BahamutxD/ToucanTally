@@ -409,10 +409,13 @@ internal sealed class ScrollAreaRuntime
 
         var text = new TextFonts(ImGui.GetFont(), FallbackFont(content, family, customFont, handle != null, atlasSize, fonts));
 
+        var segmentCount = content.Segments.Count;
+        Span<float> widths = segmentCount <= 64 ? stackalloc float[segmentCount] : new float[segmentCount];
         var textWidth = 0f;
-        foreach (var segment in content.Segments)
+        for (var i = 0; i < segmentCount; i++)
         {
-            textWidth += text.Width(segment.Text, drawSize);
+            widths[i] = text.Width(content.Segments[i].Text, drawSize);
+            textWidth += widths[i];
         }
 
         var iconCount = area.ShowIcons && !content.HideIcon ? (content.PeriodicIcons?.Length ?? (content.IconId != 0 ? 1 : 0)) : 0;
@@ -464,16 +467,19 @@ internal sealed class ScrollAreaRuntime
         };
         var outlineColor = ImGui.ColorConvertFloat4ToU32(new Vector4(0, 0, 0, alpha));
 
-        foreach (var segment in content.Segments)
+        Span<Vector2> offsets = stackalloc Vector2[OutlineOffsets.Length];
+        var count = FillOutlineOffsets(offsets, outlineOffset);
+        for (var i = 0; i < segmentCount; i++)
         {
-            DrawSegment(drawList, text, drawSize, new Vector2(cursor, top), segment, alpha, outlineOffset, outlineColor);
-            cursor += text.Width(segment.Text, drawSize);
+            DrawSegment(drawList, text, drawSize, new Vector2(cursor, top), content.Segments[i], alpha, offsets[..count], outlineColor);
+            cursor += widths[i];
         }
 
         if (content.SubLine is { } subLine)
         {
             var subSize = drawSize * SubLineScale;
-            DrawSegment(drawList, text, subSize, new Vector2(textX, top + drawSize), subLine, alpha, outlineOffset * SubLineScale, outlineColor);
+            count = FillOutlineOffsets(offsets, outlineOffset * SubLineScale);
+            DrawSegment(drawList, text, subSize, new Vector2(textX, top + drawSize), subLine, alpha, offsets[..count], outlineColor);
         }
 
         return totalWidth;
@@ -514,9 +520,8 @@ internal sealed class ScrollAreaRuntime
     /// Draws one coloured piece of text. The black outline is the same text drawn eight times underneath, each
     /// copy shifted a little in a different direction.
     /// </summary>
-    private static void DrawSegment(ImDrawListPtr drawList, TextFonts text, float size, Vector2 position, Segment segment, float alpha, float outlineOffset, uint outlineColor)
+    private static int FillOutlineOffsets(Span<Vector2> offsets, float outlineOffset)
     {
-        Span<Vector2> offsets = stackalloc Vector2[OutlineOffsets.Length];
         var count = 0;
         if (outlineOffset > 0)
         {
@@ -526,8 +531,13 @@ internal sealed class ScrollAreaRuntime
             }
         }
 
+        return count;
+    }
+
+    private static void DrawSegment(ImDrawListPtr drawList, TextFonts text, float size, Vector2 position, Segment segment, float alpha, ReadOnlySpan<Vector2> offsets, uint outlineColor)
+    {
         var color = segment.Color with { W = segment.Color.W * alpha };
-        text.Draw(drawList, segment.Text, size, position, ImGui.ColorConvertFloat4ToU32(color), offsets[..count], outlineColor);
+        text.Draw(drawList, segment.Text, size, position, ImGui.ColorConvertFloat4ToU32(color), offsets, outlineColor);
     }
 
     private static readonly Vector2[] OutlineOffsets =
