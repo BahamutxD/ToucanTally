@@ -256,6 +256,32 @@ foreach (var format in new[] { ToucanTally.NumberFormat.Full, ToucanTally.Number
         Check(ToucanTally.Formatting.NumberFormatter.Format(amount, format) == OriginalNumber(amount, format), "Number formatting parity");
     }
 }
+// Caster ownership resolution must match the original nested conditional for every input combination.
+{
+    static bool Original(bool isYou, bool hasNative, bool nativeYourPet, CasterLookupState live, bool liveYourPet, bool cached)
+        => isYou || (hasNative
+            ? nativeYourPet
+            : live == CasterLookupState.Battle
+                ? liveYourPet
+                : live == CasterLookupState.Missing && cached);
+    foreach (var isYou in new[] { false, true })
+    foreach (var hasNative in new[] { false, true })
+    foreach (var nativeYourPet in new[] { false, true })
+    foreach (var live in new[] { CasterLookupState.Missing, CasterLookupState.NonBattle, CasterLookupState.Battle })
+    foreach (var liveYourPet in new[] { false, true })
+    foreach (var cached in new[] { false, true })
+        Check(CasterOwnership.IsYours(isYou, hasNative, nativeYourPet, live, liveYourPet, (_, _) => cached, 7, 1)
+            == Original(isYou, hasNative, nativeYourPet, live, liveYourPet, cached), "Caster ownership parity");
+
+    var fallbackCalls = 0;
+    bool Counting(uint entity, uint owner) { fallbackCalls++; return entity == 7 && owner == 1; }
+    Check(CasterOwnership.IsYours(false, false, false, CasterLookupState.Missing, false, Counting, 7, 1) && fallbackCalls == 1, "Missing caster uses cached ownership");
+    Check(!CasterOwnership.IsYours(false, false, false, CasterLookupState.Missing, false, Counting, 8, 1) && fallbackCalls == 2, "Missing caster rejects unowned entity");
+    Check(!CasterOwnership.IsYours(false, false, false, CasterLookupState.NonBattle, false, Counting, 7, 1) && fallbackCalls == 2, "Existing non-battle caster must not use cached ownership");
+    Check(!CasterOwnership.IsYours(false, false, false, CasterLookupState.Battle, false, Counting, 7, 1) && fallbackCalls == 2, "Live battle caster must not use cached ownership");
+    Check(!CasterOwnership.IsYours(false, true, false, CasterLookupState.Missing, true, Counting, 7, 1) && fallbackCalls == 2, "Native caster pointer takes precedence over lookups");
+    Check(CasterOwnership.IsYours(true, false, false, CasterLookupState.NonBattle, false, Counting, 7, 1) && fallbackCalls == 2, "Local player is always yours");
+}
 Console.WriteLine("Correlation and formatting regression tests passed.");
 if (Array.IndexOf(args, "--benchmark") >= 0)
 {

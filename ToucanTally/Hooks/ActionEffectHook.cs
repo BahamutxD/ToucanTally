@@ -118,11 +118,9 @@ internal sealed unsafe class ActionEffectHook : IDisposable
         // Who used the action: you, your pet or summon, or someone else.
         var localPlayerId = Plugin.ObjectTable.LocalPlayer?.EntityId ?? 0;
         var casterIsYou = localPlayerId != 0 && casterEntityId == localPlayerId;
-        var casterIsYours = casterIsYou || (caster != null
-            ? Actors.RelationOf((BattleChara*)caster) == Relation.YourPet
-            : Plugin.ObjectTable.SearchByEntityId(casterEntityId) is IBattleChara knownCaster
-                ? Actors.RelationOf((BattleChara*)knownCaster.Address) == Relation.YourPet
-                : Plugin.ObjectTable.SearchByEntityId(casterEntityId) == null && Actors.WasOwned(casterEntityId, localPlayerId));
+        // The caster is looked up in the object table at most once per packet, and only if something needs it.
+        var casterActor = new CasterActor(casterEntityId);
+        var casterIsYours = casterIsYou || CasterIsYourPet(caster, ref casterActor, localPlayerId);
 
         // Your own abilities (oGCDs) are announced here, the moment the server confirms them.
         var isAction = (ActionType)header->ActionType == ActionType.Action;
@@ -191,7 +189,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
         for (var i = 0; i < targetCount; i++)
         {
             var targetId = targetEntityIds[i].ObjectId;
-            var target = Plugin.ObjectTable.SearchByEntityId(targetId) as IBattleChara;
+            var target = targetId == casterEntityId ? casterActor.Battle() : Plugin.ObjectTable.SearchByEntityId(targetId) as IBattleChara;
 
             foreach (var effect in effects[i].Effects)
             {
@@ -204,11 +202,65 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                 var onCaster = (effect.Param4 & 0x80) != 0 &&
                     (EffectType)effect.Type is (EffectType.Heal or EffectType.Damage or EffectType.BlockedDamage or EffectType.ParriedDamage);
                 var recipient = onCaster ? casterEntityId : targetId;
-                var recipientActor = onCaster ? Plugin.ObjectTable.SearchByEntityId(casterEntityId) as IBattleChara : target;
-                Track(effect, header->ActionId, recipient, recipientActor, casterEntityId, localPlayerId, casterIsYours, actionDealtDamage, healCount > 0, ref healingBudget);
+                var recipientActor = onCaster ? casterActor.Battle() : target;
+                Track(effect, header->ActionId, recipient, recipientActor, casterEntityId, localPlayerId, casterIsYours, actionDealtDamage, healCount > 0, ref healingBudget, ref casterActor);
             }
 
             LogTarget(i, targetId, effects[i]);
+        }
+    }
+
+    /// <summary>
+    /// Whether the caster is your pet or summon. The native pointer wins when the game provides one. Otherwise the live
+    /// object table decides, and cached ownership is only a fallback for a caster that is no longer there at all.
+    /// </summary>
+    private static bool CasterIsYourPet(Character* caster, ref CasterActor casterActor, uint localPlayerId)
+    {
+        var hasNative = caster != null;
+        var nativeIsYourPet = hasNative && Actors.RelationOf((BattleChara*)caster) == Relation.YourPet;
+        var live = ToucanTally.Events.CasterLookupState.Missing;
+        var liveIsYourPet = false;
+        if (!hasNative)
+        {
+            live = casterActor.State();
+            if (live == ToucanTally.Events.CasterLookupState.Battle)
+            {
+                liveIsYourPet = Actors.RelationOf((BattleChara*)casterActor.Battle()!.Address) == Relation.YourPet;
+            }
+        }
+
+        return ToucanTally.Events.CasterOwnership.IsYours(false, hasNative, nativeIsYourPet, live, liveIsYourPet, Actors.WasOwned, casterActor.Id, localPlayerId);
+    }
+
+    /// <summary>Looks the caster up in the object table the first time it is needed and reuses the answer for the packet.</summary>
+    private struct CasterActor
+    {
+        public readonly uint Id;
+        private bool resolved;
+        private IGameObject? gameObject;
+
+        public CasterActor(uint id)
+        {
+            Id = id;
+        }
+
+        private IGameObject? Object()
+        {
+            if (!resolved)
+            {
+                gameObject = Plugin.ObjectTable.SearchByEntityId(Id);
+                resolved = true;
+            }
+
+            return gameObject;
+        }
+
+        public IBattleChara? Battle() => Object() as IBattleChara;
+
+        public ToucanTally.Events.CasterLookupState State()
+        {
+            var found = Object();
+            return found == null ? ToucanTally.Events.CasterLookupState.Missing : found is IBattleChara ? ToucanTally.Events.CasterLookupState.Battle : ToucanTally.Events.CasterLookupState.NonBattle;
         }
     }
 
@@ -250,7 +302,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
     /// Takes notes from one effect: which status was put on whom (to name DoT and HoT ticks later), how much of a
     /// heal was overheal (the target's HP is still pre-heal at this point), and whether a hit was a killing blow.
     /// </summary>
-    private void Track(Effect effect, uint actionId, uint targetId, IBattleChara? target, uint casterId, uint localPlayerId, bool fromPlayer, bool actionDealtDamage, bool hasHeal, ref ToucanTally.Events.HealingBudget? healingBudget)
+    private void Track(Effect effect, uint actionId, uint targetId, IBattleChara? target, uint casterId, uint localPlayerId, bool fromPlayer, bool actionDealtDamage, bool hasHeal, ref ToucanTally.Events.HealingBudget? healingBudget, ref CasterActor casterActor)
     {
         switch ((EffectType)effect.Type)
         {
@@ -297,7 +349,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
             case EffectType.ApplyStatusSource:
                 if (localPlayerId != 0 && casterId == localPlayerId && plugin.Names.IsBeneficial(effect.Value))
                     plugin.StatusMemory.RememberBuff(effect.Value, actionId);
-                if ((fromPlayer || casterId == localPlayerId) && plugin.Names.IsBeneficial(effect.Value) && plugin.Names.IsBarrier(effect.Value) && Plugin.ObjectTable.SearchByEntityId(casterId) is IBattleChara shieldTarget && IsFriendly(shieldTarget))
+                if ((fromPlayer || casterId == localPlayerId) && plugin.Names.IsBeneficial(effect.Value) && plugin.Names.IsBarrier(effect.Value) && casterActor.Battle() is IBattleChara shieldTarget && IsFriendly(shieldTarget))
                     plugin.ShieldTracker.Observe(shieldTarget, casterId, actionId, fromPlayer, hasHeal);
                 if (casterId == localPlayerId && plugin.Names.IsBeneficial(effect.Value) && plugin.Names.IsPeriodic(effect.Value, true))
                 {
