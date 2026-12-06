@@ -217,6 +217,18 @@ internal sealed class Names
     {
         if (procIcons.TryGetValue(statusId, out var cached)) return cached;
         var name = periodicStatuses?.GetRowOrDefault(statusId)?.Name.ExtractText() ?? string.Empty;
+        // Follow-up actions can have no job level in the sheet. Use known action rows first.
+        var explicitAction = name switch
+        {
+            "Wrathful" => 36924u,
+            "Primal Ruination Ready" => 36925u,
+            _ => 0u,
+        };
+        if (explicitAction != 0)
+        {
+            var direct = ActionIcon(ActionType.Action, explicitAction);
+            if (direct != 0) return procIcons[statusId] = direct;
+        }
         var actionName = name switch
         {
             "Firestarter" => "Fire III",
@@ -234,7 +246,7 @@ internal sealed class Names
         {
             foreach (var action in sheet)
             {
-                if (action.IsPvP || action.ClassJob.RowId == 0 || action.ClassJobLevel == 0 ||
+                if (action.IsPvP ||
                     !string.Equals(action.Name.ExtractText(), actionName, System.StringComparison.OrdinalIgnoreCase)) continue;
                 var icon = ActionIcon(ActionType.Action, action.RowId);
                 if (icon != 0) icons.Add(icon);
