@@ -43,7 +43,7 @@ internal sealed class HealMemory
 
     /// <summary>
     /// Finds the remembered heal for this flying text and removes it. An action of 0 means the flying text did not
-    /// say which action it was, so the heal is matched on target and amount alone (oldest first).
+    /// say which action it was, so only an unambiguous candidate is accepted.
     /// </summary>
     public bool TryTake(uint sourceId, uint targetId, uint actionId, uint amount, out HealRecall recall)
     {
@@ -58,7 +58,18 @@ internal sealed class HealMemory
 
         if (index < 0 && actionId == 0)
         {
-            index = entries.FindIndex(e => (sourceId == 0 || sourceId == targetId || e.Source == sourceId) && e.Target == targetId && e.Amount == amount);
+            for (var i = 0; i < entries.Count; i++)
+            {
+                var candidate = entries[i];
+                if (candidate.Target != targetId || candidate.Amount != amount ||
+                    (sourceId != 0 && sourceId != targetId && candidate.Source != sourceId)) continue;
+                if (index >= 0)
+                {
+                    recall = default;
+                    return false;
+                }
+                index = i;
+            }
         }
 
         if (index < 0)
