@@ -28,12 +28,12 @@ internal sealed class TickMemory
         public uint Source;
         public uint Status;
         public long At;
-        public (int Own, int Total, uint Status)? Share;
+        public (int Own, int Total, uint Status, double Fraction)? Share;
     }
 
     private readonly List<Entry> entries = new();
 
-    public void Remember(TickKind kind, uint targetId, uint amount, uint sourceId, uint statusId = 0, (int Own, int Total, uint Status)? share = null)
+    public void Remember(TickKind kind, uint targetId, uint amount, uint sourceId, uint statusId = 0, (int Own, int Total, uint Status, double Fraction)? share = null)
     {
         var now = Environment.TickCount64;
         entries.RemoveAll(e => now - e.At > MaxAgeMs);
@@ -66,7 +66,7 @@ internal sealed class TickMemory
     public bool TryTake(TickKind kind, uint targetId, uint amount, out uint sourceId, out uint statusId)
         => TryTake(kind, targetId, amount, out sourceId, out statusId, out _);
 
-    public bool TryTake(TickKind kind, uint targetId, uint amount, out uint sourceId, out uint statusId, out (int Own, int Total, uint Status)? share)
+    public bool TryTake(TickKind kind, uint targetId, uint amount, out uint sourceId, out uint statusId, out (int Own, int Total, uint Status, double Fraction)? share)
     {
         share = null;
         var now = Environment.TickCount64;

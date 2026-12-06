@@ -21,6 +21,7 @@ internal sealed unsafe class EventBuilder
     private readonly HealMemory heals;
     private readonly HpTracker hp;
     private readonly TickMemory ticks;
+    private readonly PeriodicCalibration calibration = new();
 
     /// <summary>Optional debug output, set by the plugin so ticks that are dropped can be explained in the log.</summary>
     public System.Action<string>? Trace { get; set; }
@@ -143,6 +144,8 @@ internal sealed unsafe class EventBuilder
             // was seen, it falls back to checking that one of your own DoTs is really on that enemy.
             var enemyId = EntityId(target);
             var foundSource = ticks.TryTake(TickKind.Dot, enemyId, (uint)amount, out var tickSource, out var namedStatus, out var tickShare);
+            if (foundSource && namedStatus != 0 && tickSource != 0 && modifier == null)
+                calibration.Observe(false, tickSource, enemyId, namedStatus, (uint)amount);
             var estimated = false;
             uint statusId = 0, appliedBy = 0;
             uint[]? combined = null;
@@ -161,7 +164,7 @@ internal sealed unsafe class EventBuilder
                 if (share.Own < share.Total || !foundSource || !IsYours(tickSource))
                 {
                     estimated = true;
-                    amount = (int)((long)amount * share.Own / share.Total);
+                    amount = (int)(amount * share.Fraction);
                     if (amount <= 0) return null;
                     modifier = null;
                 }
@@ -353,6 +356,8 @@ internal sealed unsafe class EventBuilder
 
         // Who caused this tick, from the server's tick message, when one was seen (0 when not).
         var known = ticks.TryTake(TickKind.Hot, targetId, amount, out var tickSource, out var namedStatus, out var tickShare);
+        if (known && namedStatus != 0 && tickSource != 0 && !crit && overheal == 0)
+            calibration.Observe(true, tickSource, targetId, namedStatus, amount);
         if (!known)
         {
             // No known tick message matched: list the recent network messages that contain this amount, so the real
@@ -383,7 +388,7 @@ internal sealed unsafe class EventBuilder
         {
             var share = tickShare ?? PeriodicShare(targetId, true);
             if (share.Own == 0) return null;
-            var estimatedAmount = (uint)((ulong)amount * (uint)share.Own / (uint)share.Total);
+            var estimatedAmount = (uint)(amount * share.Fraction);
             if (estimatedAmount == 0) return null;
             var estimatedOverheal = overheal > 0 ? estimatedAmount : 0u;
             Trace?.Invoke($"HoT tick {amount} on {Name(target)} estimated as {estimatedAmount} ({share.Own}/{share.Total} active HoTs)");
@@ -551,21 +556,27 @@ internal sealed unsafe class EventBuilder
     }
 
     /// <summary>True when this entity is you or your pet or companion.</summary>
-    internal (int Own, int Total, uint Status) PeriodicShare(uint targetId, bool healing)
+    internal (int Own, int Total, uint Status, double Fraction) PeriodicShare(uint targetId, bool healing)
     {
         var target = Plugin.ObjectTable.SearchByEntityId(targetId) as IBattleChara;
         if (target == null) return default;
         int own = 0, total = 0;
         uint id = 0;
+        double ownWeight = 0, totalWeight = 0;
+        bool complete = true;
         foreach (var status in target.StatusList)
         {
             if (status.StatusId == 0 || !names.IsPeriodic(status.StatusId, healing)) continue;
             total++;
+            var weight = calibration.Weight(healing, status.SourceId, targetId, status.StatusId);
+            if (weight <= 0) complete = false;
+            totalWeight += weight;
             if (!IsYours(status.SourceId)) continue;
+            ownWeight += weight;
             own++;
             id = status.StatusId;
         }
-        return (own, total, own == 1 ? id : 0u);
+        return (own, total, own == 1 ? id : 0u, total == 0 ? 0 : complete && totalWeight > 0 ? ownWeight / totalWeight : (double)own / total);
     }
 
     private static bool IsYours(uint entityId)
