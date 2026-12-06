@@ -560,7 +560,8 @@ internal sealed unsafe class EventBuilder
         uint id = 0;
         double ownWeight = 0, totalWeight = 0;
         bool complete = true;
-        var ownedStatuses = new System.Collections.Generic.SortedSet<uint>();
+        uint firstOwnedStatus = 0;
+        System.Collections.Generic.SortedSet<uint>? ownedStatuses = null;
         foreach (var status in target.StatusList)
         {
             if (status.StatusId == 0 || !names.IsPeriodic(status.StatusId, healing)) continue;
@@ -572,10 +573,15 @@ internal sealed unsafe class EventBuilder
             ownWeight += weight;
             own++;
             id = status.StatusId;
-            ownedStatuses.Add(id);
+            if (firstOwnedStatus == 0) firstOwnedStatus = id;
+            else if (id != firstOwnedStatus)
+            {
+                ownedStatuses ??= new System.Collections.Generic.SortedSet<uint> { firstOwnedStatus };
+                ownedStatuses.Add(id);
+            }
         }
         uint[]? ids = null;
-        if (ownedStatuses.Count > 1)
+        if (ownedStatuses is { Count: > 1 })
         {
             ids = new uint[ownedStatuses.Count];
             ownedStatuses.CopyTo(ids);
