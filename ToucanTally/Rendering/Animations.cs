@@ -18,6 +18,20 @@ internal static class Animations
 {
     private const float SprinklerSpread = MathF.PI / 3f;
     private const int SprinklerSteps = 5;
+    // Include negative remainders to preserve behavior if the stream counter wraps.
+    private static readonly (float Cos, float Sin)[] SprinklerAngles = BuildSprinklerAngles();
+    private static readonly float SprinklerSpacing = 1f / MathF.Cos(SprinklerSpread / 2f);
+
+    private static (float Cos, float Sin)[] BuildSprinklerAngles()
+    {
+        var angles = new (float Cos, float Sin)[2 * SprinklerSteps - 1];
+        for (var step = 1 - SprinklerSteps; step < SprinklerSteps; step++)
+        {
+            var angle = -SprinklerSpread / 2f + SprinklerSpread * step / (SprinklerSteps - 1);
+            angles[step + SprinklerSteps - 1] = (MathF.Cos(angle), MathF.Sin(angle));
+        }
+        return angles;
+    }
 
     /// <summary>
     /// Returns where the text should be drawn right now, measured from the top-left corner of its box.
@@ -63,8 +77,8 @@ internal static class Animations
             {
                 // Every new text leaves at a slightly different angle, so they fan out like a garden sprinkler.
                 var step = index % SprinklerSteps;
-                var angle = -SprinklerSpread / 2f + SprinklerSpread * step / (SprinklerSteps - 1);
-                var dir = Rotate(forward, angle);
+                var (cos, sin) = SprinklerAngles[step + SprinklerSteps - 1];
+                var dir = new Vector2(forward.X * cos - forward.Y * sin, forward.X * sin + forward.Y * cos);
                 var p = start + dir * travel * t;
                 return Make(style.Direction, p, width);
             }
@@ -112,7 +126,7 @@ internal static class Animations
     /// </summary>
     public static float SpacingFactor(TextStyle style)
     {
-        return style.Animation == AnimationStyle.Sprinkler ? 1f / MathF.Cos(SprinklerSpread / 2f) : 1f;
+        return style.Animation == AnimationStyle.Sprinkler ? SprinklerSpacing : 1f;
     }
 
     private static bool IsVertical(Direction direction)
@@ -126,10 +140,4 @@ internal static class Animations
         return IsVertical(direction) ? width : height;
     }
 
-    private static Vector2 Rotate(Vector2 v, float angle)
-    {
-        var cos = MathF.Cos(angle);
-        var sin = MathF.Sin(angle);
-        return new Vector2(v.X * cos - v.Y * sin, v.X * sin + v.Y * cos);
-    }
 }
