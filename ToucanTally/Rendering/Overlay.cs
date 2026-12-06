@@ -80,6 +80,10 @@ internal sealed class Overlay : IDisposable
         runtimes.Clear();
         queue.Clear();
         shieldPairs.Clear();
+        aggregator.Clear();
+        routed.Clear();
+        ready.Clear();
+        grab = GrabState.None;
     }
 
     public void Dispose()
@@ -139,6 +143,10 @@ internal sealed class Overlay : IDisposable
     {
         ready.Clear();
         routed.Clear();
+        foreach (var id in new List<Guid>(runtimes.Keys))
+            if (!configuration.Areas.Exists(a => a.Id == id))
+                runtimes.Remove(id);
+        shieldPairs.RemoveAll(p => !configuration.Events.TryGetValue(p.Event.Category, out var setting) || !setting.Enabled || Filtered(p.Event, setting, configuration));
         var now = Environment.TickCount64;
         while (queue.TryDequeue(out var combatEvent))
         {
@@ -192,7 +200,7 @@ internal sealed class Overlay : IDisposable
         }
         foreach (var combatEvent in routed)
         {
-            var setting = configuration.Events[combatEvent.Category];
+            if (!configuration.Events.TryGetValue(combatEvent.Category, out var setting) || !setting.Enabled || Filtered(combatEvent, setting, configuration)) continue;
             // How long to wait for more hits of the same skill before showing them as one text, for example
             // "18,210 Overpower (5 hits)" for an AoE. Zero shows every hit on its own.
             var window = setting.ThrottleSeconds;
@@ -215,7 +223,7 @@ internal sealed class Overlay : IDisposable
 
         foreach (var combatEvent in ready)
         {
-            var setting = configuration.Events[combatEvent.Category];
+            if (!configuration.Events.TryGetValue(combatEvent.Category, out var setting) || !setting.Enabled || Filtered(combatEvent, setting, configuration)) continue;
             if (!runtimes.TryGetValue(setting.AreaId, out var runtime))
             {
                 if (!configuration.Areas.Exists(a => a.Id == setting.AreaId))

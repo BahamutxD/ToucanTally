@@ -128,12 +128,6 @@ public class ScrollAreaConfig
     public IconSide IconSide { get; set; } = IconSide.Left;
     public float IconAlpha { get; set; } = 1.0f;
 
-    /// <summary>
-    /// Only for Static text moving up or down. Off: the first text appears in the middle of the box and the next ones
-    /// follow in the box's direction. On: the first text is at the edge the stack grows away from (the bottom when
-    /// moving up, the top when moving down), so the whole box height is used.
-    /// </summary>
-    public bool StackFromEdge { get; set; }
     public bool PreferFirstStaticSlot { get; set; }
     public int StaticFreeSlotMargin { get; set; } = 2;
 

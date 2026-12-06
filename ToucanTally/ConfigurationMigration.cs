@@ -20,6 +20,8 @@ internal static class ConfigurationMigration
             if (config == null) return null;
             var oldFonts = Path.Combine(parent, "ToucanTally", "Fonts");
             var newFonts = Path.Combine(directory, "Fonts");
+            try
+            {
             if (Directory.Exists(oldFonts))
             {
                 Directory.CreateDirectory(newFonts);
@@ -44,6 +46,11 @@ internal static class ConfigurationMigration
                     area.Normal.CustomFont = Remap(area.Normal.CustomFont);
                     area.Sticky.CustomFont = Remap(area.Sticky.CustomFont);
                 }
+            }
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.Error(ex, "Could not copy original custom fonts; importing settings anyway.");
             }
             Plugin.Log.Information("Imported original ToucanTally configuration.");
             return config;

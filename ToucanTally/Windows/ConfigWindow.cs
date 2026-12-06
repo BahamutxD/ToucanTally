@@ -523,7 +523,10 @@ private void DrawGeneral()
         Heading("Merging");
         var automaticAoe = configuration.AutomaticAoeMerging;
         if (ImGui.Checkbox("Automatic cast-based merging", ref automaticAoe))
+        {
             configuration.AutomaticAoeMerging = automaticAoe;
+            changed = true;
+        }
         var mergeAoe = configuration.MergeAoe;
         if (ImGui.Checkbox("Merge hits of one action that land together", ref mergeAoe))
         {

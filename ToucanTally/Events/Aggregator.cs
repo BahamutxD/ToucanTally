@@ -24,6 +24,12 @@ internal sealed class Aggregator
     private readonly Dictionary<(EventCategory, string, long), Batch> batches = new();
     private readonly List<(EventCategory, string, long)> expired = new();
 
+    public void Clear()
+    {
+        batches.Clear();
+        expired.Clear();
+    }
+
     public void Add(CombatEvent combatEvent, float window, List<CombatEvent> output, bool automatic = false)
     {
         var execution = automatic ? combatEvent.ExecutionId : 0;
