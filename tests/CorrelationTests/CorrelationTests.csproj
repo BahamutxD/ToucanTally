@@ -12,6 +12,7 @@
     <Compile Include="../../ToucanTally/Events/BarrierDescription.cs" Link="BarrierDescription.cs" />
     <Compile Include="../../ToucanTally/Events/OwnershipMemory.cs" Link="OwnershipMemory.cs" />
     <Compile Include="../../ToucanTally/Events/CasterOwnership.cs" Link="CasterOwnership.cs" />
+    <Compile Include="../../ToucanTally/Events/PeriodicOwnership.cs" Link="PeriodicOwnership.cs" />
     <Compile Include="../../ToucanTally/Events/Aggregator.cs" Link="Aggregator.cs" />
     <Compile Include="../../ToucanTally/Events/CombatEvent.cs" Link="CombatEvent.cs" />
     <Compile Include="../../ToucanTally/Events/EventCategory.cs" Link="EventCategory.cs" />

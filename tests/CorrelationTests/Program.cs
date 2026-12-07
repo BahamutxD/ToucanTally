@@ -362,6 +362,13 @@ static List<(string Text, bool IsFallback, float X)> OriginalSplit(string text, 
     var worst = new TextRun[6];
     Check(TextRunSplitter.Split("a\u03b2a\u03b2a\u03b2", worst, glyphs) == 6, "Worst case needs one run per character");
 }
+// A named periodic status without a source is only shown as yours when no one else shares it.
+Check(PeriodicOwnership.Classify(0, 0) == PeriodicOwner.NotYours, "Status not on the target is not yours");
+Check(PeriodicOwnership.Classify(0, 2) == PeriodicOwner.NotYours, "Foreign-only status is not yours");
+Check(PeriodicOwnership.Classify(1, 0) == PeriodicOwner.Yours, "Own-only status is yours");
+Check(PeriodicOwnership.Classify(2, 0) == PeriodicOwner.Yours, "Several own instances remain yours");
+Check(PeriodicOwnership.Classify(1, 1) == PeriodicOwner.Ambiguous, "Shared status is ambiguous");
+Check(PeriodicOwnership.Classify(-1, 0) == PeriodicOwner.NotYours, "Negative counts are never yours");
 Console.WriteLine("Correlation and formatting regression tests passed.");
 if (Array.IndexOf(args, "--benchmark") >= 0)
 {

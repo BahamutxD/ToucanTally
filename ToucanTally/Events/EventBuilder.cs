@@ -411,8 +411,20 @@ internal sealed unsafe class EventBuilder
             };
         }
 
+        // The tick message named the status but not who applied it. It is yours only when every instance of that
+        // status on the target is yours. Shared statuses cannot be told apart, so they stay hidden.
+        if (known && tickSource == 0 && namedStatus != 0)
+        {
+            var (own, foreign) = NamedStatusSources(targetId, namedStatus);
+            var owner = PeriodicOwnership.Classify(own, foreign);
+            if (owner != PeriodicOwner.Yours)
+            {
+                if (Tracing) Trace!($"HoT tick {amount} on {Name(target)} ignored: named {names.StatusName(namedStatus)} without a source, {owner} ({own} yours, {foreign} others)");
+                return null;
+            }
+        }
         // On someone else: only when it is one of your own heal-over-time effects.
-        if (!known || !IsYours(tickSource))
+        else if (!known || !IsYours(tickSource))
         {
             if (Tracing) Trace!($"HoT tick {amount} on {Name(target)} ignored: {(known ? (tickSource == 0 ? "unknown source" : $"source {tickSource:X} is not yours") : "no matching network event")}");
             return null;
@@ -595,6 +607,20 @@ internal sealed unsafe class EventBuilder
             ownedStatuses.CopyTo(ids);
         }
         return (own, total, own == 1 ? id : 0u, total == 0 ? 0 : complete && totalWeight > 0 ? ownWeight / totalWeight : (double)own / total, ids);
+    }
+
+    /// <summary>How many instances of this status are on the target, yours and anyone else's.</summary>
+    private (int Own, int Foreign) NamedStatusSources(uint targetId, uint statusId)
+    {
+        if (Plugin.ObjectTable.SearchByEntityId(targetId) is not IBattleChara target) return default;
+        int own = 0, foreign = 0;
+        foreach (var status in target.StatusList)
+        {
+            if (status.StatusId != statusId) continue;
+            if (IsYours(status.SourceId)) own++;
+            else foreign++;
+        }
+        return (own, foreign);
     }
 
     private static bool IsYours(uint entityId)
