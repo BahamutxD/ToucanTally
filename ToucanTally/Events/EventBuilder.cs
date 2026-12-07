@@ -151,13 +151,13 @@ internal sealed unsafe class EventBuilder
             // A tick caused by someone else (another player's DoT on the same enemy) is not shown. When no message
             // was seen, it falls back to checking that one of your own DoTs is really on that enemy.
             var enemyId = EntityId(target);
-            var foundSource = ticks.TryTake(TickKind.Dot, enemyId, (uint)amount, out var tickSource, out var namedStatus, out var tickShare, out _, out var namedOwner);
+            var foundSource = ticks.TryTake(TickKind.Dot, enemyId, (uint)amount, out var tickSource, out var namedStatus, out var tickShare, out _, out var namedOwner, out var sourceOwner);
             if (foundSource && namedStatus != 0 && tickSource != 0 && modifier == null)
                 calibration.Observe(false, tickSource, enemyId, namedStatus, (uint)amount);
             var estimated = false;
             uint statusId = 0, appliedBy = 0;
             uint[]? combined = null;
-            var owner = PeriodicOwnership.ClassifySource(foundSource, tickSource,
+            var owner = sourceOwner ?? PeriodicOwnership.ClassifySource(foundSource, tickSource,
                 foundSource && tickSource != 0 && IsYours(tickSource));
             // A known foreign source must not fall through to a share of our own active DoTs,
             // even when the network message does not name a status.
@@ -375,7 +375,7 @@ internal sealed unsafe class EventBuilder
         var wasFull = hp.WasFull(targetId);
 
         // Who caused this tick, from the server's tick message, when one was seen (0 when not).
-        var known = ticks.TryTake(TickKind.Hot, targetId, amount, out var tickSource, out var namedStatus, out var tickShare, out var missingHp, out var namedOwner);
+        var known = ticks.TryTake(TickKind.Hot, targetId, amount, out var tickSource, out var namedStatus, out var tickShare, out var missingHp, out var namedOwner, out var sourceOwner);
         var overheal = missingHp.HasValue ? (amount > missingHp.Value ? amount - missingHp.Value : 0u) : wasFull ? amount : 0u;
         var modifier = overheal == amount ? Modifier.Overheal : crit ? Modifier.Crit : (Modifier?)null;
         if (known && namedStatus != 0 && tickSource != 0 && !crit && overheal == 0)
@@ -441,7 +441,7 @@ internal sealed unsafe class EventBuilder
             }
         }
         // On someone else: only when it is one of your own heal-over-time effects.
-        else if (!known || !IsYours(tickSource))
+        else if (!known || (sourceOwner ?? SourceOwner(tickSource)) != PeriodicOwner.Yours)
         {
             if (Tracing) Trace!($"HoT tick {amount} on {Name(target)} ignored: {(known ? (tickSource == 0 ? "unknown source" : $"source {tickSource:X} is not yours") : "no matching network event")}");
             return null;
@@ -640,23 +640,22 @@ internal sealed unsafe class EventBuilder
         return PeriodicOwnership.Classify(own, foreign);
     }
 
-    private static bool IsYours(uint entityId)
-    {
-        if (entityId == 0)
-        {
-            return false;
-        }
+    private static bool IsYours(uint entityId) => SourceOwner(entityId) == PeriodicOwner.Yours;
 
-        if (entityId == LocalPlayerId())
-        {
-            return true;
-        }
+    /// <summary>Ownership when the source is observed. A missing actor without cached ownership is unknown,
+    /// not proof of foreign ownership. A live foreign actor is explicit negative evidence.</summary>
+    internal static PeriodicOwner? SourceOwner(uint entityId)
+    {
+        var local = LocalPlayerId();
+        if (entityId == 0 || local == 0) return null;
+        if (entityId == local) return PeriodicOwner.Yours;
 
         var actor = Plugin.ObjectTable.SearchByEntityId(entityId);
         if (actor is IBattleChara character)
-            return Actors.RelationOf((BattleChara*)character.Address) is Relation.You or Relation.YourPet;
-        if (actor != null) { Actors.ForgetOwnership(entityId); return false; }
-        return Actors.WasOwned(entityId, LocalPlayerId());
+            return Actors.RelationOf((BattleChara*)character.Address) is Relation.You or Relation.YourPet
+                ? PeriodicOwner.Yours : PeriodicOwner.NotYours;
+        if (actor != null) { Actors.ForgetOwnership(entityId); return PeriodicOwner.NotYours; }
+        return Actors.WasOwned(entityId, local) ? PeriodicOwner.Yours : null;
     }
 
     private static uint LocalPlayerId()

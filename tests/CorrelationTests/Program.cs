@@ -75,6 +75,22 @@ Check(snapshotTicks.TryTake(TickKind.Dot, 2, 100, out _, out _, out var snapshot
 Check(snapshotTicks.TryTake(TickKind.Dot, 2, 100, out _, out _, out snapshotShare)
     && !snapshotShare.HasValue, "Unavailable combined snapshot permits fallback");
 
+// Source ownership is captured before a summon disappears or its ID is reused.
+snapshotTicks.Remember(TickKind.Dot, 2, 100, 9, 42, sourceOwner: PeriodicOwner.Yours);
+snapshotTicks.Remember(TickKind.Dot, 2, 100, 9, 42, sourceOwner: PeriodicOwner.NotYours);
+snapshotTicks.Remember(TickKind.Hot, 2, 100, 9, 42);
+Check(snapshotTicks.TryTake(TickKind.Dot, 2, 100, out _, out _, out _, out _, out _, out var packetOwner)
+    && packetOwner == PeriodicOwner.Yours, "Owned summon source survives until display");
+Check(snapshotTicks.TryTake(TickKind.Dot, 2, 100, out _, out _, out _, out _, out _, out packetOwner)
+    && packetOwner == PeriodicOwner.NotYours, "Foreign source snapshot survives ID reuse");
+Check(snapshotTicks.TryTake(TickKind.Hot, 2, 100, out _, out _, out _, out _, out _, out packetOwner)
+    && packetOwner == null, "Unknown source permits live fallback");
+Check(!snapshotTicks.TryTake(TickKind.Hot, 2, 100, out _, out _, out _, out _, out _, out packetOwner)
+    && packetOwner == null, "Unmatched tick resets source ownership");
+snapshotTicks.Remember(TickKind.Hot, 2, 100, 9, 42, sourceOwner: PeriodicOwner.Yours);
+Check(snapshotTicks.TryTake(TickKind.Hot, 2, 100, out _, out _, out _, out _, out _, out packetOwner)
+    && packetOwner == PeriodicOwner.Yours, "Delayed HoT ownership also survives");
+
 // Deterministic expiration boundaries and FIFO attribution after prefix removal.
 long tickNow = 100;
 var timedTicks = new TickMemory(() => tickNow);

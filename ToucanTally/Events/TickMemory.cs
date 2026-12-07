@@ -30,6 +30,7 @@ internal sealed class TickMemory
         public long At;
         public uint? MissingHp;
         public PeriodicOwner? NamedOwner;
+        public PeriodicOwner? SourceOwner;
         public (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? Share;
     }
 
@@ -61,11 +62,11 @@ internal sealed class TickMemory
         return -1;
     }
 
-    public void Remember(TickKind kind, uint targetId, uint amount, uint sourceId, uint statusId = 0, (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? share = null, uint? missingHp = null, PeriodicOwner? namedOwner = null)
+    public void Remember(TickKind kind, uint targetId, uint amount, uint sourceId, uint statusId = 0, (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? share = null, uint? missingHp = null, PeriodicOwner? namedOwner = null, PeriodicOwner? sourceOwner = null)
     {
         var now = clock();
         Expire(now);
-        entries.Add(new Entry { Kind = kind, Target = targetId, Amount = amount, Source = sourceId, Status = statusId, At = now, Share = share, MissingHp = missingHp, NamedOwner = namedOwner });
+        entries.Add(new Entry { Kind = kind, Target = targetId, Amount = amount, Source = sourceId, Status = statusId, At = now, Share = share, MissingHp = missingHp, NamedOwner = namedOwner, SourceOwner = sourceOwner });
         while (entries.Count > MaxEntries)
         {
             entries.RemoveAt(0);
@@ -101,7 +102,11 @@ internal sealed class TickMemory
         => TryTake(kind, targetId, amount, out sourceId, out statusId, out share, out missingHp, out _);
 
     public bool TryTake(TickKind kind, uint targetId, uint amount, out uint sourceId, out uint statusId, out (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? share, out uint? missingHp, out PeriodicOwner? namedOwner)
+        => TryTake(kind, targetId, amount, out sourceId, out statusId, out share, out missingHp, out namedOwner, out _);
+
+    public bool TryTake(TickKind kind, uint targetId, uint amount, out uint sourceId, out uint statusId, out (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? share, out uint? missingHp, out PeriodicOwner? namedOwner, out PeriodicOwner? sourceOwner)
     {
+        sourceOwner = null;
         namedOwner = null;
         missingHp = null;
         share = null;
@@ -120,6 +125,7 @@ internal sealed class TickMemory
         share = entries[index].Share;
         missingHp = entries[index].MissingHp;
         namedOwner = entries[index].NamedOwner;
+        sourceOwner = entries[index].SourceOwner;
         entries.RemoveAt(index);
         return true;
     }

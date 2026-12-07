@@ -1,7 +1,7 @@
 # ToucanTally development roadmap
 
-Last reconciled: 2026-12-07. Code checkpoint: `b3e6bf0c8d5b31ec05e780dadfcefd24fd0b2e70` (A10), followed by A11 and version 1.4.1.25 in this roadmap's commit.
-Published version: 1.4.1.24, built at `f60bc530` by [workflow 47720137738](https://github.com/BahamutxD/ToucanTally/actions/runs/47720137738). Development version: 1.4.1.25. The subsequent native hook correction and A08–A11 still need a build and in-game validation.
+Last reconciled: 2026-12-07. Code checkpoint: `f931c9e77d3be5f1fc777bf9cbaca1c1f43c19cb` (A11), followed by S04 in this roadmap's commit.
+Published version: 1.4.1.25, built at `f931c9e` by [workflow 47837652546](https://github.com/BahamutxD/ToucanTally/actions/runs/47837652546). Initial user testing seems good; deep testing deferred until remaining implementation is ready. S04 still requires compilation.
 
 ## Goals and working rules
 
@@ -9,7 +9,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 
 ## Progress
 
-42 of 55 objectives implemented (76.4%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
+43 of 55 objectives implemented (78.2%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
 
 | ID | Objective | State |
 |---|---|---|
@@ -41,12 +41,12 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | A09 | Periodic status recognition | Implemented: named packet evidence supplements descriptions |
 | A10 | Shield attribution | Implemented: competing executions and foreign candidates invalidate attribution |
 | A11 | Combined tick estimation | Implemented: preserve packet-time named ownership and distinguish unavailable snapshots |
-| A12 | Compare reference parsers | Next: requires comparison evidence |
+| A12 | Compare reference parsers | Pending: requires recorded comparison evidence |
 | S01 | Active pet ownership | Implemented |
 | S02 | Temporary ownership memory | Implemented |
 | S03 | Missing caster recovery in action hooks | Implemented |
-| S04 | Delayed periodic attribution | Partial |
-| S05 | Missing caster recovery in combat text | Pending |
+| S04 | Delayed periodic attribution | Implemented: preserve known source ownership at packet time |
+| S05 | Missing caster recovery in combat text | Next |
 | S06 | Special summons | Pending |
 | S07 | Indirect damage | Pending |
 | S08 | Duplicate prevention validation | Pending |
@@ -85,6 +85,9 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | 512bc3f6 | Correct AddScreenLogEntry native void return |
 | 2f69cd8 | A08: known foreign DoT source veto and exclusive named source-less DoT ownership |
 | 238bdaad | A09: learn periodic status kinds from named tick packets |
+| b3e6bf0 | A10: competing shield candidates |
+| f931c9e | A11: packet-time named ownership; version 1.4.1.25 |
+| 2e0897f | Publish version 1.4.1.25 catalogue |
 
 ## Next work and known limitations
 
@@ -92,7 +95,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 - A10: track competing friendly-target barrier observations even from foreign sources; distinguish duplicate status effects from separate action packets. Net gauge gain remains an estimate; barrier description recognition, unobserved barrier sources, packet timing and packet-wide heal classification still need in-game validation.
 - A11: preserve named status ownership at packet arrival and distinguish unavailable combined snapshots from observed empty lists. Live fallback only applies when the snapshot could not be captured. Multiple owned instances of a single status retain their shared label. Existing weighted estimation remains approximate; known owned unnamed DoT behavior is unchanged. Identical-amount correlations and direct/periodic heal collisions require recorded evidence.
 - A12/T08/T09: compare recorded events with reference parsers. Do not claim exact combined periodic attribution when the packet lacks the evidence.
-- S04–S08: investigate delayed ownership, actor-ID reuse, zone transitions, special summons, missing sources and duplicates.
+- S04: known source ownership is captured at packet time, including cached summon ownership; missing actor without evidence permits live fallback. This does not extend the correlation window or guarantee recovery after the ownership cache expires. S05–S08: investigate actor-ID reuse, zone transitions, special summons, missing sources and duplicates.
 - M06–M07: validate filters, simultaneous and delayed multihits.
 - P17/T10/T11: measure timing, allocation and retention tradeoffs and validate in game. Benchmark harness does not establish a performance improvement on its own.
 
@@ -109,10 +112,10 @@ Run benchmarks:
 dotnet run --project tests/CorrelationTests/CorrelationTests.csproj -c Release -- --benchmark
 ```
 
-The manual workflow .github/workflows/release.yml runs tests and builds against Dalamud. Publish only by explicit maintainer choice. A08–A11 added regression checks but they have not been executed in this session. Version 1.4.1.25 is a compilation checkpoint; run the manual workflow before further attribution changes. The last successful release predates A08 and the native hook fix.
+The manual workflow .github/workflows/release.yml runs tests and builds against Dalamud. Publish only by explicit maintainer choice. The 1.4.1.25 workflow succeeded. S04 adds five regression checks that have not yet been executed. Further in-game validation remains pending.
 
 Research references: IINACT/ACT-compatible parsers, LMeter, Aethermeter, DamageTerror, MeterWay, and https://github.com/Sansflaire/DamageMeter (StatusTicks, CombatTracker, RESEARCH.md, BROKEN.md). Treat external implementations and claims as evidence to verify, not code to copy. ACT parser internals and extracted definitions may not be openly licensed. Combined ticks may require estimates, and FlyText can be delayed or filtered.
 
 ## Resuming work
 
-Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next objective: validate 1.4.1.25, then A12 and S04–S08; P17 remains partial.
+Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next code objective: S05; A12 and P17 require measurements/comparison evidence.
