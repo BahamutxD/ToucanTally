@@ -15,7 +15,19 @@ The published 1.4.1.27 build ([workflow 47849429888](https://github.com/Bahamutx
 
 Matching formatter and text-splitting checksums were reported. The synthetic stress suite passed 38,400 cast impacts, 38,400 periodic ticks, 19,200 heals and 4,096 overflow inserts in 68.7 ms (assertions included). The selective ownership eviction deliberately trades insertion speed under sustained saturation for retention. These are single hosted-runner component measurements, not controlled live frame-time or end-to-end accuracy measurements.
 
-An unpublished follow-up replaces the scan-based eviction with a timestamp-ordered, pooled linked list. The next benchmark run compares the original clear-on-full cache, the published 1.4.1.27 scan cache and the ordered cache under identical monotonic insertion workloads, and compares common refresh/lookup costs. Results are not yet available; no measured improvement is claimed for the follow-up.
+### Verified 1.4.1.28 follow-up
+
+[Workflow 47854994263](https://github.com/BahamutxD/ToucanTally/actions/runs/47854994263) passed all automated checks, zero compilation warnings/errors, and published successfully. Initial user testing reports normal operation.
+
+| Ownership benchmark | Original | 1.4.1.27 scan | 1.4.1.28 ordered |
+|---|---:|---:|---:|
+| 200,000 sustained insertions | 13.21 ms | 209.33 ms | 72.40 ms |
+| Per insertion | 66.1 ns | 1,046.7 ns | 362.0 ns |
+| Recent entities retained | 80/256 | 256/256 | 256/256 |
+| Refresh and lookup, 200,000 calls | Not measured | 5.91 ms | 54.60 ms |
+| Per refresh/lookup | Not measured | 29.6 ns | 273.0 ns |
+
+All measured cache workloads reported zero recurring allocations after warmup. The ordered cache reduces sustained churn cost by 65.4% against the scan cache, but increases common refresh cost. This is a trade-off, not proof of overall performance improvement. The 30,000 mixed-operation ownership parity tests, correlation-journal fixtures and 100,096-operation synthetic stress suite passed. Live captures remain outstanding.
 
 ## Capture a short controlled encounter
 
@@ -54,7 +66,7 @@ OutgoingHeal	Example heal	1	100	25
 
 These example numbers are synthetic, not measured combat. Amount must be raw damage or raw healing (effective healing plus overheal); normalize skill/status aliases to matching capture labels. Comparison strips an estimate marker from capture labels but counts estimated records separately. It reports capture-only and reference-only skills as well as deltas; no automatic pass is inferred from incomplete or mismatched recordings. Shield gauge estimates are excluded from this reference comparison.
 
-## Correlation-operation replay (1.4.1.28, pending build)
+## Correlation-operation replay (available in 1.4.1.28)
 
 This opt-in journal records normalized operations at the three production cache boundaries, including exact/recovered cast matches, periodic FIFO and ownership snapshots, direct-heal ambiguity and overheal. It records numeric identifiers and amounts rather than character names or arbitrary raw network messages.
 
