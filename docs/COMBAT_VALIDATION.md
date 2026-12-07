@@ -29,13 +29,13 @@ Matching formatter and text-splitting checksums were reported. The synthetic str
 
 All measured cache workloads reported zero recurring allocations after warmup. The ordered cache reduces sustained churn cost by 65.4% against the scan cache, but increases common refresh cost. This is a trade-off, not proof of overall performance improvement. The 30,000 mixed-operation ownership parity tests, correlation-journal fixtures and 100,096-operation synthetic stress suite passed. Live captures remain outstanding.
 
-## Quick recording (1.4.1.29, pending build)
+## Quick recording (available in 1.4.1.29)
 
 For a short combat-output comparison, open `/toucanex debug`, expand **Validation recording**, select **Start fresh recording**, close the window and play a short encounter. Wait for pending combat text to finish, reopen the window, select **Stop recording** and **Copy recording**. Paste the result into a text file. No general logging or manual capture filter is required.
 
 The recorder keeps a separate in-memory buffer capped at 16,384 records or 4,194,304 UTF-16 characters. It stops with an explicit incomplete-recording warning if either limit would be exceeded or structured serialization fails; it does not overwrite the start. Copied incomplete recordings include a marker that the offline report and replay tools reject. Restart with a shorter encounter if that happens. Copying is enabled only when recording is stopped. Starting fresh replaces the previous recording. No files are automatically written, and raw debug lines are excluded.
 
-This collects built/displayed output, not raw packets. If the optional correlation journal is also active, its structured records are included; start the recorder before entering the zone where the journal begins, then finish the journal before stopping the recorder. Correlation replay still requires a complete session. Keep preview disabled and do not use synthetic test events. These controls require the next build.
+This collects built/displayed output, not raw packets. If the optional correlation journal is also active, its structured records are included; start the recorder before entering the zone where the journal begins, then finish the journal before stopping the recorder. Correlation replay still requires a complete session. Keep preview disabled and do not use synthetic test events. These controls passed automated tests in 1.4.1.29 and the maintainer screenshot confirms initial live collection.
 
 ## Capture a short controlled encounter
 
@@ -89,13 +89,33 @@ dotnet run --project tests/CorrelationTests/CorrelationTests.csproj -c Release -
 
 Replay rejects missing start/end markers, sequence gaps, mixed sessions, backward timestamps and differing correlation results. A complete log proves reproducibility of the observed cache operations, not correctness of the original attribution. It does not replay native hook entry points, packet decoding, live status/actor queries, HP gauges or screen rendering. Indirect cast recovery is recorded as its actual exact and missing-source cache operations. Keep captures short; this mode serializes diagnostics only when explicitly armed and active.
 
-## Live overlay profiling (1.4.1.29, pending build)
+## Live overlay profiling (available in 1.4.1.29)
 
 In `/toucanex debug`, expand **Overlay performance**. Turn off event logging and preview, select **Start fresh measurement**, and close the debug window. Play normally through one busy encounter, then reopen the window, select **Stop measurement**, and **Copy performance summary**. A second idle measurement with identical settings can establish a baseline.
 
 The profiler reports sampled frame interval (whole game/UI, not just this plugin), elapsed CPU wall time for routing and the overlay draw callback, totals of dequeued events and routed lines, and the number of waiting lines evicted by the existing per-stream capacity limit. It also reports sampled peak queue depth, pending batches/shield pairs, waiting lines and active animation lines. Routed lines include lines later evicted before drawing; no loss-free rendering guarantee is implied. Queue peaks are frame-boundary observations, not the true maximum between frames. Capacity eviction counts do not include intentional filtering, removed areas or configuration resets.
 
-Profiling is off by default, uses bounded counters rather than per-frame log records, and does not change filtering, merging or animation policy. It excludes time spent in native hooks, game simulation and GPU rendering; its own timer/counter overhead is not zero. Do not compare logged/captured sessions directly with uninstrumented normal play. Live profiling remains unverified until the new build and actual measurements.
+Profiling is off by default, uses bounded counters rather than per-frame log records, and does not change filtering, merging or animation policy. It excludes time spent in native hooks, game simulation and GPU rendering; its own timer/counter overhead is not zero. Do not compare logged/captured sessions directly with uninstrumented normal play. The profiler passed automated checks in 1.4.1.29. Busy-encounter live stress remains unverified.
+
+### Preliminary live observation — 1.4.1.29
+
+Build [47857374806](https://github.com/BahamutxD/ToucanTally/actions/runs/47857374806) passed all automated checks with zero build warnings/errors. The maintainer supplied an in-game screenshot showing the following active measurement:
+
+| Metric | Observed value |
+|---|---:|
+| Frames / sampled interval | 628 / 12.36 s |
+| Game/UI frame interval mean / max | 19.689 / 74.841 ms |
+| Routing CPU mean / max | 0.002 / 0.042 ms |
+| Overlay CPU mean / max | 0.023 / 2.353 ms |
+| Overlay frames above 1 / 5 ms | 1 / 0 |
+| Dequeued events / routed lines | 8 / 5 |
+| Capacity-evicted waiting lines | 0 |
+| Sampled peak event queue | 1 |
+| Peak pending batches / shield pairs | 0 / 0 |
+| Peak waiting / active lines | 0 / 3 |
+| Active validation recording | 6 records; 1,905 characters |
+
+The screenshot confirms preliminary functionality, not a full accuracy or stress test. The debug window and recording were active in this snapshot; only eight events were dequeued. The copied recording has not been supplied, so its contents and completeness are unverified. Collect a separate longer busy-encounter performance measurement without recording, plus a short copied combat recording for offline analysis.
 
 ## Comparison scenarios
 
