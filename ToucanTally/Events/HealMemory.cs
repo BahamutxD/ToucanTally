@@ -44,9 +44,9 @@ internal sealed class HealMemory
             entries.RemoveRange(0, count);
     }
 
-    private static bool Matches(Entry entry, uint sourceId, uint targetId, uint amount)
+    private static bool Matches(Entry entry, uint sourceId, uint targetId, uint amount, bool exactSource = false)
         => entry.Target == targetId && entry.Amount == amount &&
-            (sourceId == 0 || sourceId == targetId || entry.Source == sourceId);
+            (entry.Source == sourceId || (!exactSource && (sourceId == 0 || sourceId == targetId)));
 
     public void Remember(uint sourceId, uint targetId, uint actionId, uint amount, uint overheal, bool fromPlayer)
     {
@@ -72,7 +72,7 @@ internal sealed class HealMemory
         return false;
     }
 
-    public bool TryTake(uint sourceId, uint targetId, uint actionId, uint amount, out HealRecall recall)
+    public bool TryTake(uint sourceId, uint targetId, uint actionId, uint amount, out HealRecall recall, bool exactSource = false)
     {
         var now = clock();
         Expire(now);
@@ -82,7 +82,7 @@ internal sealed class HealMemory
         {
             for (var i = 0; i < entries.Count; i++)
             {
-                if (entries[i].Action == actionId && Matches(entries[i], sourceId, targetId, amount))
+                if (entries[i].Action == actionId && Matches(entries[i], sourceId, targetId, amount, exactSource))
                 {
                     index = i;
                     break;
@@ -95,7 +95,7 @@ internal sealed class HealMemory
             for (var i = 0; i < entries.Count; i++)
             {
                 var candidate = entries[i];
-                if (!Matches(candidate, sourceId, targetId, amount)) continue;
+                if (!Matches(candidate, sourceId, targetId, amount, exactSource)) continue;
                 if (index >= 0)
                 {
                     recall = default;

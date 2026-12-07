@@ -5,9 +5,10 @@ namespace ToucanTally.Events;
 
 internal sealed class CastMemory
 {
-    private readonly record struct Entry(long Id, uint Source, uint Target, uint Action, uint Amount, bool Heal, int Count, long At);
+    private readonly record struct Entry(long Id, uint Source, uint Target, uint Action, uint Amount, bool Heal, int Count, long At, bool FromPlayer, bool RecoveryBlocked);
     private readonly List<Entry> entries = new();
     private long next;
+    private long? recoveryBlockedUntil;
     private readonly Func<long> clock;
 
     public CastMemory() : this(static () => Environment.TickCount64) { }
@@ -21,13 +22,53 @@ internal sealed class CastMemory
         if (count != 0) entries.RemoveRange(0, count);
     }
     public long NextId() => ++next;
-    public void Remember(long id, uint source, uint target, uint action, uint amount, bool heal, int count)
+    public void Remember(long id, uint source, uint target, uint action, uint amount, bool heal, int count, bool fromPlayer = false)
     {
         var now = clock();
         Prune(now);
-        entries.Add(new Entry(id, source, target, action, amount, heal, count, now));
-        if (entries.Count > 2048) entries.RemoveAt(0);
+        entries.Add(new Entry(id, source, target, action, amount, heal, count, now, fromPlayer, false));
+        if (entries.Count > 2048)
+        {
+            // An evicted candidate might have made a missing-source match ambiguous.
+            // Disable inference until it would have expired naturally.
+            recoveryBlockedUntil = entries[0].At + 5000;
+            entries.RemoveAt(0);
+        }
     }
+    /// <summary>Recover a missing source only from one unambiguous named impact.
+    /// Include competing foreign impacts in the cache. Ambiguous candidates remain available for exact matches,
+    /// but must never become eligible for inference just because another candidate has been consumed.</summary>
+    public (long Id, int Count, uint Source, bool FromPlayer) TakeMissingSource(uint target, uint action, uint amount, bool heal)
+    {
+        var now = clock();
+        Prune(now);
+        if (target == 0 || action == 0 || amount == 0 || (recoveryBlockedUntil.HasValue && now <= recoveryBlockedUntil.Value))
+            return default;
+        var index = -1;
+        var ambiguous = false;
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var entry = entries[i];
+            if (entry.Target != target || entry.Action != action || entry.Amount != amount || entry.Heal != heal) continue;
+            if (index >= 0)
+            {
+                ambiguous = true;
+                entries[i] = entry with { RecoveryBlocked = true };
+            }
+            else index = i;
+        }
+        if (index < 0) return default;
+        var match = entries[index];
+        if (ambiguous)
+        {
+            entries[index] = match with { RecoveryBlocked = true };
+            return default;
+        }
+        if (match.RecoveryBlocked || match.Source == 0) return default;
+        entries.RemoveAt(index);
+        return (match.Id, match.Count, match.Source, match.FromPlayer);
+    }
+
     public (long Id, int Count) Take(uint source, uint target, uint action, uint amount, bool heal)
     {
         var now = clock();

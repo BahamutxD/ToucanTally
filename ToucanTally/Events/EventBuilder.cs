@@ -231,9 +231,19 @@ internal sealed unsafe class EventBuilder
             };
         }
 
+        var sourceId = EntityId(source);
+        var targetId = EntityId(target);
+        var missingNamedSource = source == null && actionKind == ActionType.Action && actionId != 0;
+        var recovered = missingNamedSource && LocalPlayerId() != 0
+            ? Casts.TakeMissingSource(targetId, actionId, (uint)amount, false) : default;
+        if (missingNamedSource) fromPlayer = recovered.FromPlayer;
+        // Exact foreign matches also consume their candidate, so they cannot pollute later inference.
+        var matchedCast = missingNamedSource ? (Id: recovered.Id, Count: recovered.Count)
+            : Casts.Take(sourceId, targetId, actionId, (uint)amount, false);
+
         if (fromPlayer && !onPlayer)
         {
-            var cast = autoAttack ? default : Casts.Take(EntityId(source), EntityId(target), actionId, (uint)amount, false);
+            var cast = autoAttack ? default : matchedCast;
             return new CombatEvent
             {
                 Category = EventCategory.OutgoingDamage,
@@ -291,6 +301,11 @@ internal sealed unsafe class EventBuilder
         // The server's action result for this heal, if there was one: it knows the overheal, and it knows which action
         // it was for heals where the flying text does not say (delayed heals, such as ground effects).
         var hasAction = actionKind != ActionType.None || actionId != 0;
+        var missingNamedSource = source == null && actionKind == ActionType.Action && actionId != 0;
+        var recovered = missingNamedSource && LocalPlayerId() != 0
+            ? Casts.TakeMissingSource(targetId, actionId, healed, true) : default;
+        var sourceId = recovered.Id != 0 ? recovered.Source : EntityId(source);
+        if (missingNamedSource) fromPlayer = recovered.FromPlayer;
         var overheal = 0u;
         if (!hasAction && ticks.HasMatch(TickKind.Hot, targetId, healed) && heals.HasMatch(EntityId(source), targetId, healed))
         {
@@ -302,7 +317,8 @@ internal sealed unsafe class EventBuilder
                 Amount = healed,
             } : null;
         }
-        if (heals.TryTake(EntityId(source), targetId, hasAction ? actionId : 0, healed, out var recall))
+        if ((!missingNamedSource || recovered.Id != 0) &&
+            heals.TryTake(sourceId, targetId, hasAction ? actionId : 0, healed, out var recall, exactSource: missingNamedSource))
         {
             overheal = recall.Overheal;
             if (!hasAction || names.ActionName(actionKind, actionId).Length == 0)
@@ -320,7 +336,8 @@ internal sealed unsafe class EventBuilder
         }
 
         var modifier = overheal > 0 ? Modifier.Overheal : crit ? Modifier.Crit : (Modifier?)null;
-        var cast = Casts.Take(EntityId(source), targetId, actionId, healed, true);
+        var cast = missingNamedSource ? (Id: recovered.Id, Count: recovered.Count)
+            : Casts.Take(sourceId, targetId, actionId, healed, true);
 
         if (onPlayer)
         {
@@ -330,7 +347,7 @@ internal sealed unsafe class EventBuilder
                 Label = names.ActionName(actionKind, actionId),
                 Actor = fromPlayer ? string.Empty : Name(source),
                 ActorRole = fromPlayer ? Role.None : Actors.RoleOf(source),
-                SourceId = EntityId(source),
+                SourceId = sourceId,
                 TargetId = targetId,
                 ActionId = actionId,
                 ExecutionId = cast.Id,
@@ -350,7 +367,7 @@ internal sealed unsafe class EventBuilder
                 Label = names.ActionName(actionKind, actionId),
                 Actor = Name(target),
                 ActorRole = Actors.RoleOf(target),
-                SourceId = EntityId(source),
+                SourceId = sourceId,
                 TargetId = targetId,
                 ActionId = actionId,
                 ExecutionId = cast.Id,

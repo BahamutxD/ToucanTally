@@ -246,6 +246,36 @@ for (var i = 2; i <= 2049; i++)
     Check(timedCasts.Take(1, 2, 3, 100, false) == ((long)i, i), "Cast capacity preserves FIFO and hit count");
 Check(timedCasts.Take(1, 2, 3, 100, false) == default, "Cast memory is empty after consumption");
 
+var missingCasts = new CastMemory();
+missingCasts.Remember(1, 9, 2, 3, 100, false, 2, true);
+Check(missingCasts.TakeMissingSource(2, 3, 100, false) == (1L, 2, 9u, true), "Unique named owned impact recovers missing source");
+Check(missingCasts.Take(9, 2, 3, 100, false) == default, "Recovered impact is consumed exactly once");
+missingCasts.Remember(2, 9, 2, 3, 100, false, 2, true);
+missingCasts.Remember(3, 8, 2, 3, 100, false, 0, false);
+Check(missingCasts.TakeMissingSource(2, 3, 100, false) == default, "Foreign competitor prevents source inference");
+Check(missingCasts.Take(8, 2, 3, 100, false).Id == 3, "Ambiguous candidate remains available for exact match");
+Check(missingCasts.TakeMissingSource(2, 3, 100, false) == default, "Earlier ambiguity cannot turn into false uniqueness");
+Check(missingCasts.Take(9, 2, 3, 100, false).Id == 2, "Owned exact match survives ambiguity");
+missingCasts.Remember(4, 8, 2, 3, 100, true, 1, false);
+Check(missingCasts.TakeMissingSource(2, 3, 100, false) == default, "Missing source lookup isolates heal and damage");
+Check(missingCasts.TakeMissingSource(2, 3, 100, true) == (4L, 1, 8u, false), "Unique foreign heal retains foreign ownership");
+missingCasts.Remember(5, 0, 2, 3, 100, false, 1, false);
+Check(missingCasts.TakeMissingSource(2, 3, 100, false) == default, "Zero packet source is not proof of ownership");
+missingCasts.Remember(6, 9, 2, 3, 100, false, 2, true);
+Check(missingCasts.TakeMissingSource(2, 3, 100, false) == default, "Unknown packet source also blocks inference");
+long recoveryNow = 100;
+var overflowCasts = new CastMemory(() => recoveryNow);
+for (var i = 1; i <= 2049; i++) overflowCasts.Remember(i, 9, 2, (uint)i, 100, false, 1, true);
+Check(overflowCasts.TakeMissingSource(2, 2049, 100, false) == default, "Eviction disables inference while an evicted competitor may still be live");
+recoveryNow = 5101;
+overflowCasts.Remember(2050, 9, 2, 3, 100, false, 1, true);
+Check(overflowCasts.TakeMissingSource(2, 3, 100, false).Id == 2050, "Inference resumes after the eviction window");
+var exactHeals = new HealMemory();
+exactHeals.Remember(3, 2, 10, 100, 25, false);
+exactHeals.Remember(2, 2, 10, 100, 10, true);
+Check(exactHeals.TryTake(2, 2, 10, 100, out var exactHeal, exactSource: true)
+    && exactHeal.Overheal == 10 && exactHeal.FromPlayer, "Recovered self-source heal does not wildcard-match another caster");
+
 var casts = new CastMemory();
 var first = casts.NextId();
 var second = casts.NextId();

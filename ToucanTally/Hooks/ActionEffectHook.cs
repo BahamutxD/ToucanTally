@@ -165,8 +165,11 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                 var healing = (EffectType)effect.Type == EffectType.Heal;
                 if (!healing && (EffectType)effect.Type is not (EffectType.Damage or EffectType.BlockedDamage or EffectType.ParriedDamage)) continue;
                 var recipient = (effect.Param4 & 0x80) != 0 ? casterEntityId : targetEntityIds[i].ObjectId;
-                if (!casterIsYours && recipient != localPlayerId) continue;
-                plugin.EventBuilder.Casts.Remember(castId, casterEntityId, recipient, header->ActionId, Effects.Amount(effect), healing, healing ? (recipient == localPlayerId ? incomingHealCount : outgoingHealCount) : damageCount);
+                var amount = Effects.Amount(effect);
+                if (amount == 0) continue;
+                // Keep foreign named action impacts as competing candidates for missing-source text.
+                if (!casterIsYours && recipient != localPlayerId && (!isAction || header->ActionId == 0 || localPlayerId == 0)) continue;
+                plugin.EventBuilder.Casts.Remember(castId, casterEntityId, recipient, header->ActionId, amount, healing, healing ? (recipient == localPlayerId ? incomingHealCount : outgoingHealCount) : damageCount, casterIsYours);
             }
         }
 
