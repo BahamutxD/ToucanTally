@@ -2,7 +2,7 @@
 
 ## Current evidence
 
-The 1.4.1.26 build and its regression suite succeeded. Synthetic stress tests and structured capture/report tooling are newer and require a build. No actual parser parity or live stress measurement is claimed yet.
+The 1.4.1.26 build and its regression suite succeeded. Version 1.4.1.27 includes synthetic stress tests and structured capture/report tooling; it requires a build. No actual parser parity or live stress measurement is claimed yet.
 
 ## Capture a short controlled encounter
 

@@ -1,7 +1,7 @@
 # ToucanTally development roadmap
 
-Last reconciled: 2026-12-07. Code checkpoint: `4888bf87fdfd588f0534ff284800473d62dd6fec` (synthetic stress and benchmark workflow), followed by structured combat capture/report tooling in this roadmap's commit.
-Published version: 1.4.1.26, built at `97978c7` by [workflow 47847133508](https://github.com/BahamutxD/ToucanTally/actions/runs/47847133508). Regression/build workflow succeeded; initial user testing seems good. Deep testing deferred until remaining implementation is ready. New validation code is not yet executed.
+Last reconciled: 2026-12-07. Code checkpoint: `3faff190292f18a4a5c661f8fab5759f031cba2e` (structured combat capture/report), followed by the version 1.4.1.27 bump.
+Published version: 1.4.1.26, built at `97978c7` by [workflow 47847133508](https://github.com/BahamutxD/ToucanTally/actions/runs/47847133508). Regression/build workflow succeeded; initial user testing seems good. Deep testing deferred until remaining implementation is ready. Development version: 1.4.1.27. New validation code is not yet executed.
 
 ## Goals and working rules
 
@@ -92,6 +92,12 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | eb99114 | S05: conservative missing-source recovery |
 | 1b30828 | S06: companion ownership and zone transitions |
 | 25e6e42 | S07: recover named indirect damage |
+| b2880b5 | S08: packet-local duplicate killing notification safeguard |
+| 26ba975 | M06: filter-aware automatic merging |
+| 97978c7 | M07: bounded delayed impact merging; version 1.4.1.26 |
+| f2cbabb | Publish version 1.4.1.26 catalogue |
+| 4888bf8 | Synthetic stress tests, benchmarks in workflow and artifact retention |
+| 3faff190 | Structured combat capture and offline reports |
 
 ## Next work and known limitations
 
@@ -122,4 +128,4 @@ Research references: IINACT/ACT-compatible parsers, LMeter, Aethermeter, DamageT
 
 ## Resuming work
 
-Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next: compile the capture tooling and run expanded validation. S06–S08, P17, T08–T10 remain partial; A12 requires recorded comparison evidence.
+Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next: compile version 1.4.1.27 to run the new stress tests and benchmarks and enable capture tooling for later in-game validation. S06–S08, P17, T08–T10 remain partial; A12 requires recorded comparison evidence.
