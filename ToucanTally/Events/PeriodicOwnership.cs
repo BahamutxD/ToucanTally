@@ -21,4 +21,8 @@ internal static class PeriodicOwnership
     /// </summary>
     public static PeriodicOwner Classify(int own, int foreign)
         => own <= 0 ? PeriodicOwner.NotYours : foreign <= 0 ? PeriodicOwner.Yours : PeriodicOwner.Ambiguous;
+
+    /// <summary>A matched nonzero source overrides inference from active statuses. Null means no source evidence.</summary>
+    public static PeriodicOwner? ClassifySource(bool matched, uint sourceId, bool isYours)
+        => !matched || sourceId == 0 ? null : isYours ? PeriodicOwner.Yours : PeriodicOwner.NotYours;
 }

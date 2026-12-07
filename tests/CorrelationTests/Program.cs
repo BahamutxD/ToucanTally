@@ -369,6 +369,22 @@ Check(PeriodicOwnership.Classify(1, 0) == PeriodicOwner.Yours, "Own-only status 
 Check(PeriodicOwnership.Classify(2, 0) == PeriodicOwner.Yours, "Several own instances remain yours");
 Check(PeriodicOwnership.Classify(1, 1) == PeriodicOwner.Ambiguous, "Shared status is ambiguous");
 Check(PeriodicOwnership.Classify(-1, 0) == PeriodicOwner.NotYours, "Negative counts are never yours");
+Check(PeriodicOwnership.ClassifySource(true, 3, false) == PeriodicOwner.NotYours, "Known foreign source cannot be inferred as owned");
+Check(PeriodicOwnership.ClassifySource(true, 1, true) == PeriodicOwner.Yours, "Known owned source remains owned");
+Check(PeriodicOwnership.ClassifySource(true, 0, false) == null, "Matched source-less tick remains unknown");
+Check(PeriodicOwnership.ClassifySource(true, 0, true) == null, "Zero source is never proof of ownership");
+Check(PeriodicOwnership.ClassifySource(false, 3, false) == null, "Unmatched source is not evidence");
+var sourcePolicyTicks = new TickMemory();
+sourcePolicyTicks.Remember(TickKind.Dot, 2, 100, 3, 0, (1, 2, 10, 0.5, null));
+sourcePolicyTicks.Remember(TickKind.Dot, 2, 100, 0, 0, (1, 2, 10, 0.5, null));
+Check(sourcePolicyTicks.TryTake(TickKind.Dot, 2, 100, out var policySource, out var policyStatus, out var policyShare)
+    && policyStatus == 0 && policyShare.HasValue && policyShare.Value.Own == 1
+    && PeriodicOwnership.ClassifySource(true, policySource, false) == PeriodicOwner.NotYours,
+    "Unnamed foreign DoT remains foreign even with an owned status snapshot");
+Check(sourcePolicyTicks.TryTake(TickKind.Dot, 2, 100, out policySource, out policyStatus, out policyShare)
+    && policyStatus == 0 && policyShare.HasValue
+    && PeriodicOwnership.ClassifySource(true, policySource, false) == null,
+    "Following combined source-less tick still permits estimation");
 Console.WriteLine("Correlation and formatting regression tests passed.");
 if (Array.IndexOf(args, "--benchmark") >= 0)
 {

@@ -157,9 +157,28 @@ internal sealed unsafe class EventBuilder
             var estimated = false;
             uint statusId = 0, appliedBy = 0;
             uint[]? combined = null;
-            if (namedStatus != 0 && foundSource && tickSource != 0)
+            var owner = PeriodicOwnership.ClassifySource(foundSource, tickSource,
+                foundSource && tickSource != 0 && IsYours(tickSource));
+            // A known foreign source must not fall through to a share of our own active DoTs,
+            // even when the network message does not name a status.
+            if (owner == PeriodicOwner.NotYours)
             {
-                if (!IsYours(tickSource)) return null;
+                if (Tracing) Trace!($"DoT tick {amount} on {Name(target)} ignored: source {tickSource:X} is not yours");
+                return null;
+            }
+            if (foundSource && namedStatus != 0)
+            {
+                // A named but source-less tick can belong to us only when the status is exclusively ours,
+                // using the same conservative rule as named HoTs.
+                if (owner == null)
+                {
+                    var (own, foreign) = NamedStatusSources(enemyId, namedStatus);
+                    if (PeriodicOwnership.Classify(own, foreign) != PeriodicOwner.Yours)
+                    {
+                        if (Tracing) Trace!($"DoT tick {amount} on {Name(target)} ignored: named {names.StatusName(namedStatus)} without a unique owner");
+                        return null;
+                    }
+                }
                 statusId = namedStatus;
             }
             else
@@ -169,7 +188,7 @@ internal sealed unsafe class EventBuilder
                 // Multiple owned statuses make the skill ambiguous, not the total damage.
                 // Keep the full amount when every classified periodic status is ours and
                 // the server message confirms an owned source.
-                if (share.Own < share.Total || !foundSource || !IsYours(tickSource))
+                if (share.Own < share.Total || owner != PeriodicOwner.Yours)
                 {
                     estimated = true;
                     amount = (int)(amount * share.Fraction);
