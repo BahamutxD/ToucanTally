@@ -1,7 +1,7 @@
 # ToucanTally development roadmap
 
-Last reconciled: 2026-12-07. Code checkpoint: `1b30828bfb69cd102a7b80efd810dbfc714b73e1` (S06), followed by S07 safeguards in this roadmap's commit.
-Published version: 1.4.1.25, built at `f931c9e` by [workflow 47837652546](https://github.com/BahamutxD/ToucanTally/actions/runs/47837652546). Initial user testing seems good; deep testing deferred until remaining implementation is ready. S04–S07 changes still require compilation.
+Last reconciled: 2026-12-07. Code checkpoint: `25e6e42693cbdc1d751b3888c1b2cae1811dcdbd` (S07), followed by S08 safeguards in this roadmap's commit.
+Published version: 1.4.1.25, built at `f931c9e` by [workflow 47837652546](https://github.com/BahamutxD/ToucanTally/actions/runs/47837652546). Initial user testing seems good; deep testing deferred until remaining implementation is ready. S04–S08 changes still require compilation.
 
 ## Goals and working rules
 
@@ -49,13 +49,13 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | S05 | Missing caster recovery in combat text | Implemented: unique named action impact recovery |
 | S06 | Special summons | Partial: verified documented pet subtypes and scoped ownership to current zone; atypical summons need captures |
 | S07 | Indirect damage | Partial: recover self-sourced named damage from unique packet candidates; other indirect cases need captures |
-| S08 | Duplicate prevention validation | Next |
+| S08 | Duplicate prevention validation | Partial: suppress duplicate killing notifications within a packet; general duplicate cases need captures |
 | M01 | Correct damage impact counts | Implemented |
 | M02 | Separate incoming/outgoing heals | Implemented |
 | M03 | Isolate simultaneous executions | Implemented |
 | M04 | Incomplete executions | Implemented |
 | M05 | Aggregated metadata | Implemented |
-| M06 | Filters and aggregation | Pending |
+| M06 | Filters and aggregation | Next |
 | M07 | Delayed multihit | Pending |
 | T01 | Standalone regression project | Implemented |
 | T02 | Automated Actions tests | Implemented |
@@ -91,6 +91,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | f0da9f9 | S04: packet-time source ownership |
 | eb99114 | S05: conservative missing-source recovery |
 | 1b30828 | S06: companion ownership and zone transitions |
+| 25e6e42 | S07: recover named indirect damage |
 
 ## Next work and known limitations
 
@@ -98,7 +99,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 - A10: track competing friendly-target barrier observations even from foreign sources; distinguish duplicate status effects from separate action packets. Net gauge gain remains an estimate; barrier description recognition, unobserved barrier sources, packet timing and packet-wide heal classification still need in-game validation.
 - A11: preserve named status ownership at packet arrival and distinguish unavailable combined snapshots from observed empty lists. Live fallback only applies when the snapshot could not be captured. Multiple owned instances of a single status retain their shared label. Existing weighted estimation remains approximate; known owned unnamed DoT behavior is unchanged. Identical-amount correlations and direct/periodic heal collisions require recorded evidence.
 - A12/T08/T09: compare recorded events with reference parsers. Do not claim exact combined periodic attribution when the packet lacks the evidence.
-- S04: known source ownership is captured at packet time, including cached summon ownership; missing actor without evidence permits live fallback. This does not extend the correlation window or guarantee recovery after the ownership cache expires. S05: recover null sources of named direct action impacts only when a unique observed packet candidate exists. Foreign candidates and unknown sources block inference; cache eviction temporarily disables inference. This cannot prove completeness of packet capture, and unnamed/indirect events need separate evidence. Retaining foreign candidates increases cache work and needs benchmarking. S06: FFXIVClientStructs documents Carbuncle, fairies, Queen, Rook and Lilybell under Pet; Buddy covers chocobo companions. Require BattleNpc object kind and explicit owner ID. Clear ownership, cast, tick and heal correlation on territory/instance changes, login and logout. Other actor-keyed status/shield/HP histories are not reset here. Atypical summon behavior still requires captures rather than guessing ownership. S07: self-sourced named damage on a non-owned, non-local target uses exact self-source packet matches first, then unique packet recovery. Preserve recovered identifiers; unknown or unnamed indirect events still need recorded evidence. S08: investigate duplicate prevention without value-only suppression.
+- S04: known source ownership is captured at packet time, including cached summon ownership; missing actor without evidence permits live fallback. This does not extend the correlation window or guarantee recovery after the ownership cache expires. S05: recover null sources of named direct action impacts only when a unique observed packet candidate exists. Foreign candidates and unknown sources block inference; cache eviction temporarily disables inference. This cannot prove completeness of packet capture, and unnamed/indirect events need separate evidence. Retaining foreign candidates increases cache work and needs benchmarking. S06: FFXIVClientStructs documents Carbuncle, fairies, Queen, Rook and Lilybell under Pet; Buddy covers chocobo companions. Require BattleNpc object kind and explicit owner ID. Clear ownership, cast, tick and heal correlation on territory/instance changes, login and logout. Other actor-keyed status/shield/HP histories are not reset here. Atypical summon behavior still requires captures rather than guessing ownership. S07: self-sourced named damage on a non-owned, non-local target uses exact self-source packet matches first, then unique packet recovery. Preserve recovered identifiers; unknown or unnamed indirect events still need recorded evidence. S08: permit one killing-blow notification per recipient per action packet; ordinary impacts retain independent FIFO correlation, even when amounts are identical. The existing pre-hit HP heuristic remains approximate. General cross-hook or repeated-packet duplication needs recorded evidence; do not suppress legitimate equal hits by amount.
 - M06–M07: validate filters, simultaneous and delayed multihits.
 - P17/T10/T11: measure timing, allocation and retention tradeoffs and validate in game. Benchmark harness does not establish a performance improvement on its own.
 
@@ -115,10 +116,10 @@ Run benchmarks:
 dotnet run --project tests/CorrelationTests/CorrelationTests.csproj -c Release -- --benchmark
 ```
 
-The manual workflow .github/workflows/release.yml runs tests and builds against Dalamud. Publish only by explicit maintainer choice. The 1.4.1.25 workflow succeeded. S04–S07 add regression checks that have not yet been executed. Further in-game validation remains pending.
+The manual workflow .github/workflows/release.yml runs tests and builds against Dalamud. Publish only by explicit maintainer choice. The 1.4.1.25 workflow succeeded. S04–S08 add regression checks that have not yet been executed. Further in-game validation remains pending.
 
 Research references: IINACT/ACT-compatible parsers, LMeter, Aethermeter, DamageTerror, MeterWay, and https://github.com/Sansflaire/DamageMeter (StatusTicks, CombatTracker, RESEARCH.md, BROKEN.md). Treat external implementations and claims as evidence to verify, not code to copy. ACT parser internals and extracted definitions may not be openly licensed. Combined ticks may require estimates, and FlyText can be delayed or filtered.
 
 ## Resuming work
 
-Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next code objective: S08; S06–S07 remain partial pending combat captures; A12 and P17 require measurements/comparison evidence.
+Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next code objective: M06; S06–S08 remain partial pending combat captures; A12 and P17 require measurements/comparison evidence.

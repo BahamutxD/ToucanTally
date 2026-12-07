@@ -318,6 +318,18 @@ Check(indirectCasts.TakeIndirectDamage(2, 3, 100) == (6L, 0, 8u, false), "Unique
 indirectCasts.Remember(7, 9, 2, 3, 100, true, 1, true);
 Check(indirectCasts.TakeIndirectDamage(2, 3, 100) == default, "Indirect damage does not consume healing");
 
+Span<uint> packetTargets = stackalloc uint[33];
+var packetTargetCount = 0;
+Check(PacketTargets.TryRecord(packetTargets, ref packetTargetCount, 2), "First killing notification for a target is allowed");
+Check(!PacketTargets.TryRecord(packetTargets, ref packetTargetCount, 2), "Repeated lethal effects on one target do not duplicate the notification");
+Check(PacketTargets.TryRecord(packetTargets, ref packetTargetCount, 3), "Different recipients get independent notifications");
+Check(!PacketTargets.TryRecord(packetTargets, ref packetTargetCount, 0), "Unknown recipient cannot be recorded");
+for (uint target = 4; target <= 34; target++)
+    Check(PacketTargets.TryRecord(packetTargets, ref packetTargetCount, target), "All packet recipients including caster fit");
+Check(packetTargetCount == 33 && !PacketTargets.TryRecord(packetTargets, ref packetTargetCount, 35), "Full packet target buffer stays bounded");
+packetTargetCount = 0;
+Check(PacketTargets.TryRecord(packetTargets, ref packetTargetCount, 2), "New packet does not inherit notification suppression");
+
 var casts = new CastMemory();
 var first = casts.NextId();
 var second = casts.NextId();

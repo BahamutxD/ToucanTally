@@ -189,6 +189,9 @@ internal sealed unsafe class ActionEffectHook : IDisposable
         }
 
         ToucanTally.Events.HealingBudget? healingBudget = null;
+        // One recipient can occur in several effect slots, but can only produce one killing-blow notification per packet.
+        Span<uint> notifiedTargets = stackalloc uint[MaxTargets + 1];
+        var notifiedCount = 0;
         for (var i = 0; i < targetCount; i++)
         {
             var targetId = targetEntityIds[i].ObjectId;
@@ -206,7 +209,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                     (EffectType)effect.Type is (EffectType.Heal or EffectType.Damage or EffectType.BlockedDamage or EffectType.ParriedDamage);
                 var recipient = onCaster ? casterEntityId : targetId;
                 var recipientActor = onCaster ? casterActor.Battle() : target;
-                Track(effect, header->ActionId, recipient, recipientActor, casterEntityId, localPlayerId, casterIsYours, actionDealtDamage, healCount > 0, castId, ref healingBudget, ref casterActor);
+                Track(effect, header->ActionId, recipient, recipientActor, casterEntityId, localPlayerId, casterIsYours, actionDealtDamage, healCount > 0, castId, ref healingBudget, ref casterActor, notifiedTargets, ref notifiedCount);
             }
 
             LogTarget(i, targetId, effects[i]);
@@ -305,7 +308,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
     /// Takes notes from one effect: which status was put on whom (to name DoT and HoT ticks later), how much of a
     /// heal was overheal (the target's HP is still pre-heal at this point), and whether a hit was a killing blow.
     /// </summary>
-    private void Track(Effect effect, uint actionId, uint targetId, IBattleChara? target, uint casterId, uint localPlayerId, bool fromPlayer, bool actionDealtDamage, bool hasHeal, long executionId, ref ToucanTally.Events.HealingBudget? healingBudget, ref CasterActor casterActor)
+    private void Track(Effect effect, uint actionId, uint targetId, IBattleChara? target, uint casterId, uint localPlayerId, bool fromPlayer, bool actionDealtDamage, bool hasHeal, long executionId, ref ToucanTally.Events.HealingBudget? healingBudget, ref CasterActor casterActor, Span<uint> notifiedTargets, ref int notifiedCount)
     {
         switch ((EffectType)effect.Type)
         {
@@ -374,7 +377,8 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                 break;
 
             case EffectType.Damage:
-                if (fromPlayer && target != null && target.CurrentHp > 0 && Effects.Amount(effect) >= target.CurrentHp)
+                if (fromPlayer && target != null && target.CurrentHp > 0 && Effects.Amount(effect) >= target.CurrentHp
+                    && ToucanTally.Events.PacketTargets.TryRecord(notifiedTargets, ref notifiedCount, targetId))
                 {
                     plugin.Overlay.Enqueue(plugin.EventBuilder.KillingBlow(target.Name.TextValue, actionId));
                 }
