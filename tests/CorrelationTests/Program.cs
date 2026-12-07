@@ -35,8 +35,18 @@ if (replayArg >= 0)
     return;
 }
 
+var correlationReplayArg = Array.IndexOf(args, "--replay-correlation");
+if (correlationReplayArg >= 0)
+{
+    if (correlationReplayArg + 1 >= args.Length)
+        throw new ArgumentException("--replay-correlation requires a complete correlation capture path");
+    CorrelationReplay.RunFile(args[correlationReplayArg + 1]);
+    return;
+}
+
 CaptureReport.Test();
 RecordedValidation.Test();
+CorrelationReplay.Test();
 
 var shieldHeal = new CombatEvent { Category = EventCategory.OutgoingHeal, SourceId = 1, TargetId = 2, ActionId = 3, ExecutionId = 4 };
 var shieldGain = new CombatEvent { Category = EventCategory.OutgoingShield, SourceId = 1, TargetId = 2, ActionId = 3, ExecutionId = 4 };

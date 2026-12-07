@@ -159,11 +159,25 @@ public sealed class Plugin : IDalamudPlugin
         ActorControlHook.Dispose();
         ActionEffectHook.Dispose();
         ScreenLogHook.Dispose();
+        StopCorrelationCapture();
         ClearActorCorrelations();
         GameSettings.Dispose();
         ShieldTracker.Dispose();
         HpTracker.Dispose();
         Overlay.Dispose();
+    }
+
+    internal bool CorrelationCaptureArmed { get; private set; }
+
+    internal void ArmCorrelationCapture() => CorrelationCaptureArmed = true;
+
+    internal void StopCorrelationCapture()
+    {
+        CorrelationCaptureArmed = false;
+        EventBuilder.Casts.Capture = null;
+        TickMemory.Capture = null;
+        HealMemory.Capture = null;
+        EventLog.EndCorrelation();
     }
 
     private void OnTerritoryChanged(uint _) => ClearActorCorrelations();
@@ -172,6 +186,8 @@ public sealed class Plugin : IDalamudPlugin
     // Entity IDs and pending packet correlations must not carry over to another zone or character.
     private void ClearActorCorrelations()
     {
+        var startCapture = CorrelationCaptureArmed && EventLog.Enabled;
+        StopCorrelationCapture();
         Actors.ClearOwnership();
         EventBuilder.ClearCorrelations();
         TickMemory.Clear();
@@ -179,6 +195,16 @@ public sealed class Plugin : IDalamudPlugin
         StatusMemory.Clear();
         HpTracker.Clear();
         ShieldTracker.Clear();
+        if (startCapture)
+        {
+            EventLog.BeginCorrelation();
+            if (EventLog.CorrelationActive)
+            {
+                EventBuilder.Casts.Capture = EventLog.RecordCorrelation;
+                TickMemory.Capture = EventLog.RecordCorrelation;
+                HealMemory.Capture = EventLog.RecordCorrelation;
+            }
+        }
     }
 
     public void SaveConfiguration()

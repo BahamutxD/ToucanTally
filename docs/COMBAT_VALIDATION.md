@@ -54,6 +54,21 @@ OutgoingHeal	Example heal	1	100	25
 
 These example numbers are synthetic, not measured combat. Amount must be raw damage or raw healing (effective healing plus overheal); normalize skill/status aliases to matching capture labels. Comparison strips an estimate marker from capture labels but counts estimated records separately. It reports capture-only and reference-only skills as well as deltas; no automatic pass is inferred from incomplete or mismatched recordings. Shield gauge estimates are excluded from this reference comparison.
 
+## Correlation-operation replay (unpublished follow-up)
+
+This opt-in journal records normalized operations at the three production cache boundaries, including exact/recovered cast matches, periodic FIFO and ownership snapshots, direct-heal ambiguity and overheal. It records numeric identifiers and amounts rather than character names or arbitrary raw network messages.
+
+1. In debug Logging, enable the event log, set the filter to `CorrelationCapture;CombatCapture`, and enable mirroring to the Dalamud log. Enable **Capture correlation operations (start at next zone/login)**.
+2. Change zone to start a fresh session after the correlation caches are cleared. Do not change the capture filter, clear the log, or disable logging mid-session. Record a short encounter. Stop by unchecking the correlation capture box; a zone transition also ends an active session.
+3. Save the complete session from the mirrored log, including its Start and End records. Review unrelated log lines before sharing. The rolling debug window may truncate the beginning.
+4. Replay the saved text with:
+
+```sh
+dotnet run --project tests/CorrelationTests/CorrelationTests.csproj -c Release -- --replay-correlation correlation.txt
+```
+
+Replay rejects missing start/end markers, sequence gaps, mixed sessions, backward timestamps and differing correlation results. A complete log proves reproducibility of the observed cache operations, not correctness of the original attribution. It does not replay native hook entry points, packet decoding, live status/actor queries, HP gauges or screen rendering. Indirect cast recovery is recorded as its actual exact and missing-source cache operations. Keep captures short; this mode serializes diagnostics only when explicitly armed and active.
+
 ## Comparison scenarios
 
 | Scenario | Evidence to examine |

@@ -21,6 +21,7 @@
     <Compile Include="../../ToucanTally/Events/CombatCapture.cs" Link="CombatCapture.cs" />
     <Compile Include="../../ToucanTally/Events/EventCategory.cs" Link="EventCategory.cs" />
     <Compile Include="../../ToucanTally/Events/CastMemory.cs" Link="CastMemory.cs" />
+    <Compile Include="../../ToucanTally/Events/CorrelationCapture.cs" Link="CorrelationCapture.cs" />
     <Compile Include="../../ToucanTally/Events/PacketTargets.cs" Link="PacketTargets.cs" />
     <Compile Include="../../ToucanTally/Formatting/NumberFormatter.cs" Link="NumberFormatter.cs" />
     <Compile Include="../../ToucanTally/NumberFormat.cs" Link="NumberFormat.cs" />

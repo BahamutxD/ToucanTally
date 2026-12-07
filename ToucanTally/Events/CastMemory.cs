@@ -10,6 +10,7 @@ internal sealed class CastMemory
     private long next;
     private long? recoveryBlockedUntil;
     private readonly Func<long> clock;
+    internal Action<CorrelationStep>? Capture { get; set; }
 
     public CastMemory() : this(static () => Environment.TickCount64) { }
 
@@ -40,6 +41,11 @@ internal sealed class CastMemory
             recoveryBlockedUntil = entries[0].At + 5000;
             entries.RemoveAt(0);
         }
+        Capture?.Invoke(new CorrelationStep
+        {
+            Operation = CorrelationOperation.CastRemember, AtMs = now, Id = id, Source = source,
+            Target = target, Action = action, Amount = amount, Heal = heal, Count = count, FromPlayer = fromPlayer,
+        });
     }
     /// <summary>Recover a missing source only from one unambiguous named impact.
     /// Include competing foreign impacts in the cache. Ambiguous candidates remain available for exact matches,
@@ -47,6 +53,18 @@ internal sealed class CastMemory
     public (long Id, int Count, uint Source, bool FromPlayer) TakeMissingSource(uint target, uint action, uint amount, bool heal)
     {
         var now = clock();
+        var result = RecoverCore(target, action, amount, heal, now);
+        Capture?.Invoke(new CorrelationStep
+        {
+            Operation = CorrelationOperation.CastRecover, AtMs = now, Target = target, Action = action,
+            Amount = amount, Heal = heal, Result = new CorrelationResult
+            { Found = result.Id != 0, Id = result.Id, Count = result.Count, Source = result.Source, FromPlayer = result.FromPlayer },
+        });
+        return result;
+    }
+
+    private (long Id, int Count, uint Source, bool FromPlayer) RecoverCore(uint target, uint action, uint amount, bool heal, long now)
+    {
         Prune(now);
         if (target == 0 || action == 0 || amount == 0 || (recoveryBlockedUntil.HasValue && now <= recoveryBlockedUntil.Value))
             return default;
@@ -88,6 +106,18 @@ internal sealed class CastMemory
     public (long Id, int Count) Take(uint source, uint target, uint action, uint amount, bool heal)
     {
         var now = clock();
+        var result = TakeCore(source, target, action, amount, heal, now);
+        Capture?.Invoke(new CorrelationStep
+        {
+            Operation = CorrelationOperation.CastTake, AtMs = now, Source = source, Target = target,
+            Action = action, Amount = amount, Heal = heal,
+            Result = new CorrelationResult { Found = result.Id != 0, Id = result.Id, Count = result.Count },
+        });
+        return result;
+    }
+
+    private (long Id, int Count) TakeCore(uint source, uint target, uint action, uint amount, bool heal, long now)
+    {
         Prune(now);
         for (var i = 0; i < entries.Count; i++)
         {

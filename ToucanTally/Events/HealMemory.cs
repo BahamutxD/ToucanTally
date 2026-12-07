@@ -30,6 +30,7 @@ internal sealed class HealMemory
 
     private readonly List<Entry> entries = new();
     private readonly Func<long> clock;
+    internal Action<CorrelationStep>? Capture { get; set; }
 
     public HealMemory() : this(static () => Environment.TickCount64) { }
 
@@ -59,6 +60,11 @@ internal sealed class HealMemory
         {
             entries.RemoveAt(0);
         }
+        Capture?.Invoke(new CorrelationStep
+        {
+            Operation = CorrelationOperation.HealRemember, AtMs = now, Source = sourceId, Target = targetId,
+            Action = actionId, Amount = amount, Overheal = overheal, FromPlayer = fromPlayer,
+        });
     }
 
     /// <summary>
@@ -67,16 +73,39 @@ internal sealed class HealMemory
     /// </summary>
     public bool HasMatch(uint sourceId, uint targetId, uint amount)
     {
-        Expire(clock());
+        var now = clock();
+        Expire(now);
+        var found = false;
         for (var i = 0; i < entries.Count; i++)
             if (Matches(entries[i], sourceId, targetId, amount))
-                return true;
-        return false;
+            {
+                found = true;
+                break;
+            }
+        Capture?.Invoke(new CorrelationStep
+        {
+            Operation = CorrelationOperation.HealHasMatch, AtMs = now, Source = sourceId, Target = targetId,
+            Amount = amount, Result = new CorrelationResult { Found = found },
+        });
+        return found;
     }
 
     public bool TryTake(uint sourceId, uint targetId, uint actionId, uint amount, out HealRecall recall, bool exactSource = false)
     {
         var now = clock();
+        var found = TakeCore(sourceId, targetId, actionId, amount, exactSource, now, out recall);
+        Capture?.Invoke(new CorrelationStep
+        {
+            Operation = CorrelationOperation.HealTake, AtMs = now, Source = sourceId, Target = targetId,
+            Action = actionId, Amount = amount, ExactSource = exactSource,
+            Result = new CorrelationResult
+            { Found = found, Action = recall.Action, Overheal = recall.Overheal, FromPlayer = recall.FromPlayer },
+        });
+        return found;
+    }
+
+    private bool TakeCore(uint sourceId, uint targetId, uint actionId, uint amount, bool exactSource, long now, out HealRecall recall)
+    {
         Expire(now);
 
         var index = -1;

@@ -109,6 +109,7 @@ internal sealed class DebugWindow : Window
         var enabled = plugin.EventLog.Enabled;
         if (ImGui.Checkbox("Enable event log (off at every load)", ref enabled))
         {
+            if (!enabled) plugin.StopCorrelationCapture();
             plugin.EventLog.Enabled = enabled;
         }
 
@@ -128,6 +129,16 @@ internal sealed class DebugWindow : Window
         if (ImGui.Checkbox("Capture structured combat events (built and displayed)", ref combatCapture))
             plugin.EventLog.CaptureCombatEvents = combatCapture;
         ImGui.TextDisabled("Use CombatCapture in the capture filter for comparison logs.");
+
+        var correlationCapture = plugin.CorrelationCaptureArmed || plugin.EventLog.CorrelationActive;
+        if (ImGui.Checkbox("Capture correlation operations (start at next zone/login)", ref correlationCapture))
+        {
+            if (correlationCapture) plugin.ArmCorrelationCapture();
+            else plugin.StopCorrelationCapture();
+        }
+        ImGui.TextDisabled(plugin.EventLog.CorrelationActive ? "Correlation capture active; uncheck to finish."
+            : plugin.CorrelationCaptureArmed ? "Armed; change zone to start with empty caches." : "Correlation capture off.");
+        ImGui.TextDisabled("Use CorrelationCapture in the filter and mirror to Dalamud log.");
 
         var toDalamud = configuration.LogToDalamud;
         changed |= ImGui.Checkbox("Mirror to Dalamud log (/xllog)", ref toDalamud);

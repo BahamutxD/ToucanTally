@@ -22,6 +22,38 @@ internal sealed class EventLog
 
     public bool Enabled { get; set; }
     public bool CaptureCombatEvents { get; set; }
+    private Guid correlationSession;
+    private long correlationSequence;
+    public bool CorrelationActive => correlationSession != Guid.Empty;
+
+    public void BeginCorrelation()
+    {
+        if (!Enabled || CorrelationActive) return;
+        correlationSession = Guid.NewGuid();
+        correlationSequence = 0;
+        RecordCorrelation(new CorrelationStep { Operation = CorrelationOperation.Start, AtMs = Environment.TickCount64 });
+    }
+
+    public void EndCorrelation()
+    {
+        if (!CorrelationActive) return;
+        RecordCorrelation(new CorrelationStep { Operation = CorrelationOperation.End, AtMs = Environment.TickCount64 });
+        correlationSession = Guid.Empty;
+    }
+
+    public void RecordCorrelation(CorrelationStep step)
+    {
+        if (!Enabled || !CorrelationActive) return;
+        try
+        {
+            var record = new CorrelationRecord(CorrelationCapture.Version, correlationSession, ++correlationSequence, step);
+            Add(CorrelationCapture.LogCategory, CorrelationCapture.Encode(record));
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Error(ex, "Structured correlation capture failed.");
+        }
+    }
 
     /// <summary>
     /// When not empty, only lines that contain one of these words (separated by ;) are kept, so a busy fight does not

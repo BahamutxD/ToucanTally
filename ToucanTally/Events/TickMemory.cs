@@ -36,6 +36,7 @@ internal sealed class TickMemory
 
     private readonly List<Entry> entries = new();
     private readonly Func<long> clock;
+    internal Action<CorrelationStep>? Capture { get; set; }
 
     public TickMemory() : this(static () => Environment.TickCount64) { }
 
@@ -71,6 +72,13 @@ internal sealed class TickMemory
         {
             entries.RemoveAt(0);
         }
+        if (Capture is { } capture)
+            capture(new CorrelationStep
+            {
+                Operation = CorrelationOperation.TickRemember, AtMs = now, Kind = kind, Target = targetId,
+                Amount = amount, Source = sourceId, Status = statusId, Share = CorrelationShare.From(share),
+                MissingHp = missingHp, NamedOwner = namedOwner, SourceOwner = sourceOwner,
+            });
     }
 
     /// <summary>
@@ -88,8 +96,15 @@ internal sealed class TickMemory
     /// </summary>
     public bool HasMatch(TickKind kind, uint targetId, uint amount)
     {
-        Expire(clock());
-        return FindMatch(kind, targetId, amount) >= 0;
+        var now = clock();
+        Expire(now);
+        var found = FindMatch(kind, targetId, amount) >= 0;
+        Capture?.Invoke(new CorrelationStep
+        {
+            Operation = CorrelationOperation.TickHasMatch, AtMs = now, Kind = kind, Target = targetId,
+            Amount = amount, Result = new CorrelationResult { Found = found },
+        });
+        return found;
     }
 
     public bool TryTake(TickKind kind, uint targetId, uint amount, out uint sourceId, out uint statusId)
@@ -106,11 +121,30 @@ internal sealed class TickMemory
 
     public bool TryTake(TickKind kind, uint targetId, uint amount, out uint sourceId, out uint statusId, out (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? share, out uint? missingHp, out PeriodicOwner? namedOwner, out PeriodicOwner? sourceOwner)
     {
+        var now = clock();
+        var found = TakeCore(kind, targetId, amount, now, out sourceId, out statusId, out share,
+            out missingHp, out namedOwner, out sourceOwner);
+        if (Capture is { } capture)
+            capture(new CorrelationStep
+            {
+                Operation = CorrelationOperation.TickTake, AtMs = now, Kind = kind, Target = targetId, Amount = amount,
+                Result = new CorrelationResult
+                {
+                    Found = found, Source = sourceId, Status = statusId, Share = CorrelationShare.From(share),
+                    MissingHp = missingHp, NamedOwner = namedOwner, SourceOwner = sourceOwner,
+                },
+            });
+        return found;
+    }
+
+    private bool TakeCore(TickKind kind, uint targetId, uint amount, long now, out uint sourceId, out uint statusId,
+        out (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? share, out uint? missingHp,
+        out PeriodicOwner? namedOwner, out PeriodicOwner? sourceOwner)
+    {
         sourceOwner = null;
         namedOwner = null;
         missingHp = null;
         share = null;
-        var now = clock();
         Expire(now);
         var index = FindMatch(kind, targetId, amount);
         if (index < 0)
