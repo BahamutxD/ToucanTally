@@ -1,7 +1,7 @@
 # ToucanTally development roadmap
 
-Last reconciled: 2026-12-07. Code checkpoint: `598e71c2be51fd37283638b5a4ef5cd1a36799da` (actor-lifetime and shield pairing safeguards), followed by offline output replay and normalized reference comparison. Development version remains 1.4.1.27.
-Published version: 1.4.1.26, built at `97978c7` by [workflow 47847133508](https://github.com/BahamutxD/ToucanTally/actions/runs/47847133508). Regression/build workflow succeeded; initial user testing seems good. Deep testing deferred until remaining implementation is ready. Development version: 1.4.1.27. New validation code is not yet executed.
+Last reconciled: 2026-12-07. Code checkpoint: `24073fd35abad9b46e78f8b28bf7a40d1e1a8203` (bundled validation tooling), published by `8caedf7`. Development version remains 1.4.1.27.
+Published version: 1.4.1.27, built at `24073fd` by [workflow 47849429888](https://github.com/BahamutxD/ToucanTally/actions/runs/47849429888). Regression, capture codec, output replay, normalized reference fixtures, synthetic stress, benchmarks and compilation all succeeded (0 warnings, 0 errors). Maintainer reports the plugin running normally in initial testing; deep in-game validation remains pending.
 
 ## Goals and working rules
 
@@ -9,7 +9,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 
 ## Progress
 
-46 of 55 objectives implemented (83.6%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
+47 of 55 objectives implemented (85.5%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
 
 | ID | Objective | State |
 |---|---|---|
@@ -29,7 +29,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | P14 | Selective ownership eviction | Implemented |
 | P15 | Disabled diagnostic overhead | Implemented |
 | P16 | Glyph and text allocations | Implemented |
-| P17 | Performance benchmark measurements | Partial: benchmarks now run in manual workflow logs; results not yet available |
+| P17 | Performance benchmark measurements | Implemented: measured formatter, text splitting and ownership cache trade-offs in workflow 47849429888; live profiling still pending |
 | A01 | Combined DoT attribution | Implemented |
 | A02 | Combined HoT attribution | Implemented |
 | A03 | Historical periodic calibration | Implemented |
@@ -66,7 +66,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | T07 | Benchmark harness | Implemented |
 | T08 | Recorded combat replay | Partial: offline built-output replay and conservation checks implemented; actual recordings and native packet replay pending |
 | T09 | ACT/IINACT comparison | Partial: normalized TSV comparison implemented; synchronized reference data and alignment pending |
-| T10 | Stress testing | Partial: deterministic high-density component scenarios added; execution and in-game stress pending |
+| T10 | Stress testing | Partial: 100,096 synthetic operations passed in 68.7 ms; live in-game stress still pending |
 | T11 | In-game validation | Pending |
 
 ## Recent checkpoints
@@ -100,6 +100,8 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | 3faff190 | Structured combat capture and offline reports |
 | a4228c4 | Version 1.4.1.27 |
 | 598e71c | Reset remaining actor histories and require same-execution shield pairing |
+| 24073fd | Offline output replay and normalized reference comparison |
+| 8caedf7 | Publish version 1.4.1.27 catalogue |
 
 ## Next work and known limitations
 
@@ -109,7 +111,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 - A12/T08/T09: opt-in CombatCapture JSON records expose built and displayed damage/healing/shields without actor names; reports preserve stage separation, totals, overheal, merged hits and estimated-label counts. See docs/COMBAT_VALIDATION.md. Offline output replay exercises automatic aggregation with recorded built impacts and checks conservation; normalized TSV reference comparison reports missing skills and hit/raw/effective/overheal differences. Neither is native packet replay or a native ACT importer. Actual synchronized recordings and parser comparison remain pending. Do not claim exact combined periodic attribution when the packet lacks the evidence.
 - S04: known source ownership is captured at packet time, including cached summon ownership; missing actor without evidence permits live fallback. This does not extend the correlation window or guarantee recovery after the ownership cache expires. S05: recover null sources of named direct action impacts only when a unique observed packet candidate exists. Foreign candidates and unknown sources block inference; cache eviction temporarily disables inference. This cannot prove completeness of packet capture, and unnamed/indirect events need separate evidence. Retaining foreign candidates increases cache work and needs benchmarking. S06: FFXIVClientStructs documents Carbuncle, fairies, Queen, Rook and Lilybell under Pet; Buddy covers chocobo companions. Require BattleNpc object kind and explicit owner ID. Clear ownership, cast, tick and heal correlation on territory/instance changes, login and logout. Follow-up 598e71c also clears status, shield, HP and periodic calibration histories on these transitions. Atypical summon behavior still requires captures rather than guessing ownership. S07: self-sourced named damage on a non-owned, non-local target uses exact self-source packet matches first, then unique packet recovery. Preserve recovered identifiers; unknown or unnamed indirect events still need recorded evidence. S08: permit one killing-blow notification per recipient per action packet; ordinary impacts retain independent FIFO correlation, even when amounts are identical. The existing pre-hit HP heuristic remains approximate. General cross-hook or repeated-packet duplication needs recorded evidence; do not suppress legitimate equal hits by amount.
 - M06: filtered impacts advance the completion count of automatic executions but never contribute amounts, metadata or visible hit counts. Manual batches separate periodic/auto-attack events and different filter names. Shield pairing now requires matching nonzero execution IDs; unmatched shields remain separate. Settings changes during an active batch and real combat behavior still need validation. M07: known execution batches renew a two-second idle timeout on observed impacts, capped at five seconds from batch start. Manual windows remain fixed. Separate packet execution IDs are not merged automatically; real multi-packet skills and late fragments need recorded validation.
-- P17/T10/T11: the manual workflow now runs existing allocation/time benchmarks and deterministic high-density synthetic component tests. Results appear in job logs without an additional artifact. Stress scenarios interleave concurrent executions, filtered hits, periodic ticks and heals, verify exact totals, and exercise cast-cache overflow recovery. These tests do not invoke live native hooks or rendering. Benchmark harness does not establish a performance improvement on its own; in-game validation remains necessary.
+- P17/T10/T11: the manual workflow now runs existing allocation/time benchmarks and deterministic high-density synthetic component tests. Results appear in job logs without an additional artifact. Stress scenarios interleave concurrent executions, filtered hits, periodic ticks and heals, verify exact totals, and exercise cast-cache overflow recovery. These tests do not invoke live native hooks or rendering. Workflow 47849429888 verified the synthetic tests and component measurements; see docs/COMBAT_VALIDATION.md. Live profiling and additional measurements of native hook/render overhead remain necessary.
 
 ## Architecture and verification
 
@@ -124,10 +126,10 @@ Run benchmarks:
 dotnet run --project tests/CorrelationTests/CorrelationTests.csproj -c Release -- --benchmark
 ```
 
-The manual workflow .github/workflows/release.yml runs tests, synthetic stress and benchmarks, then builds against Dalamud. Publish only by explicit maintainer choice. The 1.4.1.26 workflow succeeded before the new stress/benchmark changes. Build-only artifacts expire after one day; published main builds skip redundant temporary artifacts and keep their release package. No historical artifacts were deleted. New validation changes have not been executed. Further in-game validation remains pending.
+The manual workflow .github/workflows/release.yml runs tests, synthetic stress and benchmarks, then builds against Dalamud. Publish only by explicit maintainer choice. The 1.4.1.27 workflow succeeded with all new stress, capture and replay tests and benchmark measurements. Build-only artifacts expire after one day; published main builds skip redundant temporary artifacts and keep their release package. No historical artifacts were deleted. The published build skipped redundant artifact upload as intended. Further in-game validation remains pending.
 
 Research references: IINACT/ACT-compatible parsers, LMeter, Aethermeter, DamageTerror, MeterWay, and https://github.com/Sansflaire/DamageMeter (StatusTicks, CombatTracker, RESEARCH.md, BROKEN.md). Treat external implementations and claims as evidence to verify, not code to copy. ACT parser internals and extracted definitions may not be openly licensed. Combined ticks may require estimates, and FlyText can be delayed or filtered.
 
 ## Resuming work
 
-Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next: compile version 1.4.1.27 once, inspect benchmark/stress results and use the bundled capture, output replay and normalized reference comparison tools. No further speculative attribution changes are planned without actual captures. S06–S08, P17, T08–T10 remain partial; A12 requires recorded comparison evidence.
+Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next: validate the published 1.4.1.27 build using the bundled capture, output replay and normalized reference comparison tools during actual encounters. No further speculative attribution changes are planned without actual captures. S06–S08 and T08–T10 remain partial; A12 and T11 require live evidence.

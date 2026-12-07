@@ -2,7 +2,18 @@
 
 ## Current evidence
 
-The 1.4.1.26 build and its regression suite succeeded. Version 1.4.1.27 includes synthetic stress tests and structured capture/report tooling; it requires a build. No actual parser parity or live stress measurement is claimed yet.
+The published 1.4.1.27 build ([workflow 47849429888](https://github.com/BahamutxD/ToucanTally/actions/runs/47849429888), code `24073fd`) passed all automated validation, with zero build warnings/errors. Initial maintainer testing reports normal operation. No actual parser parity or live stress measurement is claimed yet.
+
+### Measured component baseline (2026-12-07)
+
+| Benchmark | Original | Optimized |
+|---|---:|---:|
+| Decorated short formatting, 200,000 calls | 37.58 ms; 93.14 B/op | 30.32 ms; 37.14 B/op |
+| Text run splitting, 500,000 calls | 213.89 ms; 256 B/op | 111.98 ms; 0 B/op |
+| Ownership insertion at capacity, 200,000 calls | 11.22 ms; 56.1 ns/op | 201.46 ms; 1,007.3 ns/op |
+| Recent entities retained after churn | 144/256 | 256/256 |
+
+Matching formatter and text-splitting checksums were reported. The synthetic stress suite passed 38,400 cast impacts, 38,400 periodic ticks, 19,200 heals and 4,096 overflow inserts in 68.7 ms (assertions included). The selective ownership eviction deliberately trades insertion speed under sustained saturation for retention. These are single hosted-runner component measurements, not controlled live frame-time or end-to-end accuracy measurements.
 
 ## Capture a short controlled encounter
 
