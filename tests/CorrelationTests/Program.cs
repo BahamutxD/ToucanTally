@@ -258,6 +258,55 @@ aggregator.Tick(1f, output);
 Check(output.Count == 2, "Different filter names do not share a manual batch");
 output.Clear();
 
+// Staggered known impacts renew an idle window without changing manual aggregation.
+output.Clear();
+aggregator.Clear();
+CombatEvent Staggered(long id, uint amount, int expected = 3) => new()
+{
+    Category = EventCategory.OutgoingDamage, Label = "Staggered", ExecutionId = id,
+    ExpectedHits = expected, Amount = amount,
+};
+aggregator.Add(Staggered(101, 100), 0, output, true);
+aggregator.Tick(1.5f, output);
+aggregator.Add(Staggered(101, 200), 0, output, true);
+aggregator.Tick(1.5f, output);
+Check(output.Count == 0, "Known staggered execution stays open while new impacts arrive");
+aggregator.Add(Staggered(101, 300), 0, output, true);
+Check(output.Count == 1 && output[0].Amount == 600 && output[0].Hits == 3, "Staggered execution completes as one batch");
+output.Clear();
+aggregator.Add(Staggered(102, 10, 5), 0, output, true);
+aggregator.Tick(1.5f, output);
+aggregator.Add(Staggered(102, 20, 5), 0, output, true);
+aggregator.Tick(1.5f, output);
+aggregator.Add(Staggered(102, 30, 5), 0, output, true);
+aggregator.Tick(1.5f, output);
+aggregator.Add(Staggered(102, 40, 5), 0, output, true);
+aggregator.Tick(0.5f, output);
+Check(output.Count == 1 && output[0].Amount == 100 && output[0].Hits == 4, "Automatic absolute timeout remains bounded at five seconds");
+output.Clear();
+aggregator.Add(Staggered(103, 100), 0, output, true);
+aggregator.Tick(1.5f, output);
+aggregator.Add(Staggered(104, 100), 0, output, true);
+aggregator.Tick(0.5f, output);
+Check(output.Count == 1 && output[0].ExecutionId == 103, "Another execution cannot renew the first execution's idle timer");
+aggregator.Tick(1.5f, output);
+Check(output.Count == 2 && output[1].ExecutionId == 104, "Separate delayed execution times out independently");
+output.Clear();
+aggregator.Add(Staggered(105, 100), 1f, output);
+aggregator.Tick(0.75f, output);
+aggregator.Add(Staggered(106, 200), 1f, output);
+aggregator.Tick(0.25f, output);
+Check(output.Count == 1 && output[0].Amount == 300, "Manual window remains measured from first hit");
+output.Clear();
+aggregator.Add(Staggered(107, 100), 0, output, true);
+aggregator.Tick(1.5f, output);
+aggregator.Add(Staggered(107, 200), 0, output, automatic: true, visible: false);
+aggregator.Tick(1f, output);
+Check(output.Count == 0, "Filtered observed impact renews the known execution idle window");
+aggregator.Add(Staggered(107, 300), 0, output, true);
+Check(output.Count == 1 && output[0].Amount == 400 && output[0].Hits == 2, "Delayed filtered impact completes without changing totals");
+output.Clear();
+
 long castNow = 100;
 var timedCasts = new CastMemory(() => castNow);
 timedCasts.Remember(1, 1, 2, 3, 100, false, 2);

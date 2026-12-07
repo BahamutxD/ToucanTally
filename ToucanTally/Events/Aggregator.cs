@@ -9,6 +9,9 @@ namespace ToucanTally.Events;
 /// </summary>
 internal sealed class Aggregator
 {
+    private const float AutomaticIdleSeconds = 2f;
+    private const float AutomaticMaxSeconds = 5f;
+
     private sealed class Batch
     {
         public CombatEvent? First;
@@ -26,6 +29,7 @@ internal sealed class Aggregator
         public bool MixedExecutions;
         public bool AllPureShield = true;
         public float Age;
+        public float IdleAge;
     }
 
     private readonly record struct BatchKey(EventCategory Category, string Label, string FilterName, long Execution, bool IsTick, bool AutoAttack, bool LabelIsSkill);
@@ -44,7 +48,7 @@ internal sealed class Aggregator
         // A hidden impact contributes only to completion of a known automatic execution.
         // It must never enter a manual aggregate or contribute any visible amount or metadata.
         if (!visible && execution == 0) return;
-        if (execution != 0) window = combatEvent.ExpectedHits > 1 ? 2f : 0f;
+        if (execution != 0) window = combatEvent.ExpectedHits > 1 ? AutomaticIdleSeconds : 0f;
         if (window <= 0)
         {
             if (visible) output.Add(combatEvent);
@@ -60,6 +64,8 @@ internal sealed class Aggregator
         }
 
         batch.Seen++;
+        // Staggered impacts renew the idle window, but never extend the absolute lifetime.
+        if (execution != 0) batch.IdleAge = 0f;
         if (visible)
         {
             var first = batch.First ??= combatEvent;
@@ -92,7 +98,11 @@ internal sealed class Aggregator
         foreach (var (key, batch) in batches)
         {
             batch.Age += deltaSeconds;
-            if (batch.Age >= batch.Window)
+            batch.IdleAge += deltaSeconds;
+            var timedOut = key.Execution != 0
+                ? batch.IdleAge >= batch.Window || batch.Age >= AutomaticMaxSeconds
+                : batch.Age >= batch.Window;
+            if (timedOut)
             {
                 expired.Add((key, batch));
             }
