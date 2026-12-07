@@ -309,32 +309,33 @@ foreach (var format in new[] { ToucanTally.NumberFormat.Full, ToucanTally.Number
     Check(!CasterOwnership.IsYours(false, true, false, CasterLookupState.Missing, true, Counting, 7, 1) && fallbackCalls == 2, "Native caster pointer takes precedence over lookups");
     Check(CasterOwnership.IsYours(true, false, false, CasterLookupState.NonBattle, false, Counting, 7, 1) && fallbackCalls == 2, "Local player is always yours");
 }
+static List<(string Text, bool IsFallback, float X)> OriginalSplit(string text, FakeGlyphs source)
+{
+    var runs = new List<(string, bool, float)>(4);
+    var x = 0f;
+    var start = 0;
+    if (text.Length == 0) return runs;
+    var isFallback = source.UsesFallback(text[0]);
+    var width = source.Advance(isFallback, text[0]);
+    for (var i = 1; i < text.Length; i++)
+    {
+        var nextFallback = source.UsesFallback(text[i]);
+        if (nextFallback != isFallback)
+        {
+            runs.Add((text[start..i], isFallback, x));
+            x += width;
+            start = i;
+            isFallback = nextFallback;
+            width = 0f;
+        }
+        width += source.Advance(isFallback, text[i]);
+    }
+    runs.Add((text[start..], isFallback, x));
+    return runs;
+}
+
 // Text run splitting must match the original list-and-substring implementation.
 {
-    static List<(string Text, bool IsFallback, float X)> OriginalSplit(string text, FakeGlyphs source)
-    {
-        var runs = new List<(string, bool, float)>(4);
-        var x = 0f;
-        var start = 0;
-        if (text.Length == 0) return runs;
-        var isFallback = source.UsesFallback(text[0]);
-        var width = source.Advance(isFallback, text[0]);
-        for (var i = 1; i < text.Length; i++)
-        {
-            var nextFallback = source.UsesFallback(text[i]);
-            if (nextFallback != isFallback)
-            {
-                runs.Add((text[start..i], isFallback, x));
-                x += width;
-                start = i;
-                isFallback = nextFallback;
-                width = 0f;
-            }
-            width += source.Advance(isFallback, text[i]);
-        }
-        runs.Add((text[start..], isFallback, x));
-        return runs;
-    }
     var glyphs = new FakeGlyphs();
     var alphabet = "abcxyzXYZ0123 !?\u03b2\u03b3\u65e5\u672c\u8a9e\u3042";
     var splitRandom = new Random(4242);
@@ -379,6 +380,50 @@ if (Array.IndexOf(args, "--benchmark") >= 0)
     }
     Measure("Original decorated short", amount => "+" + OriginalNumber(amount, ToucanTally.NumberFormat.Short) + "!");
     Measure("Optimized decorated short", amount => ToucanTally.Formatting.NumberFormatter.Format(amount, ToucanTally.NumberFormat.Short, "+", "!"));
+
+    void MeasureOperation(string name, int iterations, Func<int, long> operation)
+    {
+        for (var i = 0; i < Math.Min(iterations, 10000); i++) _ = operation(i);
+        var watch = new System.Diagnostics.Stopwatch();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        watch.Start();
+        var checksum = 0L;
+        for (var i = 0; i < iterations; i++) checksum += operation(i);
+        watch.Stop();
+        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Console.WriteLine($"{name}: {watch.Elapsed.TotalMilliseconds:F2} ms, {bytes / (double)iterations:F2} bytes/op, {watch.Elapsed.TotalMilliseconds * 1e6 / iterations:F1} ns/op, checksum {checksum}");
+    }
+
+    // Fallback-font text splitting: original list and substrings against slices in a reusable buffer.
+    var splitTexts = new[] { "Fate Projection \u03b2", "\u30d2\u30fc\u30e9\u30fc \u65e5\u672c\u8a9e 123", "Plain Latin text", "a\u03b2a\u03b2a\u03b2a\u03b2" };
+    var benchGlyphs = new FakeGlyphs();
+    var benchBuffer = new TextRun[64];
+    MeasureOperation("Original run split", 500000, i =>
+    {
+        var runs = OriginalSplit(splitTexts[i & 3], benchGlyphs);
+        var total = 0L;
+        foreach (var run in runs) total += run.Text.Length;
+        return total;
+    });
+    MeasureOperation("Optimized run split", 500000, i =>
+    {
+        var text = splitTexts[i & 3];
+        var count = TextRunSplitter.Split(text, benchBuffer, benchGlyphs);
+        var total = 0L;
+        for (var r = 0; r < count; r++) total += benchBuffer[r].Length;
+        return total;
+    });
+
+    // Ownership cache with a steady stream of new entities, so every insert happens at capacity.
+    var oldOwnership = new ClearOnFullOwnership();
+    var newOwnership = new OwnershipMemory();
+    for (uint entity = 1; entity <= 256; entity++) { oldOwnership.Remember(entity, 10, 0); newOwnership.Remember(entity, 10, 0); }
+    MeasureOperation("Original ownership insert at capacity (clears cache)", 200000, i => { oldOwnership.Remember((uint)(i + 1000), 10, i); return 1; });
+    MeasureOperation("Optimized ownership insert at capacity (evicts oldest)", 200000, i => { newOwnership.Remember((uint)(i + 1000), 10, i); return 1; });
+    var oldKept = 0; var newKept = 0;
+    for (var i = 0; i < 200000; i++) { oldOwnership.Remember((uint)(i + 500000), 10, 1_000_000 + i); newOwnership.Remember((uint)(i + 500000), 10, 1_000_000 + i); }
+    for (var i = 199744; i < 200000; i++) { if (oldOwnership.WasOwned((uint)(i + 500000), 10, 1_000_000 + 199999)) oldKept++; if (newOwnership.WasOwned((uint)(i + 500000), 10, 1_000_000 + 199999)) newKept++; }
+    Console.WriteLine($"Newest 256 entities still remembered after sustained churn: original {oldKept}, optimized {newKept}");
 }
 
 // Deterministic stand-in for the primary and fallback fonts: Latin letters, digits and punctuation are primary.
@@ -386,4 +431,26 @@ readonly struct FakeGlyphs : IGlyphSource
 {
     public bool UsesFallback(char c) => c > 0x2FF;
     public float Advance(bool fallback, char c) => fallback ? 1.5f + c % 7 * 0.25f : 0.5f + c % 5 * 0.125f;
+}
+
+// The previous ownership cache, kept only so the benchmark can compare it with the selective eviction.
+sealed class ClearOnFullOwnership
+{
+    private readonly Dictionary<uint, (uint Owner, long At)> entries = new();
+    public void Remember(uint entity, uint owner, long now)
+    {
+        if (entity == 0 || owner == 0) return;
+        if (entries.Count >= 256)
+        {
+            if (entries.ContainsKey(entity)) { entries[entity] = (owner, now); return; }
+            entries.Clear();
+        }
+        entries[entity] = (owner, now);
+    }
+    public bool WasOwned(uint entity, uint owner, long now)
+    {
+        if (!entries.TryGetValue(entity, out var entry)) return false;
+        if (now < entry.At || now - entry.At > 5000) { entries.Remove(entity); return false; }
+        return owner != 0 && entry.Owner == owner;
+    }
 }
