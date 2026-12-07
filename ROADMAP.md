@@ -1,6 +1,6 @@
 # ToucanTally development roadmap
 
-Last reconciled: 2026-12-07. Code checkpoint: `687743bf09e72b016c15684c24d80256f0c2055d` (ordered ownership and correlation-operation replay), published by `59a3745`. Development version remains 1.4.1.28 (unpublished live profiling and bounded validation recording follow-ups).
+Last reconciled: 2026-12-07. Code checkpoint: `687743bf09e72b016c15684c24d80256f0c2055d` (ordered ownership and correlation-operation replay), published by `59a3745`. Development version: 1.4.1.29, bundling opt-in overlay profiling and bounded structured validation recording (pending compilation).
 Published version: 1.4.1.28, built at `687743b` by [workflow 47854994263](https://github.com/BahamutxD/ToucanTally/actions/runs/47854994263). All regression, ownership parity, correlation journal, output replay, normalized reference fixtures, synthetic stress and benchmark steps passed; compilation had zero errors and warnings. Maintainer reports normal initial operation; deep in-game validation remains pending.
 
 ## Goals and working rules
@@ -109,6 +109,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | 59a3745 | Publish version 1.4.1.28 catalogue |
 | 04c6f56 | Record verified 1.4.1.28 test and benchmark results |
 | 3d856da | Opt-in overlay profiling and capacity-eviction counts |
+| b20c091 | Bounded start/stop/copy validation recording |
 
 ## Next work and known limitations
 
@@ -139,4 +140,4 @@ Research references: IINACT/ACT-compatible parsers, LMeter, Aethermeter, DamageT
 
 ## Resuming work
 
-Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next: validate the published 1.4.1.28 build using the bundled combat capture, correlation journal, output replay and normalized reference comparison tools during actual encounters. The ownership and correlation follow-ups passed the automated build. The new overlay profiler and bounded validation recorder require compilation at the next code checkpoint. Continue live validation with complete captures; do not mark native decoding or reference parity verified from replay alone. No further speculative attribution changes are planned without actual captures. S06–S08 and T08–T10 remain partial; A12 and T11 require live evidence.
+Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next: validate the published 1.4.1.28 build using the bundled combat capture, correlation journal, output replay and normalized reference comparison tools during actual encounters. The ownership and correlation follow-ups passed the automated build. Compile 1.4.1.29 once to verify the overlay profiler and bounded validation recorder, including explicit incomplete-recording rejection. Then collect one short actual combat capture and an independent busy-encounter performance summary. Continue live validation with complete captures; do not mark native decoding or reference parity verified from replay alone. No further speculative attribution changes are planned without actual captures. S06–S08 and T08–T10 remain partial; A12 and T11 require live evidence.

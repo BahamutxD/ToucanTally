@@ -6,12 +6,13 @@ namespace ToucanTally.Events;
 /// <summary>Separate bounded structured recording; never writes files or silently rolls off old records.</summary>
 internal sealed class StructuredCaptureBuffer
 {
+    internal const string IncompleteMarker = "[ToucanTallyRecordingIncomplete]";
     private readonly object gate = new();
     private readonly int maxRecords;
     private readonly int maxCharacters;
     private StringBuilder buffer = new();
     private volatile bool active;
-    private bool incomplete;
+    private string? incompleteReason;
     private int records;
 
     internal StructuredCaptureBuffer(int maxRecords = 16384, int maxCharacters = 4 * 1024 * 1024)
@@ -29,7 +30,7 @@ internal sealed class StructuredCaptureBuffer
         {
             buffer = new StringBuilder();
             records = 0;
-            incomplete = false;
+            incompleteReason = null;
             active = true;
         }
     }
@@ -51,7 +52,7 @@ internal sealed class StructuredCaptureBuffer
             var length = (long)category.Length + payload.Length + 4;
             if (records >= maxRecords || length > maxCharacters - buffer.Length)
             {
-                incomplete = true;
+                incompleteReason = "recording capacity reached; repeat with a shorter encounter.";
                 active = false;
                 return;
             }
@@ -61,16 +62,30 @@ internal sealed class StructuredCaptureBuffer
         }
     }
 
+    internal void MarkIncomplete()
+    {
+        lock (gate)
+        {
+            if (!active) return;
+            incompleteReason = "a structured record could not be captured; repeat the encounter.";
+            active = false;
+        }
+    }
+
     internal string Dump()
     {
-        lock (gate) return buffer.ToString();
+        lock (gate)
+        {
+            var text = buffer.ToString();
+            return incompleteReason == null ? text : IncompleteMarker + "\n" + text;
+        }
     }
 
     internal string Describe()
     {
         lock (gate)
         {
-            var state = incomplete ? "INCOMPLETE: recording capacity reached; repeat with a shorter encounter."
+            var state = incompleteReason != null ? "INCOMPLETE: " + incompleteReason
                 : active ? "Recording" : records == 0 ? "No recording" : "Recording stopped";
             return FormattableString.Invariant($"{state} {records}/{maxRecords} records, {buffer.Length}/{maxCharacters} characters.");
         }

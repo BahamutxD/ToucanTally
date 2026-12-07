@@ -54,6 +54,7 @@ internal sealed class EventLog
         }
         catch (Exception ex)
         {
+            ValidationCapture.MarkIncomplete();
             Plugin.Log.Error(ex, "Structured correlation capture failed.");
         }
     }
@@ -108,6 +109,7 @@ internal sealed class EventLog
         }
         catch (Exception ex)
         {
+            if (toCapture) ValidationCapture.MarkIncomplete();
             Plugin.Log.Error(ex, "Structured combat capture failed.");
         }
     }

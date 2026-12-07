@@ -29,11 +29,11 @@ Matching formatter and text-splitting checksums were reported. The synthetic str
 
 All measured cache workloads reported zero recurring allocations after warmup. The ordered cache reduces sustained churn cost by 65.4% against the scan cache, but increases common refresh cost. This is a trade-off, not proof of overall performance improvement. The 30,000 mixed-operation ownership parity tests, correlation-journal fixtures and 100,096-operation synthetic stress suite passed. Live captures remain outstanding.
 
-## Quick recording (unpublished follow-up)
+## Quick recording (1.4.1.29, pending build)
 
 For a short combat-output comparison, open `/toucanex debug`, expand **Validation recording**, select **Start fresh recording**, close the window and play a short encounter. Wait for pending combat text to finish, reopen the window, select **Stop recording** and **Copy recording**. Paste the result into a text file. No general logging or manual capture filter is required.
 
-The recorder keeps a separate in-memory buffer capped at 16,384 records or 4,194,304 UTF-16 characters. It stops with an explicit incomplete-recording warning if either limit would be exceeded; it does not overwrite the start. Restart with a shorter encounter if that happens. Copying is enabled only when recording is stopped. Starting fresh replaces the previous recording. No files are automatically written, and raw debug lines are excluded.
+The recorder keeps a separate in-memory buffer capped at 16,384 records or 4,194,304 UTF-16 characters. It stops with an explicit incomplete-recording warning if either limit would be exceeded or structured serialization fails; it does not overwrite the start. Copied incomplete recordings include a marker that the offline report and replay tools reject. Restart with a shorter encounter if that happens. Copying is enabled only when recording is stopped. Starting fresh replaces the previous recording. No files are automatically written, and raw debug lines are excluded.
 
 This collects built/displayed output, not raw packets. If the optional correlation journal is also active, its structured records are included; start the recorder before entering the zone where the journal begins, then finish the journal before stopping the recorder. Correlation replay still requires a complete session. Keep preview disabled and do not use synthetic test events. These controls require the next build.
 
@@ -89,7 +89,7 @@ dotnet run --project tests/CorrelationTests/CorrelationTests.csproj -c Release -
 
 Replay rejects missing start/end markers, sequence gaps, mixed sessions, backward timestamps and differing correlation results. A complete log proves reproducibility of the observed cache operations, not correctness of the original attribution. It does not replay native hook entry points, packet decoding, live status/actor queries, HP gauges or screen rendering. Indirect cast recovery is recorded as its actual exact and missing-source cache operations. Keep captures short; this mode serializes diagnostics only when explicitly armed and active.
 
-## Live overlay profiling (unpublished follow-up)
+## Live overlay profiling (1.4.1.29, pending build)
 
 In `/toucanex debug`, expand **Overlay performance**. Turn off event logging and preview, select **Start fresh measurement**, and close the debug window. Play normally through one busy encounter, then reopen the window, select **Stop measurement**, and **Copy performance summary**. A second idle measurement with identical settings can establish a baseline.
 

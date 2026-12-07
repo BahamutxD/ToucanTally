@@ -68,6 +68,8 @@ internal static class CorrelationCapture
     public static CorrelationRecord? DecodeLine(string line)
     {
         const string marker = "[CorrelationCapture] ";
+        if (line == StructuredCaptureBuffer.IncompleteMarker)
+            throw new FormatException("Incomplete structured recording; repeat the encounter before comparing totals.");
         var index = line.IndexOf(marker, StringComparison.Ordinal);
         if (index < 0) return null;
         var record = JsonSerializer.Deserialize<CorrelationRecord>(line.AsSpan(index + marker.Length))

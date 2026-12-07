@@ -34,6 +34,8 @@ internal static class CombatCapture
     public static CapturedCombat? DecodeLine(string line)
     {
         const string marker = "[CombatCapture] ";
+        if (line == StructuredCaptureBuffer.IncompleteMarker)
+            throw new FormatException("Incomplete structured recording; repeat the encounter before comparing totals.");
         var index = line.IndexOf(marker, StringComparison.Ordinal);
         if (index < 0) return null;
         var record = JsonSerializer.Deserialize<CapturedCombat>(line.AsSpan(index + marker.Length))

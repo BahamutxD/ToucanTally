@@ -20,7 +20,8 @@ internal static class StructuredCaptureScenarios
         var saved = buffer.Dump();
         Check(saved == "[CombatCapture] {}\n[CorrelationCapture] {\"sequence\":1}\n", "preserve both structured streams, exclude unrelated lines");
         buffer.Append(CombatCapture.LogCategory, "{\"extra\":1}");
-        Check(!buffer.Active && buffer.Dump() == saved && buffer.Describe().Contains("INCOMPLETE", StringComparison.Ordinal), "record limit preserves prefix and reports incomplete");
+        Check(!buffer.Active && buffer.Dump() == StructuredCaptureBuffer.IncompleteMarker + "\n" + saved
+            && buffer.Describe().Contains("INCOMPLETE", StringComparison.Ordinal), "record limit preserves prefix and reports incomplete");
         buffer.Stop();
         Check(buffer.Describe().Contains("INCOMPLETE", StringComparison.Ordinal), "stop preserves capacity warning");
         buffer.Start();
@@ -35,7 +36,19 @@ internal static class StructuredCaptureScenarios
         exact.Append(CombatCapture.LogCategory, "{}");
         Check(exact.Active && exact.Dump() == "[CombatCapture] {}\n", "exact character limit accepted");
         exact.Append(CombatCapture.LogCategory, "{}");
-        Check(!exact.Active && exact.Dump() == "[CombatCapture] {}\n" && exact.Describe().Contains("INCOMPLETE", StringComparison.Ordinal), "character overflow stops without rolling");
+        Check(!exact.Active && exact.Dump() == StructuredCaptureBuffer.IncompleteMarker + "\n[CombatCapture] {}\n"
+            && exact.Describe().Contains("INCOMPLETE", StringComparison.Ordinal), "character overflow stops without rolling");
+        exact.Start();
+        exact.MarkIncomplete();
+        Check(!exact.Active && exact.Dump() == StructuredCaptureBuffer.IncompleteMarker + "\n", "capture failure marks recording incomplete");
+        void Reject(Action decode)
+        {
+            try { decode(); }
+            catch (FormatException) { return; }
+            throw new InvalidOperationException("Incomplete recording was accepted");
+        }
+        Reject(() => CombatCapture.DecodeLine(StructuredCaptureBuffer.IncompleteMarker));
+        Reject(() => CorrelationCapture.DecodeLine(StructuredCaptureBuffer.IncompleteMarker));
         Console.WriteLine("Bounded structured recording regression tests passed.");
     }
 }
