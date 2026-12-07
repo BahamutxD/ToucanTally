@@ -38,6 +38,66 @@ internal static class RecordedValidation
         return records;
     }
 
+    // Overlay directions describe the recipient, whereas a player's parser totals
+    // normally include heals to themselves. Normalize only supported ownership evidence.
+    private sealed record ReferenceInput(List<CapturedCombat> Records, int SelfHeals, int SummonSelfHeals,
+        int UnresolvedIncoming, long UnresolvedEffective, int OtherIncoming);
+
+    private static ReferenceInput NormalizeReferenceInput(IEnumerable<CapturedCombat> input)
+    {
+        var built = input.Where(r => !r.Displayed).ToArray();
+        var localTargets = built.Where(r => r.Category is EventCategory.IncomingDamage
+            or EventCategory.IncomingHeal or EventCategory.IncomingShield)
+            .Select(r => r.TargetId).Where(id => id != 0).Distinct().ToArray();
+        if (localTargets.Length > 1)
+            throw new InvalidDataException("Multiple incoming recipient IDs: compare one player and encounter at a time.");
+        var local = localTargets.Length == 1 ? localTargets[0] : 0u;
+
+        // An outgoing action identifies an owned source for that execution, not for
+        // all future uses of that entity ID. Do not infer ownership by name or amount.
+        var ownedExecutions = built.Where(r => r.Category is EventCategory.OutgoingDamage
+            or EventCategory.OutgoingHeal or EventCategory.OutgoingShield)
+            .Where(r => r.SourceId != 0 && r.ActionId != 0 && r.ExecutionId > 0)
+            .Select(r => (r.SourceId, r.ActionId, r.ExecutionId)).ToHashSet();
+        var records = new List<CapturedCombat>();
+        int self = 0, summon = 0, unresolved = 0, other = 0;
+        long unresolvedEffective = 0;
+        foreach (var record in built)
+        {
+            if (Comparable(record.Category))
+            {
+                records.Add(record);
+                continue;
+            }
+            if (record.Category != EventCategory.IncomingHeal) continue;
+            var localRecipient = local != 0 && record.TargetId == local;
+            // Direct screen-log heals can identify the recipient as their apparent
+            // source (observed with Panhaima). Require an actual cast correlation.
+            // Tick sources are taken from the matched tick message instead.
+            var selfSource = localRecipient && record.SourceId == local;
+            var directEvidence = record.ActionId != 0 && record.ExecutionId > 0;
+            if (selfSource && (record.IsTick || directEvidence))
+            {
+                self++;
+                records.Add(record with { Category = EventCategory.OutgoingHeal });
+            }
+            else if (localRecipient && record.SourceId != 0 && record.SourceId != local && directEvidence
+                && ownedExecutions.Contains((record.SourceId, record.ActionId, record.ExecutionId)))
+            {
+                summon++;
+                records.Add(record with { Category = EventCategory.OutgoingHeal });
+            }
+            else if (!localRecipient || selfSource || record.SourceId == 0)
+            {
+                unresolved++;
+                unresolvedEffective += (long)record.Amount - record.Overheal;
+            }
+            else other++; // Other-source heals without matching owned-execution evidence.
+        }
+        if (records.Count == 0) throw new InvalidDataException("No comparable built player records.");
+        return new(records, self, summon, unresolved, unresolvedEffective, other);
+    }
+
     private static Dictionary<Key, Totals> CaptureTotals(IEnumerable<CapturedCombat> records)
     {
         var totals = new Dictionary<Key, Totals>();
@@ -79,9 +139,14 @@ internal static class RecordedValidation
 
     public static void Compare(string capture, string reference)
     {
-        var actual = CaptureTotals(ReadBuilt(File.ReadLines(capture)));
+        var input = NormalizeReferenceInput(File.ReadLines(capture)
+            .Select(CombatCapture.DecodeLine).OfType<CapturedCombat>());
+        var actual = CaptureTotals(input.Records);
         var expected = ReferenceTotals(File.ReadLines(reference));
-        Console.WriteLine("Built outgoing totals; positive deltas mean ToucanTally is higher. Missing rows are shown explicitly.");
+        Console.WriteLine("Built player totals, including evidence-supported self-heals; positive deltas mean ToucanTally is higher.");
+        Console.WriteLine($"Included self heals: {input.SelfHeals}; same-execution owned-source self heals: {input.SummonSelfHeals}.");
+        Console.WriteLine($"Unresolved incoming heals excluded: {input.UnresolvedIncoming} ({input.UnresolvedEffective} effective); other-source incoming heals without owned-execution evidence excluded: {input.OtherIncoming}.");
+        Console.WriteLine("Excluded records may include unattributed owned effects. Differences are diagnostic, not proof of parser error.");
         Console.WriteLine("Category | Skill | Present in | Hits delta | Raw delta | Effective delta | Overheal delta | Estimated records");
         foreach (var key in actual.Keys.Union(expected.Keys).OrderBy(k => k.Category).ThenBy(k => k.Skill, StringComparer.Ordinal))
         {
@@ -164,6 +229,32 @@ internal static class RecordedValidation
             throw new Exception("Invalid reference accepted");
         }
         catch (InvalidDataException) { }
-        Console.WriteLine("Normalized reference and output replay tests passed.");
+        // Synthetic fixture based on live findings; no original actor IDs or capture retained.
+        CapturedCombat Heal(EventCategory category, uint source, uint target, long id, uint action = 20, bool tick = false)
+            => new(CombatCapture.Version, 100, false, category, "Heal", source, target, action, id, 1,
+                100, 25, 0, 1, tick, false, false, null);
+        var direct = Heal(EventCategory.IncomingHeal, 1, 1, 4);
+        var ownTick = Heal(EventCategory.IncomingHeal, 1, 1, 0, 0, true);
+        var summonedOther = Heal(EventCategory.OutgoingHeal, 2, 3, 5);
+        var summonedSelf = Heal(EventCategory.IncomingHeal, 2, 1, 5);
+        var uncorrelatedSelf = Heal(EventCategory.IncomingHeal, 1, 1, 0, 99);
+        var unknownSource = Heal(EventCategory.IncomingHeal, 0, 1, 0);
+        var unrelatedOther = Heal(EventCategory.IncomingHeal, 2, 1, 6);
+        var wrongAction = Heal(EventCategory.IncomingHeal, 2, 1, 5, 21);
+        var normalized = NormalizeReferenceInput(new[] { direct, ownTick, summonedOther, summonedSelf,
+            uncorrelatedSelf, unknownSource, unrelatedOther, wrongAction, direct with { Displayed = true } });
+        var healKey = new Key(EventCategory.OutgoingHeal, "Heal");
+        var normalizedTotals = CaptureTotals(normalized.Records)[healKey];
+        if (normalized.SelfHeals != 2 || normalized.SummonSelfHeals != 1 || normalized.UnresolvedIncoming != 2
+            || normalized.OtherIncoming != 2 || normalized.UnresolvedEffective != 150
+            || normalizedTotals.Hits != 4 || normalizedTotals.Amount != 400 || normalizedTotals.Overheal != 100)
+            throw new Exception("Reference normalization must include supported self-heals only, without double counting.");
+        try
+        {
+            NormalizeReferenceInput(new[] { direct, direct with { TargetId = 99 } });
+            throw new Exception("Mixed local recipients accepted");
+        }
+        catch (InvalidDataException) { }
+        Console.WriteLine("Normalized reference, self-heal attribution and output replay tests passed.");
     }
 }

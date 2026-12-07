@@ -74,6 +74,8 @@ OutgoingHeal	Example heal	1	100	25
 
 These example numbers are synthetic, not measured combat. Amount must be raw damage or raw healing (effective healing plus overheal); normalize skill/status aliases to matching capture labels. Comparison strips an estimate marker from capture labels but counts estimated records separately. It reports capture-only and reference-only skills as well as deltas; no automatic pass is inferred from incomplete or mismatched recordings. Shield gauge estimates are excluded from this reference comparison.
 
+The offline comparison now uses player-oriented totals: in addition to outgoing heals to other recipients, it includes incoming heals on the local player when source evidence identifies them as the player's own. Direct self-heals require nonzero action and execution IDs; self-sourced periodic ticks use the recorded packet source; an owned summoned entity's heal on the player requires a matching outgoing source/action/execution. Uncorrelated apparent self-heals and unknown sources are reported separately instead of assumed owned. Other-source heals without matching execution evidence are excluded. Mixed incoming recipient IDs are rejected. Normalize reference data to the same player, including self-healing; compare unresolved attribution and skill aliases before interpreting differences. This changes only the standalone comparison command, not the plugin's display or capture format.
+
 ## Correlation-operation replay (available in 1.4.1.28)
 
 This opt-in journal records normalized operations at the three production cache boundaries, including exact/recovered cast matches, periodic FIFO and ownership snapshots, direct-heal ambiguity and overheal. It records numeric identifiers and amounts rather than character names or arbitrary raw network messages.
@@ -211,3 +213,14 @@ Maintainer supplied a second live output capture, with 818 valid JSON records (5
 - One outgoing Celestial Opposition execution had six built impacts with ExpectedHits=7 (all six were full overheal). All other recorded nonzero execution groups for damage/healing had consistent observed and expected hit counts. The capture cannot distinguish an overestimated expected count from an absent screen-log event; a complete correlation journal or reference recording is needed. No effective loss was observed in the records actually built.
 
 This capture establishes output-stage consistency for these scenarios. It does not independently verify all native events, exact periodic/shield estimates, fairy behavior, or ACT/IINACT parity. No speculative attribution change or rebuild is justified by these data alone.
+
+### Reference normalization review — 2026-12-07
+
+The maintainer reports continued ordinary use of 1.4.1.29 without observed problems. Reviewing both previous captures exposed a comparison boundary: the overlay classifies heals received by the local player as incoming even when cast by that player. An outgoing-only comparison therefore omits self-heals. Independent local analysis of the complete supplied files using the conservative normalization rules above produced:
+
+| Capture | Effective outgoing-to-others healing | Supported local self-healing | Same-execution owned-source self-healing | Normalized effective player healing |
+|---|---:|---:|---:|---:|
+| Sage | 82,200 | 54,399 | 0 | 136,599 |
+| Astrologian | 283,645 | 92,401 | 0 | 376,046 |
+
+The Astrologian sample has 41 supported local-source incoming heals and four same-execution Stellar Explosion self-heals (44,921 raw, all overheal). One apparent self-sourced named direct heal, Panhaima (9,946 effective), had no cast execution evidence. It is excluded from player totals and reported unresolved, rather than automatically attributed to Astrologian. These are capture-based normalization results, not parser parity. The C# comparison change and synthetic fixture have not yet executed in CI. No game plugin source, version, published release or raw user log was changed or uploaded.

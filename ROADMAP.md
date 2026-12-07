@@ -1,6 +1,6 @@
 # ToucanTally development roadmap
 
-Last reconciled: 2026-12-07. Code checkpoint: `9f7b4a3321f248311977f035512316e4552df265` (live overlay profiling and bounded structured validation recording), published by `be9ff41`. Development version remains 1.4.1.29.
+Last reconciled: 2026-12-07. Code checkpoint: `9f7b4a3321f248311977f035512316e4552df265` (live overlay profiling and bounded structured validation recording), published by `be9ff41`. Development version remains 1.4.1.29. Offline comparison tooling follow-up only; no plugin change.
 Published version: 1.4.1.29, built at `9f7b4a3` by [workflow 47857374806](https://github.com/BahamutxD/ToucanTally/actions/runs/47857374806). All regression, ownership parity, correlation journal, output replay, profiler, bounded recording, normalized reference fixtures, synthetic stress and benchmark steps passed; compilation had zero errors and warnings. Maintainer screenshot confirms both new diagnostic panels operate in game. Deep validation remains pending.
 
 ## Goals and working rules
@@ -65,7 +65,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | T06 | Formatting parity | Implemented |
 | T07 | Benchmark harness | Implemented |
 | T08 | Recorded combat replay | Partial: 94- and 818-record live output captures inspected offline, including damage, effective healing, aggregation and shield conservation; production replay verified on synthetic fixtures only; real correlation journal/native decoding pending |
-| T09 | ACT/IINACT comparison | Partial: normalized TSV comparison implemented; synchronized reference data and alignment pending |
+| T09 | ACT/IINACT comparison | Partial: normalized TSV comparison implemented; offline follow-up includes evidence-supported self-heals and reports unresolved incoming records; synchronized reference data and compilation of follow-up pending |
 | T10 | Stress testing | Partial: synthetic suites passed; sustained live sample covers 46,727 frames over 863.56 s, 510 dequeued events, zero capacity evictions; extreme burst density and native hook/GPU costs unverified |
 | T11 | In-game validation | Partial: 818-record Astrologian capture preserves all recorded damage, effective healing and estimated shield totals through routing; ten merged lines and thirty shield attribution groups checked; one expected-heal count discrepancy needs packet evidence; full scenario coverage pending |
 
@@ -112,6 +112,8 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | b20c091 | Bounded start/stop/copy validation recording |
 | 9f7b4a3 | Incomplete-recording integrity and version 1.4.1.29 |
 | be9ff41 | Publish version 1.4.1.29 catalogue |
+| a78bca4 | Document live Astrologian capture conservation |
+
 
 ## Next work and known limitations
 
@@ -142,4 +144,4 @@ Research references: IINACT/ACT-compatible parsers, LMeter, Aethermeter, DamageT
 
 ## Resuming work
 
-Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next: validate the published 1.4.1.29 build using the bundled combat capture, correlation journal, output replay and normalized reference comparison tools during actual encounters. Compilation and all automated tests passed. Preliminary in-game profiling and recording are working. First copied combat recording and sustained 14-minute performance summary inspected. No additional performance change is justified by observed overlay measurements. A 618.515-second Astrologian output capture now covers periodic effects, Stellar Explosion, multi-target healing and shields. All recorded effective amounts are conserved. Next: targeted fairy/summon and multi-target damage coverage, preferably with a complete correlation journal and aligned reference totals; inspect one expected-count discrepancy (Celestial Opposition: six built outgoing impacts versus seven expected). Continue live validation with complete captures; do not mark native decoding or reference parity verified from replay alone. No further speculative attribution changes are planned without actual captures. S06–S08 and T08–T11 remain partial; A12 requires aligned reference evidence.
+Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next: validate the published 1.4.1.29 build using the bundled combat capture, correlation journal, output replay and normalized reference comparison tools during actual encounters. Compilation and all automated tests passed. Preliminary in-game profiling and recording are working. First copied combat recording and sustained 14-minute performance summary inspected. No additional performance change is justified by observed overlay measurements. A 618.515-second Astrologian output capture now covers periodic effects, Stellar Explosion, multi-target healing and shields. All recorded effective amounts are conserved. Next: targeted fairy/summon and multi-target damage coverage, preferably with a complete correlation journal and aligned reference totals; inspect one expected-count discrepancy (Celestial Opposition: six built outgoing impacts versus seven expected). Continue live validation with complete captures; do not mark native decoding or reference parity verified from replay alone. Maintainer reports continued normal use without observed issues. Reference comparison now normalizes evidence-supported self-heals, which the recipient-oriented overlay classifies as incoming; uncaptured or uncorrelated ownership remains unresolved. Offline regression additions require a future test run; no plugin rebuild required. No further speculative attribution changes are planned without actual captures. S06–S08 and T08–T11 remain partial; A12 requires aligned reference evidence.
