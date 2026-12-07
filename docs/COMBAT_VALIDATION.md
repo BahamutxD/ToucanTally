@@ -171,3 +171,21 @@ The combat recording has 94 records spanning 111.593 seconds between first and l
 | Incoming healing | 14 | 2 | 209,639 | 76,710 |
 
 All recorded outgoing damage and healing amounts are preserved through routing. Eleven unrouted heals were full overheals; the final effective Regen tick (13,630) may have been pending when recording stopped. This sample is not a native packet replay or an independent accuracy comparison; it has no outgoing periodic, shield or summon validation. The performance sample is low-density and does not include native hook or GPU cost. Next: a short Scholar encounter with fairy heals, DoTs, shields and multi-target actions; allow pending text to flush before stopping. Reference comparison and real correlation-journal replay remain outstanding.
+
+### Sustained live overlay measurement — 1.4.1.29
+
+Maintainer supplied a stopped performance summary for 46,727 frames over 863.56 sampled seconds. Encounter/job, settings, and recording state were not specified for this sample.
+
+| Metric | Observation |
+|---|---:|
+| Frames / sampled interval | 46,727 / 863.56 s |
+| Game/UI frame interval mean / max | 18.481 / 270.220 ms |
+| Routing elapsed mean / max | 0.001 / 0.701 ms |
+| Overlay elapsed mean / max | 0.009 / 2.819 ms |
+| Overlay frames above 1 / 5 ms | 3 / 0 |
+| Dequeued events / routed lines | 510 / 196 |
+| Capacity-evicted waiting lines | 0 |
+| Sampled peak queue / pending batches / shield pairs | 6 / 4 / 8 |
+| Sampled peak waiting / active lines | 0 / 8 |
+
+Average reported overlay elapsed time is approximately 0.049% of the average game/UI frame interval (ratio of rounded means). No capacity evictions were observed; this does not establish that all native combat events were received or all routed lines were rendered. The 270.220 ms game/UI frame maximum cannot be attributed to the overlay from separate maxima. Native hook/GPU costs and extreme burst workloads are unmeasured. Sustained ordinary-play overlay validation is encouraging; prioritize remaining attribution evidence rather than speculative performance changes.
