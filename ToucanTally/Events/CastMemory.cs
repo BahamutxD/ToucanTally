@@ -75,6 +75,16 @@ internal sealed class CastMemory
         return (match.Id, match.Count, match.Source, match.FromPlayer);
     }
 
+    /// <summary>Some named damage text reports its recipient as the source. Never reinterpret an exact self-source
+    /// packet match; otherwise require the same unique packet evidence as missing-source recovery.</summary>
+    public (long Id, int Count, uint Source, bool FromPlayer) TakeIndirectDamage(uint target, uint action, uint amount)
+    {
+        if (target == 0 || action == 0 || amount == 0) return default;
+        var direct = Take(target, target, action, amount, false);
+        if (direct.Id != 0) return (direct.Id, direct.Count, target, false);
+        return TakeMissingSource(target, action, amount, false);
+    }
+
     public (long Id, int Count) Take(uint source, uint target, uint action, uint amount, bool heal)
     {
         var now = clock();

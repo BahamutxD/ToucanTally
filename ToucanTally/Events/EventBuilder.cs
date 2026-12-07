@@ -234,11 +234,27 @@ internal sealed unsafe class EventBuilder
         var sourceId = EntityId(source);
         var targetId = EntityId(target);
         var missingNamedSource = source == null && actionKind == ActionType.Action && actionId != 0;
-        var recovered = missingNamedSource && LocalPlayerId() != 0
-            ? Casts.TakeMissingSource(targetId, actionId, (uint)amount, false) : default;
-        if (missingNamedSource) fromPlayer = recovered.FromPlayer;
+        // Self-sourced named damage on someone else can be indirect damage, but only a unique packet
+        // candidate justifies recovering its caster. A real self-damage packet takes precedence.
+        var indirectNamedSource = source != null && source == target && !fromPlayer && !onPlayer
+            && actionKind == ActionType.Action && actionId != 0;
+        var recovery = (missingNamedSource || indirectNamedSource) && LocalPlayerId() != 0;
+        var recovered = recovery
+            ? indirectNamedSource
+                ? Casts.TakeIndirectDamage(targetId, actionId, (uint)amount)
+                : Casts.TakeMissingSource(targetId, actionId, (uint)amount, false)
+            : default;
+        if (recovery)
+        {
+            fromPlayer = recovered.FromPlayer;
+            if (recovered.Id != 0 && recovered.Source != sourceId)
+            {
+                if (Tracing) Trace!($"Recovered named damage {amount} on {Name(target)}: packet source {recovered.Source:X}, yours={fromPlayer}");
+                sourceId = recovered.Source;
+            }
+        }
         // Exact foreign matches also consume their candidate, so they cannot pollute later inference.
-        var matchedCast = missingNamedSource ? (Id: recovered.Id, Count: recovered.Count)
+        var matchedCast = recovery ? (Id: recovered.Id, Count: recovered.Count)
             : Casts.Take(sourceId, targetId, actionId, (uint)amount, false);
 
         if (fromPlayer && !onPlayer)
@@ -252,6 +268,9 @@ internal sealed unsafe class EventBuilder
                 IconId = names.ActionIcon(actionKind, actionId),
                 Modifier = modifier,
                 IsAutoAttack = autoAttack,
+                SourceId = sourceId,
+                TargetId = targetId,
+                ActionId = actionId,
                 ExecutionId = cast.Id,
                 ExpectedHits = cast.Count,
             };

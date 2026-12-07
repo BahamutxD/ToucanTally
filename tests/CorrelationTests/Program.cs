@@ -301,6 +301,23 @@ zoneHeals.Remember(9, 2, 3, 100, 0, true);
 zoneHeals.Clear();
 Check(!zoneHeals.HasMatch(9, 2, 100), "Old zone heal candidates are cleared");
 
+var indirectCasts = new CastMemory();
+indirectCasts.Remember(1, 9, 2, 3, 100, false, 2, true);
+Check(indirectCasts.TakeIndirectDamage(2, 3, 100) == (1L, 2, 9u, true), "Unique named indirect damage recovers caster");
+Check(indirectCasts.TakeIndirectDamage(2, 3, 100) == default, "Recovered indirect candidate is consumed");
+indirectCasts.Remember(2, 9, 2, 3, 100, false, 2, true);
+indirectCasts.Remember(3, 2, 2, 3, 100, false, 0, false);
+Check(indirectCasts.TakeIndirectDamage(2, 3, 100) == (3L, 0, 2u, false), "Exact self-damage takes priority over inference");
+Check(indirectCasts.Take(9, 2, 3, 100, false).Id == 2, "Self-damage does not consume unrelated owned packet");
+indirectCasts.Remember(4, 9, 2, 3, 100, false, 1, true);
+indirectCasts.Remember(5, 8, 2, 3, 100, false, 0, false);
+Check(indirectCasts.TakeIndirectDamage(2, 3, 100) == default, "Competing foreign damage prevents indirect attribution");
+indirectCasts.Clear();
+indirectCasts.Remember(6, 8, 2, 3, 100, false, 0, false);
+Check(indirectCasts.TakeIndirectDamage(2, 3, 100) == (6L, 0, 8u, false), "Unique foreign indirect hit stays foreign");
+indirectCasts.Remember(7, 9, 2, 3, 100, true, 1, true);
+Check(indirectCasts.TakeIndirectDamage(2, 3, 100) == default, "Indirect damage does not consume healing");
+
 var casts = new CastMemory();
 var first = casts.NextId();
 var second = casts.NextId();
