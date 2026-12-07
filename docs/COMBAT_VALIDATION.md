@@ -144,3 +144,30 @@ dotnet run --project tests/CorrelationTests/CorrelationTests.csproj -c Release -
 The manual workflow runs this command before building the plugin; results are in the job log. Synthetic component tests do not exercise the live hooks or rendering. Benchmark wall times on hosted runners are noisy, and selective eviction intentionally trades some CPU for retention. Do not compare timing across machines as if they were controlled measurements.
 
 Full packet replay, synchronized reference-parser recordings and live performance validation remain open.
+
+### Follow-up live evidence — 1.4.1.29
+
+Maintainer supplied a performance summary and combat-output recording. Their sampling windows are not assumed identical. Only aggregate observations are retained here, not raw entity identifiers or original capture.
+
+| Metric | Observation |
+|---|---:|
+| Frames / sampled interval | 3,279 / 54.87 s |
+| Game/UI frame interval mean / max | 16.733 / 77.864 ms |
+| Routing CPU mean / max | 0.002 / 0.153 ms |
+| Overlay CPU mean / max | 0.023 / 2.039 ms |
+| Overlay frames above 1 / 5 ms | 2 / 0 |
+| Dequeued events / routed lines | 57 / 23 |
+| Capacity-evicted waiting lines | 0 |
+| Sampled peak queue / pending batches / shield pairs | 3 / 1 / 2 |
+| Sampled peak waiting / active lines | 0 / 4 |
+
+The combat recording has 94 records spanning 111.593 seconds between first and last events. Offline output analysis:
+
+| Category | Built records | Routed records | Built amount | Routed amount |
+|---|---:|---:|---:|---:|
+| Outgoing damage | 35 | 35 | 1,646,072 | 1,646,072 |
+| Outgoing healing | 2 | 2 | 111,818 | 111,818 |
+| Incoming damage | 2 | 2 | 135,231 | 135,231 |
+| Incoming healing | 14 | 2 | 209,639 | 76,710 |
+
+All recorded outgoing damage and healing amounts are preserved through routing. Eleven unrouted heals were full overheals; the final effective Regen tick (13,630) may have been pending when recording stopped. This sample is not a native packet replay or an independent accuracy comparison; it has no outgoing periodic, shield or summon validation. The performance sample is low-density and does not include native hook or GPU cost. Next: a short Scholar encounter with fairy heals, DoTs, shields and multi-target actions; allow pending text to flush before stopping. Reference comparison and real correlation-journal replay remain outstanding.
