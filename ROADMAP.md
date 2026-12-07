@@ -9,7 +9,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 
 ## Progress
 
-39 of 55 objectives implemented (70.9%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
+40 of 55 objectives implemented (72.7%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
 
 | ID | Objective | State |
 |---|---|---|
@@ -38,8 +38,8 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | A06 | Shield detection and estimation | Implemented |
 | A07 | Named source-less HoTs | Implemented |
 | A08 | Ambiguous periodic source handling | Implemented: known foreign source rejected; exclusive named ownership required |
-| A09 | Periodic status recognition | Next |
-| A10 | Shield attribution | Pending |
+| A09 | Periodic status recognition | Implemented: named packet evidence supplements descriptions |
+| A10 | Shield attribution | Next |
 | A11 | Combined tick estimation | Pending |
 | A12 | Compare reference parsers | Pending |
 | S01 | Active pet ownership | Implemented |
@@ -87,7 +87,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 
 ## Next work and known limitations
 
-- A09: inspect Names.IsPeriodic and status metadata; reduce dependence on English descriptions without falsely classifying non-periodic statuses. Use independently verified game data and add regression coverage.
+- A09: named positive periodic packets now teach status kind when the status row exists. English descriptions remain a fallback for statuses not observed yet; evidence is per plugin instance, not a complete status table.
 - A10: validate shield candidate classification, baseline invalidation, gauge deltas and source attribution.
 - A11: distinguish a missing packet-time actor snapshot from a valid empty status list; improve calibrated weighting and ambiguity handling. Named source-less ticks currently use live status ownership, which can change after packet arrival. Known owned unnamed DoT ticks retain existing estimation behavior. Unmatched DoT fallback remains approximate. Investigate identical-amount correlations and direct/periodic heal collisions using recorded evidence.
 - A12/T08/T09: compare recorded events with reference parsers. Do not claim exact combined periodic attribution when the packet lacks the evidence.
@@ -108,10 +108,10 @@ Run benchmarks:
 dotnet run --project tests/CorrelationTests/CorrelationTests.csproj -c Release -- --benchmark
 ```
 
-The manual workflow .github/workflows/release.yml runs tests and builds against Dalamud. Publish only by explicit maintainer choice. A08 added seven regression checks but they have not been executed in this session. The last successful release predates A08 and the native hook fix.
+The manual workflow .github/workflows/release.yml runs tests and builds against Dalamud. Publish only by explicit maintainer choice. A08 and A09 added regression checks but they have not been executed in this session. The last successful release predates A08 and the native hook fix.
 
 Research references: IINACT/ACT-compatible parsers, LMeter, Aethermeter, DamageTerror, MeterWay, and https://github.com/Sansflaire/DamageMeter (StatusTicks, CombatTracker, RESEARCH.md, BROKEN.md). Treat external implementations and claims as evidence to verify, not code to copy. ACT parser internals and extracted definitions may not be openly licensed. Combined ticks may require estimates, and FlyText can be delayed or filtered.
 
 ## Resuming work
 
-Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next code objective: A09; P17 remains partial.
+Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next code objective: A10; P17 remains partial.

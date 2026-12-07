@@ -107,6 +107,7 @@ internal sealed class ActorControlHook : IDisposable
             // A missing source is not proof of player ownership.
             if ((category == DotCategory || category == HotCategory) && arg2 > 0)
             {
+                plugin.Names.ObservePeriodic(arg1, category == HotCategory);
                 uint? missingHp = null;
                 if (category == HotCategory && Plugin.ObjectTable.SearchByEntityId(entityId) is Dalamud.Game.ClientState.Objects.Types.IBattleChara actor && actor.MaxHp > 0)
                     missingHp = actor.MaxHp > actor.CurrentHp ? actor.MaxHp - actor.CurrentHp : 0u;

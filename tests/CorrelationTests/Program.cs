@@ -363,6 +363,19 @@ static List<(string Text, bool IsFallback, float X)> OriginalSplit(string text, 
     Check(TextRunSplitter.Split("a\u03b2a\u03b2a\u03b2", worst, glyphs) == 6, "Worst case needs one run per character");
 }
 // A named periodic status without a source is only shown as yours when no one else shares it.
+var periodicEvidence = new PeriodicEvidence();
+Check(!periodicEvidence.IsObserved(42, false) && !periodicEvidence.IsObserved(42, true), "Unobserved status has no packet evidence");
+periodicEvidence.Observe(0, false);
+Check(!periodicEvidence.IsObserved(0, false), "Combined tick does not identify a status");
+periodicEvidence.Observe(42, false);
+Check(periodicEvidence.IsObserved(42, false) && !periodicEvidence.IsObserved(42, true), "Damage evidence is isolated from healing");
+periodicEvidence.Observe(42, false);
+periodicEvidence.Observe(42, true);
+Check(periodicEvidence.IsObserved(42, false) && periodicEvidence.IsObserved(42, true), "A status can independently tick for both kinds");
+Check(!periodicEvidence.IsObserved(43, false), "Other statuses do not inherit evidence");
+var independentEvidence = new PeriodicEvidence();
+Check(!independentEvidence.IsObserved(42, false), "Evidence is scoped to the current plugin instance");
+
 Check(PeriodicOwnership.Classify(0, 0) == PeriodicOwner.NotYours, "Status not on the target is not yours");
 Check(PeriodicOwnership.Classify(0, 2) == PeriodicOwner.NotYours, "Foreign-only status is not yours");
 Check(PeriodicOwnership.Classify(1, 0) == PeriodicOwner.Yours, "Own-only status is yours");

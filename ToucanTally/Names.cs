@@ -169,9 +169,21 @@ internal sealed class Names
     // English sheet descriptions provide a language-independent heuristic, not a potency table.
     private readonly ExcelSheet<Status>? periodicStatuses = Plugin.DataManager.GetExcelSheet<Status>(ClientLanguage.English);
 
+    private readonly Events.PeriodicEvidence periodicEvidence = new();
+
+    // A named tick is direct evidence of its kind, even when the description never mentions periodic effects.
+    // Validate the row first; unknown network values and combined ticks are not status evidence.
+    public void ObservePeriodic(uint id, bool healing)
+    {
+        if (id == 0 || periodicEvidence.IsObserved(id, healing)) return;
+        if (statuses?.GetRowOrDefault(id) is not null || periodicStatuses?.GetRowOrDefault(id) is not null)
+            periodicEvidence.Observe(id, healing);
+    }
+
     private readonly Dictionary<(uint, bool), bool> periodicKinds = new();
     public bool IsPeriodic(uint id, bool healing)
     {
+        if (periodicEvidence.IsObserved(id, healing)) return true;
         if (periodicKinds.TryGetValue((id, healing), out var cached)) return cached;
         var description = periodicStatuses?.GetRowOrDefault(id)?.Description.ExtractText() ?? string.Empty;
         var text = description.ToLowerInvariant();
