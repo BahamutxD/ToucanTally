@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
@@ -59,6 +60,7 @@ internal sealed class Overlay : IDisposable
 
     public bool MoveMode;
     public bool PreviewMode;
+    internal OverlayProfile Profile { get; } = new();
 
     public Overlay(Plugin plugin)
     {
@@ -100,6 +102,10 @@ internal sealed class Overlay : IDisposable
     /// </summary>
     private void Draw()
     {
+        // No Stopwatch calls, queue counts or runtime scans on the disabled path.
+        var measuring = Profile.Active;
+        var queuedBefore = measuring ? queue.Count : 0;
+        var started = measuring ? Stopwatch.GetTimestamp() : 0;
         var configuration = plugin.Configuration;
         var viewport = ImGuiHelpers.MainViewport;
         var deltaSeconds = ImGui.GetIO().DeltaTime;
@@ -109,7 +115,9 @@ internal sealed class Overlay : IDisposable
             preview.Tick(deltaSeconds, queue);
         }
 
-        Route(configuration, deltaSeconds);
+        var routeStarted = measuring ? Stopwatch.GetTimestamp() : 0;
+        var counts = Route(configuration, deltaSeconds, measuring);
+        var routeEnded = measuring ? Stopwatch.GetTimestamp() : 0;
 
         ImGui.SetNextWindowPos(viewport.Pos);
         ImGui.SetNextWindowSize(viewport.Size);
@@ -136,14 +144,34 @@ internal sealed class Overlay : IDisposable
         {
             DrawMoveBoxes(configuration, viewport.Pos, viewport.Size);
         }
+
+        if (measuring)
+        {
+            var ended = Stopwatch.GetTimestamp();
+            var pending = 0;
+            var active = 0;
+            foreach (var runtime in runtimes.Values)
+            {
+                pending += runtime.PendingCount;
+                active += runtime.ActiveCount;
+            }
+            Profile.Record(new OverlayFrameSample(
+                deltaSeconds * 1000.0, Stopwatch.GetElapsedTime(routeStarted, routeEnded).TotalMilliseconds,
+                Stopwatch.GetElapsedTime(started, ended).TotalMilliseconds,
+                queuedBefore, queue.Count, counts.Drained, counts.Routed, counts.Dropped,
+                pending, active, aggregator.PendingCount, shieldPairs.Count));
+        }
     }
 
     /// <summary>
     /// Takes every event that came in since the last frame. Drops the ones that are switched off or filtered out,
     /// merges repeated hits of the same skill, and hands the rest to the box they belong to.
     /// </summary>
-    private void Route(Configuration configuration, float deltaSeconds)
+    private (int Drained, int Routed, int Dropped) Route(Configuration configuration, float deltaSeconds, bool measuring)
     {
+        var drained = 0;
+        var routedCount = 0;
+        var droppedCount = 0;
         ready.Clear();
         routed.Clear();
         removedAreas.Clear();
@@ -168,6 +196,7 @@ internal sealed class Overlay : IDisposable
         var now = Environment.TickCount64;
         while (queue.TryDequeue(out var combatEvent))
         {
+            if (measuring) drained++;
             if (!configuration.Events.TryGetValue(combatEvent.Category, out var setting) || !setting.Enabled)
             {
                 continue;
@@ -259,10 +288,16 @@ internal sealed class Overlay : IDisposable
                 runtimes[setting.AreaId] = runtime;
             }
 
-            runtime.Add(LineComposer.Compose(combatEvent, setting, configuration));
+            var dropped = runtime.Add(LineComposer.Compose(combatEvent, setting, configuration));
+            if (measuring)
+            {
+                routedCount++;
+                if (dropped) droppedCount++;
+            }
             // Preview events are synthetic and must not enter reference-parser comparisons.
             if (!PreviewMode) plugin.EventLog.RecordCombat(combatEvent, displayed: true);
         }
+        return (drained, routedCount, droppedCount);
     }
 
     /// <summary>

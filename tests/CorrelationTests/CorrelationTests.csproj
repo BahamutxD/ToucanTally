@@ -26,5 +26,6 @@
     <Compile Include="../../ToucanTally/Formatting/NumberFormatter.cs" Link="NumberFormatter.cs" />
     <Compile Include="../../ToucanTally/NumberFormat.cs" Link="NumberFormat.cs" />
     <Compile Include="../../ToucanTally/Rendering/TextRunSplitter.cs" Link="TextRunSplitter.cs" />
+    <Compile Include="../../ToucanTally/Rendering/OverlayProfile.cs" Link="OverlayProfile.cs" />
   </ItemGroup>
 </Project>

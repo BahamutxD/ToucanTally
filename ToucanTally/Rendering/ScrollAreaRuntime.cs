@@ -99,16 +99,21 @@ internal sealed class ScrollAreaRuntime
     private readonly StackState stack = new();
     private bool stickyFirst;
 
-    /// <summary>Queues a new text for this box. It appears as soon as there is room.</summary>
-    public void Add(ComposedLine line)
+    internal int PendingCount => normal.Pending.Count + sticky.Pending.Count;
+    internal int ActiveCount => normal.Lines.Count + sticky.Lines.Count;
+
+    /// <summary>Queues text and reports whether an older waiting line was evicted by the existing capacity limit.</summary>
+    public bool Add(ComposedLine line)
     {
         var stream = line.Sticky ? sticky : normal;
-        if (stream.Pending.Count >= MaxPending)
+        var dropped = stream.Pending.Count >= MaxPending;
+        if (dropped)
         {
             stream.Pending.Dequeue();
         }
 
         stream.Pending.Enqueue(line);
+        return dropped;
     }
 
     /// <summary>Moves and draws everything in this box for one frame.</summary>

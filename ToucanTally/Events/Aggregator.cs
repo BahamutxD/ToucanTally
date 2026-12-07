@@ -36,6 +36,8 @@ internal sealed class Aggregator
     private readonly Dictionary<BatchKey, Batch> batches = new();
     private readonly List<(BatchKey Key, Batch Batch)> expired = new();
 
+    internal int PendingCount => batches.Count;
+
     public void Clear()
     {
         batches.Clear();

@@ -25,6 +25,7 @@ internal sealed class DebugWindow : Window
     public override void Draw()
     {
         DrawHooks();
+        DrawPerformance();
         DrawLogging();
         DrawSettings();
         DrawTests();
@@ -94,6 +95,27 @@ internal sealed class DebugWindow : Window
         }
 
         ImGui.TextUnformatted($"    calls={net.Calls} captured={net.Captured} (lines appear in the log below as [Net]; turn logging on)");
+    }
+
+    private void DrawPerformance()
+    {
+        if (!ImGui.CollapsingHeader("Overlay performance")) return;
+        var profile = plugin.Overlay.Profile;
+        if (profile.Active)
+        {
+            if (ImGui.Button("Stop measurement")) profile.Stop();
+        }
+        else
+        {
+            if (ImGui.Button("Start fresh measurement")) profile.Start();
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Copy performance summary"))
+            ImGui.SetClipboardText(profile.Describe());
+
+        ImGui.TextDisabled("Off by default. Close this window while measuring; disable preview and event logging.");
+        ImGui.TextUnformatted(profile.Describe());
+        ImGui.TextDisabled("Routed lines are not necessarily drawn. Capacity drops count waiting lines evicted by the existing per-stream limit.");
     }
 
     private void DrawLogging()

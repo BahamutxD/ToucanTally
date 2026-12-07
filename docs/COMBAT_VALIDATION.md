@@ -81,6 +81,14 @@ dotnet run --project tests/CorrelationTests/CorrelationTests.csproj -c Release -
 
 Replay rejects missing start/end markers, sequence gaps, mixed sessions, backward timestamps and differing correlation results. A complete log proves reproducibility of the observed cache operations, not correctness of the original attribution. It does not replay native hook entry points, packet decoding, live status/actor queries, HP gauges or screen rendering. Indirect cast recovery is recorded as its actual exact and missing-source cache operations. Keep captures short; this mode serializes diagnostics only when explicitly armed and active.
 
+## Live overlay profiling (unpublished follow-up)
+
+In `/toucanex debug`, expand **Overlay performance**. Turn off event logging and preview, select **Start fresh measurement**, and close the debug window. Play normally through one busy encounter, then reopen the window, select **Stop measurement**, and **Copy performance summary**. A second idle measurement with identical settings can establish a baseline.
+
+The profiler reports sampled frame interval (whole game/UI, not just this plugin), elapsed CPU wall time for routing and the overlay draw callback, totals of dequeued events and routed lines, and the number of waiting lines evicted by the existing per-stream capacity limit. It also reports sampled peak queue depth, pending batches/shield pairs, waiting lines and active animation lines. Routed lines include lines later evicted before drawing; no loss-free rendering guarantee is implied. Queue peaks are frame-boundary observations, not the true maximum between frames. Capacity eviction counts do not include intentional filtering, removed areas or configuration resets.
+
+Profiling is off by default, uses bounded counters rather than per-frame log records, and does not change filtering, merging or animation policy. It excludes time spent in native hooks, game simulation and GPU rendering; its own timer/counter overhead is not zero. Do not compare logged/captured sessions directly with uninstrumented normal play. Live profiling remains unverified until the new build and actual measurements.
+
 ## Comparison scenarios
 
 | Scenario | Evidence to examine |
