@@ -19,8 +19,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Run correlation regression tests
-        run: dotnet run --project tests/CorrelationTests/CorrelationTests.csproj -c Release
+      - name: Run correlation regression tests, synthetic stress tests and benchmarks
+        run: dotnet run --project tests/CorrelationTests/CorrelationTests.csproj -c Release -- --benchmark
       - name: Fetch Dalamud SDK files
         shell: pwsh
         run: |
@@ -54,9 +54,11 @@ jobs:
           ConvertTo-Json -InputObject @($manifest) -Depth 20 | Set-Content release/repo.json -Encoding utf8NoBOM
           "RELEASE_VERSION=$version" >> $env:GITHUB_ENV
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.publish || github.ref != 'refs/heads/main' }}
         with:
           name: ToucanTallyExtended
           path: release/
+          retention-days: 1
       - name: Publish
         if: inputs.publish && github.ref == 'refs/heads/main'
         shell: pwsh

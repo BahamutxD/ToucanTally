@@ -627,6 +627,7 @@ Check(sourcePolicyTicks.TryTake(TickKind.Dot, 2, 100, out policySource, out poli
     && PeriodicOwnership.ClassifySource(true, policySource, false) == null,
     "Following combined source-less tick still permits estimation");
 Console.WriteLine("Correlation and formatting regression tests passed.");
+StressScenarios.Run();
 if (Array.IndexOf(args, "--benchmark") >= 0)
 {
     void Measure(string name, Func<uint, string> format)
