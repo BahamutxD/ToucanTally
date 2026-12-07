@@ -181,7 +181,7 @@ internal sealed class Overlay : IDisposable
 
             var heal = combatEvent.Category is EventCategory.IncomingHeal or EventCategory.OutgoingHeal;
             var shield = combatEvent.Category is EventCategory.IncomingShield or EventCategory.OutgoingShield;
-            if (configuration.CombineHealingAndShields && (heal || shield) && !combatEvent.PureShield && !combatEvent.IsTick && combatEvent.SourceId != 0 && combatEvent.TargetId != 0 && combatEvent.ActionId != 0)
+            if (configuration.CombineHealingAndShields && (heal || shield) && !combatEvent.PureShield && !combatEvent.IsTick && combatEvent.SourceId != 0 && combatEvent.TargetId != 0 && combatEvent.ActionId != 0 && combatEvent.ExecutionId != 0)
             {
                 shieldPairs.Add((combatEvent, now));
             }
@@ -198,7 +198,7 @@ internal sealed class Overlay : IDisposable
             {
                 if (j == i) continue;
                 var (other, otherAt) = shieldPairs[j];
-                if (other.Category != opposite || other.SourceId != first.SourceId || other.TargetId != first.TargetId || other.ActionId != first.ActionId || Math.Abs(otherAt - at) > 1500) continue;
+                if (other.Category != opposite || !ShieldPairing.SameExecution(first, other) || Math.Abs(otherAt - at) > 1500) continue;
                 if (configuration.Events[first.Category].AreaId != configuration.Events[other.Category].AreaId) continue;
                 if (match >= 0) { match = -1; break; }
                 match = j;

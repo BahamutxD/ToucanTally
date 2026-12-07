@@ -26,6 +26,12 @@ internal sealed class HpTracker : IDisposable
     private readonly Dictionary<uint, Sample> samples = new();
     private readonly List<uint> scratch = new();
 
+    public void Clear()
+    {
+        samples.Clear();
+        scratch.Clear();
+    }
+
     public HpTracker()
     {
         Plugin.Framework.Update += OnUpdate;

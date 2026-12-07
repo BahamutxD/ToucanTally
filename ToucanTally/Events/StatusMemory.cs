@@ -36,6 +36,16 @@ internal sealed class StatusMemory
     private readonly List<Entry> onPlayer = new();
     private readonly Dictionary<uint, uint> buffActions = new();
 
+    public void Clear()
+    {
+        dots.Clear();
+        hots.Clear();
+        onPlayer.Clear();
+        buffActions.Clear();
+        expiredTargets.Clear();
+        lastCleanup = 0;
+    }
+
     public void RememberBuff(uint statusId, uint actionId)
     {
         if (statusId != 0 && actionId != 0) buffActions[statusId] = actionId;

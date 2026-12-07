@@ -11,6 +11,7 @@
     <Compile Include="../../ToucanTally/Events/HealingBudget.cs" Link="HealingBudget.cs" />
     <Compile Include="../../ToucanTally/Events/BarrierDescription.cs" Link="BarrierDescription.cs" />
     <Compile Include="../../ToucanTally/Events/ShieldAttribution.cs" Link="ShieldAttribution.cs" />
+    <Compile Include="../../ToucanTally/Events/ShieldPairing.cs" Link="ShieldPairing.cs" />
     <Compile Include="../../ToucanTally/Events/OwnershipMemory.cs" Link="OwnershipMemory.cs" />
     <Compile Include="../../ToucanTally/Events/CasterOwnership.cs" Link="CasterOwnership.cs" />
     <Compile Include="../../ToucanTally/Events/PeriodicOwnership.cs" Link="PeriodicOwnership.cs" />

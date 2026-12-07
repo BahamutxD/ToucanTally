@@ -17,6 +17,8 @@ internal sealed class PeriodicCalibration
 
     internal PeriodicCalibration(Func<long> clock) => this.clock = clock;
 
+    public void Clear() => samples.Clear();
+
     public void Observe(bool healing, uint source, uint target, uint status, uint amount)
     {
         if (source == 0 || target == 0 || status == 0 || amount == 0) return;
@@ -25,7 +27,7 @@ internal sealed class PeriodicCalibration
         // A ref is used only before any structural dictionary mutation.
         {
             ref var old = ref CollectionsMarshal.GetValueRefOrNullRef(samples, key);
-            if (!System.Runtime.CompilerServices.Unsafe.IsNullRef(ref old) && now - old.At <= Lifetime)
+            if (!System.Runtime.CompilerServices.Unsafe.IsNullRef(ref old) && now >= old.At && now - old.At <= Lifetime)
             {
                 var count = Math.Min(old.Count + 1, 8);
                 old = (old.Mean + (amount - old.Mean) / count, count, now);
@@ -45,7 +47,8 @@ internal sealed class PeriodicCalibration
 
     public double Weight(bool healing, uint source, uint target, uint status)
     {
+        var now = clock();
         return samples.TryGetValue((healing, source, target, status), out var sample)
-            && sample.Count >= 3 && clock() - sample.At <= Lifetime ? sample.Mean : 0;
+            && sample.Count >= 3 && now >= sample.At && now - sample.At <= Lifetime ? sample.Mean : 0;
     }
 }

@@ -19,6 +19,24 @@ if (captureArg >= 0)
 
 CaptureReport.Test();
 
+var shieldHeal = new CombatEvent { Category = EventCategory.OutgoingHeal, SourceId = 1, TargetId = 2, ActionId = 3, ExecutionId = 4 };
+var shieldGain = new CombatEvent { Category = EventCategory.OutgoingShield, SourceId = 1, TargetId = 2, ActionId = 3, ExecutionId = 4 };
+Check(ShieldPairing.SameExecution(shieldHeal, shieldGain), "Same execution can pair");
+Check(!ShieldPairing.SameExecution(shieldHeal, new CombatEvent { Category = EventCategory.OutgoingShield, SourceId = 1, TargetId = 2, ActionId = 3, ExecutionId = 5 }), "Successive casts cannot pair");
+Check(!ShieldPairing.SameExecution(shieldHeal, new CombatEvent { Category = EventCategory.OutgoingShield, SourceId = 1, TargetId = 2, ActionId = 3 }), "Unknown execution cannot pair");
+Check(!ShieldPairing.SameExecution(shieldHeal, new CombatEvent { Category = EventCategory.OutgoingShield, SourceId = 1, TargetId = 8, ActionId = 3, ExecutionId = 4 }), "Distinct targets cannot pair");
+long resetCalibrationNow = 100;
+var resetCalibration = new PeriodicCalibration(() => resetCalibrationNow);
+for (var sample = 0; sample < 3; sample++) resetCalibration.Observe(false, 1, 2, 3, 100);
+Check(resetCalibration.Weight(false, 1, 2, 3) == 100, "Calibration established");
+resetCalibration.Clear();
+Check(resetCalibration.Weight(false, 1, 2, 3) == 0, "Zone transition drops calibration");
+for (var sample = 0; sample < 3; sample++) resetCalibration.Observe(false, 1, 2, 3, 100);
+resetCalibrationNow = 99;
+Check(resetCalibration.Weight(false, 1, 2, 3) == 0, "Future calibration invalid");
+resetCalibration.Observe(false, 1, 2, 3, 200);
+Check(resetCalibration.Weight(false, 1, 2, 3) == 0, "Backward clock starts fresh calibration");
+
 var heals = new HealMemory();
 heals.Remember(1, 2, 10, 100, 20, true);
 heals.Remember(3, 2, 11, 100, 0, false);

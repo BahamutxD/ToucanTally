@@ -5,7 +5,7 @@ internal struct ShieldAttribution
 {
     public readonly uint Source;
     public readonly uint Action;
-    private readonly long executionId;
+    public readonly long ExecutionId;
     private readonly bool own;
     public bool HasHeal { get; private set; }
     public bool Ambiguous { get; private set; }
@@ -14,7 +14,7 @@ internal struct ShieldAttribution
     {
         Source = source;
         Action = action;
-        this.executionId = executionId;
+        ExecutionId = executionId;
         this.own = own;
         HasHeal = hasHeal;
         Ambiguous = false;
@@ -22,7 +22,7 @@ internal struct ShieldAttribution
 
     public void Merge(uint source, uint action, long executionId, bool own, bool hasHeal)
     {
-        if (Source != source || Action != action || this.executionId != executionId || this.own != own)
+        if (Source != source || Action != action || ExecutionId != executionId || this.own != own)
             Ambiguous = true;
         HasHeal |= hasHeal;
     }

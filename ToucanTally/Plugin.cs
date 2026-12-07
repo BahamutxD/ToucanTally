@@ -173,9 +173,12 @@ public sealed class Plugin : IDalamudPlugin
     private void ClearActorCorrelations()
     {
         Actors.ClearOwnership();
-        EventBuilder.Casts.Clear();
+        EventBuilder.ClearCorrelations();
         TickMemory.Clear();
         HealMemory.Clear();
+        StatusMemory.Clear();
+        HpTracker.Clear();
+        ShieldTracker.Clear();
     }
 
     public void SaveConfiguration()

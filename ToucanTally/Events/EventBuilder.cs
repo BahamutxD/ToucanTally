@@ -34,6 +34,12 @@ internal sealed unsafe class EventBuilder
 
     private bool Tracing => Trace != null && (TraceEnabled == null || TraceEnabled());
 
+    public void ClearCorrelations()
+    {
+        Casts.Clear();
+        calibration.Clear();
+    }
+
     public EventBuilder(Names names, StatusMemory statuses, HealMemory heals, HpTracker hp, TickMemory ticks)
     {
         this.names = names;
@@ -224,6 +230,9 @@ internal sealed unsafe class EventBuilder
                 Label = (estimated ? "~ " : "") + label,
                 LabelIsSkill = statusId != 0 || combined != null,
                 Amount = (uint)amount,
+                SourceId = estimated ? 0u : tickSource,
+                TargetId = enemyId,
+                ActionId = appliedBy,
                 IconId = TickIcon(appliedBy, statusId),
                 PeriodicIcons = icons,
                 Modifier = modifier,
@@ -282,6 +291,9 @@ internal sealed unsafe class EventBuilder
             {
                 Category = EventCategory.IncomingDamage,
                 Label = names.ActionName(actionKind, actionId),
+                SourceId = sourceId,
+                TargetId = targetId,
+                ActionId = actionId,
                 Actor = Name(source),
                 ActorRole = Actors.RoleOf(source),
                 Amount = (uint)amount,
@@ -434,6 +446,9 @@ internal sealed unsafe class EventBuilder
                 LabelIsSkill = statusId != 0,
                 Amount = amount,
                 Overheal = overheal,
+                SourceId = tickSource,
+                TargetId = targetId,
+                ActionId = appliedBy,
                 IconId = statusId == 0 ? 0 : TickIcon(appliedBy, statusId),
                 Modifier = modifier,
                 IsTick = true,
@@ -459,6 +474,7 @@ internal sealed unsafe class EventBuilder
                 ActorRole = Actors.RoleOf(target),
                 Amount = estimatedAmount,
                 Overheal = estimatedOverheal,
+                TargetId = targetId,
                 IconId = TickIcon(0, share.Status),
                 Modifier = estimatedOverheal == estimatedAmount ? Modifier.Overheal : (Modifier?)null,
                 IsTick = true,
@@ -500,6 +516,9 @@ internal sealed unsafe class EventBuilder
             ActorRole = Actors.RoleOf(target),
             Amount = amount,
             Overheal = overheal,
+            SourceId = tickSource,
+            TargetId = targetId,
+            ActionId = hotAppliedBy,
             IconId = TickIcon(hotAppliedBy, hotId),
             Modifier = modifier,
             IsTick = true,

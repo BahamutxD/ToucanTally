@@ -26,6 +26,11 @@ internal sealed class ShieldTracker : IDisposable
         Plugin.Framework.Update += Update;
     }
     public void Dispose() => Plugin.Framework.Update -= Update;
+    public void Clear()
+    {
+        pending.Clear();
+        scratch.Clear();
+    }
 
     public void Observe(IBattleChara target, uint source, uint action, long executionId, bool own, bool hasHeal)
     {
@@ -88,6 +93,7 @@ internal sealed class ShieldTracker : IDisposable
                     SourceId = p.Attribution.Source,
                     TargetId = id,
                     ActionId = p.Attribution.Action,
+                    ExecutionId = p.Attribution.ExecutionId,
                     PureShield = !p.Attribution.HasHeal,
                     Actor = id == local ? string.Empty : target.Name.TextValue,
                 });
