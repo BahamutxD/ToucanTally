@@ -43,7 +43,7 @@ internal sealed unsafe class ScreenLogHook : IDisposable
         int value2,
         int value3);
 
-    private delegate void* AddScreenLogEntryDelegate(void* queue, ScreenLogEntry* entry);
+    private delegate void AddScreenLogEntryDelegate(void* queue, ScreenLogEntry* entry);
 
     private readonly Plugin plugin;
     private readonly Hook<AddToScreenLogWithScreenLogKindDelegate>? kindHook;
@@ -280,7 +280,7 @@ internal sealed unsafe class ScreenLogHook : IDisposable
     }
 
     /// <summary>Only logs, and counts the texts that did not come through the two functions above.</summary>
-    private void* AddScreenLogEntryDetour(void* queue, ScreenLogEntry* entry)
+    private void AddScreenLogEntryDetour(void* queue, ScreenLogEntry* entry)
     {
         EntryCalls++;
         try
@@ -303,6 +303,6 @@ internal sealed unsafe class ScreenLogHook : IDisposable
             Plugin.Log.Error(ex, "AddScreenLogEntry detour failed.");
         }
 
-        return entryHook!.Original(queue, entry);
+        entryHook!.Original(queue, entry);
     }
 }
