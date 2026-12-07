@@ -44,6 +44,8 @@ internal sealed class HealMemory
             entries.RemoveRange(0, count);
     }
 
+    public void Clear() => entries.Clear();
+
     private static bool Matches(Entry entry, uint sourceId, uint targetId, uint amount, bool exactSource = false)
         => entry.Target == targetId && entry.Amount == amount &&
             (entry.Source == sourceId || (!exactSource && (sourceId == 0 || sourceId == targetId)));

@@ -63,6 +63,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IFlyTextGui FlyTextGui { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
+    [PluginService] internal static IClientState ClientState { get; private set; } = null!;
     [PluginService] internal static IGameConfig GameConfig { get; private set; } = null!;
     [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
@@ -117,6 +118,12 @@ public sealed class Plugin : IDalamudPlugin
         ActorControlHook = new ActorControlHook(this);
         FlyTextHook = new FlyTextHook(this);
 
+        Actors.ClearOwnership();
+        ClientState.TerritoryChanged += OnTerritoryChanged;
+        ClientState.InstanceChanged += OnTerritoryChanged;
+        ClientState.Login += ClearActorCorrelations;
+        ClientState.Logout += OnLogout;
+
         ConfigWindow = new ConfigWindow(this);
         DebugWindow = new DebugWindow(this);
         WindowSystem.AddWindow(ConfigWindow);
@@ -137,6 +144,10 @@ public sealed class Plugin : IDalamudPlugin
 
     public void Dispose()
     {
+        ClientState.TerritoryChanged -= OnTerritoryChanged;
+        ClientState.InstanceChanged -= OnTerritoryChanged;
+        ClientState.Login -= ClearActorCorrelations;
+        ClientState.Logout -= OnLogout;
         PluginInterface.UiBuilder.Draw -= WindowSystem.Draw;
         PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleConfigUi;
@@ -148,10 +159,23 @@ public sealed class Plugin : IDalamudPlugin
         ActorControlHook.Dispose();
         ActionEffectHook.Dispose();
         ScreenLogHook.Dispose();
+        ClearActorCorrelations();
         GameSettings.Dispose();
         ShieldTracker.Dispose();
         HpTracker.Dispose();
         Overlay.Dispose();
+    }
+
+    private void OnTerritoryChanged(uint _) => ClearActorCorrelations();
+    private void OnLogout(int type, int code) => ClearActorCorrelations();
+
+    // Entity IDs and pending packet correlations must not carry over to another zone or character.
+    private void ClearActorCorrelations()
+    {
+        Actors.ClearOwnership();
+        EventBuilder.Casts.Clear();
+        TickMemory.Clear();
+        HealMemory.Clear();
     }
 
     public void SaveConfiguration()

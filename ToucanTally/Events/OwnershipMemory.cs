@@ -36,6 +36,7 @@ internal sealed class OwnershipMemory
         }
         if (entries.Count >= Capacity) entries.Remove(oldest);
     }
+    public void Clear() => entries.Clear();
     public void Forget(uint entity) => entries.Remove(entity);
     public bool WasOwned(uint entity, uint owner, long now)
     {

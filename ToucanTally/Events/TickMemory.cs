@@ -130,6 +130,13 @@ internal sealed class TickMemory
         return true;
     }
 
+    public void Clear()
+    {
+        entries.Clear();
+        Array.Clear(raw);
+        rawNext = 0;
+    }
+
     // ---- Diagnostics: the last network messages, so a tick whose message layout is not known yet can be found.
 
     private struct Raw

@@ -22,6 +22,12 @@ internal sealed class CastMemory
         if (count != 0) entries.RemoveRange(0, count);
     }
     public long NextId() => ++next;
+    public void Clear()
+    {
+        entries.Clear();
+        recoveryBlockedUntil = null;
+        // Keep execution IDs monotonic for already queued overlay events.
+    }
     public void Remember(long id, uint source, uint target, uint action, uint amount, bool heal, int count, bool fromPlayer = false)
     {
         var now = clock();

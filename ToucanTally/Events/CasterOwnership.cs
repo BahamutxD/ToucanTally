@@ -18,6 +18,9 @@ internal enum CasterLookupState
 /// <summary>Decides whether the caster of an action packet is the local player or one of their pets.</summary>
 internal static class CasterOwnership
 {
+    public static bool IsOwnedCompanion(bool isBattleNpc, bool isCompanionKind, uint owner, uint localPlayer)
+        => isBattleNpc && isCompanionKind && localPlayer != 0 && owner == localPlayer;
+
     /// <summary>
     /// Native pointer first, then the live actor, then the cached owner for actors that have already left the object
     /// table. An existing non-battle actor never falls back to the cache.

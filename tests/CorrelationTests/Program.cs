@@ -276,6 +276,31 @@ exactHeals.Remember(2, 2, 10, 100, 10, true);
 Check(exactHeals.TryTake(2, 2, 10, 100, out var exactHeal, exactSource: true)
     && exactHeal.Overheal == 10 && exactHeal.FromPlayer, "Recovered self-source heal does not wildcard-match another caster");
 
+Check(CasterOwnership.IsOwnedCompanion(true, true, 1, 1), "Owned battle NPC pet or buddy is recognized");
+Check(!CasterOwnership.IsOwnedCompanion(false, true, 1, 1), "Non-battle object subkind cannot confer pet ownership");
+Check(!CasterOwnership.IsOwnedCompanion(true, false, 1, 1), "Unknown battle NPC subtype is not assumed to be a summon");
+Check(!CasterOwnership.IsOwnedCompanion(true, true, 2, 1), "Foreign companion is not yours");
+Check(!CasterOwnership.IsOwnedCompanion(true, true, 0, 0), "No local player cannot establish ownership");
+var zoneOwners = new OwnershipMemory();
+zoneOwners.Remember(9, 1, 100);
+zoneOwners.Clear();
+Check(!zoneOwners.WasOwned(9, 1, 101), "Old zone ownership is cleared");
+var zoneCasts = new CastMemory();
+var beforeZone = zoneCasts.NextId();
+zoneCasts.Remember(beforeZone, 9, 2, 3, 100, false, 1, true);
+zoneCasts.Clear();
+Check(zoneCasts.TakeMissingSource(2, 3, 100, false) == default && zoneCasts.Take(9, 2, 3, 100, false) == default,
+    "Old zone impact candidates are cleared");
+Check(zoneCasts.NextId() > beforeZone, "Execution IDs remain monotonic across zones");
+var zoneTicks = new TickMemory();
+zoneTicks.Remember(TickKind.Dot, 2, 100, 9, 42, sourceOwner: PeriodicOwner.Yours);
+zoneTicks.Clear();
+Check(!zoneTicks.HasMatch(TickKind.Dot, 2, 100), "Old zone periodic candidates are cleared");
+var zoneHeals = new HealMemory();
+zoneHeals.Remember(9, 2, 3, 100, 0, true);
+zoneHeals.Clear();
+Check(!zoneHeals.HasMatch(9, 2, 100), "Old zone heal candidates are cleared");
+
 var casts = new CastMemory();
 var first = casts.NextId();
 var second = casts.NextId();

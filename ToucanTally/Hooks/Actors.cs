@@ -23,6 +23,7 @@ internal static unsafe class Actors
     private static readonly OwnershipMemory ownership = new();
     public static bool WasOwned(uint entity, uint owner) => ownership.WasOwned(entity, owner, System.Environment.TickCount64);
     public static void ForgetOwnership(uint entity) => ownership.Forget(entity);
+    public static void ClearOwnership() => ownership.Clear();
     private const byte TankRole = 1;
     private const byte HealerRole = 4;
 
@@ -45,7 +46,11 @@ internal static unsafe class Actors
         }
 
         var subKind = (BattleNpcSubKind)((GameObject*)character)->SubKind;
-        if (subKind is BattleNpcSubKind.Pet or BattleNpcSubKind.Buddy && character->OwnerId == localPlayer.EntityId)
+        var isBattleNpc = ((GameObject*)character)->ObjectKind == ObjectKind.BattleNpc;
+        // The native Pet subtype already includes Queen, Lilybell and standard summons.
+        // SubKind is not a BattleNpc subtype on other object kinds.
+        if (CasterOwnership.IsOwnedCompanion(isBattleNpc,
+            subKind is BattleNpcSubKind.Pet or BattleNpcSubKind.Buddy, character->OwnerId, localPlayer.EntityId))
         {
             ownership.Remember(((GameObject*)character)->EntityId, localPlayer.EntityId, System.Environment.TickCount64);
             return Relation.YourPet;
@@ -57,7 +62,6 @@ internal static unsafe class Actors
             return Relation.Party;
         }
 
-        var isBattleNpc = ((GameObject*)character)->ObjectKind == ObjectKind.BattleNpc;
         if (isBattleNpc && subKind is BattleNpcSubKind.Combatant or BattleNpcSubKind.BNpcPart)
         {
             return Relation.Enemy;
