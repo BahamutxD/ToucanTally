@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 
 namespace ToucanTally.Events;
 
@@ -7,41 +6,80 @@ internal sealed class OwnershipMemory
 {
     private const long Lifetime = 5000;
     private const int Capacity = 256;
-    private readonly Dictionary<uint, (uint Owner, long At)> entries = new();
+    private readonly record struct Entry(uint Entity, uint Owner, long At);
+    private readonly Dictionary<uint, LinkedListNode<Entry>> entries = new(Capacity);
+    // Sorted by observation time. For the usual monotonic clock, refresh and eviction are O(1).
+    private readonly LinkedList<Entry> ordered = new();
+    private readonly Stack<LinkedListNode<Entry>> spare = new(Capacity);
+
     public void Remember(uint entity, uint owner, long now)
     {
         if (entity == 0 || owner == 0) return;
-        if (entries.Count >= Capacity)
+        var value = new Entry(entity, owner, now);
+        if (entries.TryGetValue(entity, out var existing))
         {
-            ref var existing = ref CollectionsMarshal.GetValueRefOrNullRef(entries, entity);
-            if (!System.Runtime.CompilerServices.Unsafe.IsNullRef(ref existing))
+            if (existing.Value.At == now)
             {
-                existing = (owner, now);
+                existing.Value = value;
                 return;
             }
-            Evict(now);
+            ordered.Remove(existing);
+            existing.Value = value;
+            InsertByTime(existing);
+            return;
         }
-        entries[entity] = (owner, now);
-    }
-    // Make room for one new entry: drop everything WasOwned would already reject (expired or from a later clock),
-    // and if the cache is still full drop only the entry that was observed longest ago.
-    private void Evict(long now)
-    {
-        var oldest = 0u;
-        var oldestAt = long.MaxValue;
-        foreach (var (entity, entry) in entries)
+
+        if (entries.Count >= Capacity)
         {
-            if (now < entry.At || now - entry.At > Lifetime) entries.Remove(entity);
-            else if (entry.At < oldestAt) { oldest = entity; oldestAt = entry.At; }
+            // Invalid future timestamps, then expired timestamps, then only the oldest valid entry.
+            while (ordered.Last is { } future && future.Value.At > now) Remove(future);
+            while (ordered.First is { } expired && now - expired.Value.At > Lifetime) Remove(expired);
+            if (entries.Count >= Capacity && ordered.First is { } oldest) Remove(oldest);
         }
-        if (entries.Count >= Capacity) entries.Remove(oldest);
+
+        // Reuse removed nodes: no per-insert node allocation after reaching capacity.
+        var node = spare.Count != 0 ? spare.Pop() : new LinkedListNode<Entry>(value);
+        node.Value = value;
+        entries.Add(entity, node);
+        InsertByTime(node);
     }
-    public void Clear() => entries.Clear();
-    public void Forget(uint entity) => entries.Remove(entity);
+
+    private void InsertByTime(LinkedListNode<Entry> node)
+    {
+        var previous = ordered.Last;
+        // Only a backward observation requires scanning. Equal timestamps keep their arrival order.
+        while (previous != null && previous.Value.At > node.Value.At)
+            previous = previous.Previous;
+        if (previous == null) ordered.AddFirst(node);
+        else ordered.AddAfter(previous, node);
+    }
+
+    private void Remove(LinkedListNode<Entry> node)
+    {
+        entries.Remove(node.Value.Entity);
+        ordered.Remove(node);
+        spare.Push(node);
+    }
+
+    public void Clear()
+    {
+        while (ordered.First is { } node) Remove(node);
+    }
+
+    public void Forget(uint entity)
+    {
+        if (entries.TryGetValue(entity, out var node)) Remove(node);
+    }
+
     public bool WasOwned(uint entity, uint owner, long now)
     {
-        if (!entries.TryGetValue(entity, out var entry)) return false;
-        if (now < entry.At || now - entry.At > Lifetime) { entries.Remove(entity); return false; }
+        if (!entries.TryGetValue(entity, out var node)) return false;
+        var entry = node.Value;
+        if (now < entry.At || now - entry.At > Lifetime)
+        {
+            Remove(node);
+            return false;
+        }
         return owner != 0 && entry.Owner == owner;
     }
 }

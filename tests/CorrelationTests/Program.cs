@@ -515,6 +515,8 @@ for (uint entity = 1; entity <= 5000; entity++) if (evictLoop.WasOwned(entity, 1
 Check(liveCount == 256 && evictLoop.WasOwned(5000, 10, 5100) && !evictLoop.WasOwned(4744, 10, 5100) && evictLoop.WasOwned(4745, 10, 5100), "Sustained inserts keep the newest 256 entries");
 
  
+OwnershipScenarios.Test();
+
 // Compare the allocation-reduced formatter against the original implementation.
 string OriginalNumber(uint amount, ToucanTally.NumberFormat format)
 {
@@ -727,16 +729,45 @@ if (Array.IndexOf(args, "--benchmark") >= 0)
         return total;
     });
 
-    // Ownership cache with a steady stream of new entities, so every insert happens at capacity.
+    // Use independent monotonic clocks, including warmup, for directly comparable churn.
     var oldOwnership = new ClearOnFullOwnership();
+    var scanOwnership = new ScanOwnership();
     var newOwnership = new OwnershipMemory();
-    for (uint entity = 1; entity <= 256; entity++) { oldOwnership.Remember(entity, 10, 0); newOwnership.Remember(entity, 10, 0); }
-    MeasureOperation("Original ownership insert at capacity (clears cache)", 200000, i => { oldOwnership.Remember((uint)(i + 1000), 10, i); return 1; });
-    MeasureOperation("Optimized ownership insert at capacity (evicts oldest)", 200000, i => { newOwnership.Remember((uint)(i + 1000), 10, i); return 1; });
-    var oldKept = 0; var newKept = 0;
-    for (var i = 0; i < 200000; i++) { oldOwnership.Remember((uint)(i + 500000), 10, 1_000_000 + i); newOwnership.Remember((uint)(i + 500000), 10, 1_000_000 + i); }
-    for (var i = 199744; i < 200000; i++) { if (oldOwnership.WasOwned((uint)(i + 500000), 10, 1_000_000 + 199999)) oldKept++; if (newOwnership.WasOwned((uint)(i + 500000), 10, 1_000_000 + 199999)) newKept++; }
-    Console.WriteLine($"Newest 256 entities still remembered after sustained churn: original {oldKept}, optimized {newKept}");
+    for (uint entity = 1; entity <= 256; entity++)
+    {
+        oldOwnership.Remember(entity, 10, 0);
+        scanOwnership.Remember(entity, 10, 0);
+        newOwnership.Remember(entity, 10, 0);
+    }
+    long oldAt = 0, scanAt = 0, newAt = 0;
+    MeasureOperation("Original ownership insert (clears cache)", 200000, _ => { ++oldAt; oldOwnership.Remember((uint)(oldAt + 1000), 10, oldAt); return 1; });
+    MeasureOperation("1.4.1.27 ownership insert (scan eviction)", 200000, _ => { ++scanAt; scanOwnership.Remember((uint)(scanAt + 1000), 10, scanAt); return 1; });
+    MeasureOperation("Ordered ownership insert (pooled eviction)", 200000, _ => { ++newAt; newOwnership.Remember((uint)(newAt + 1000), 10, newAt); return 1; });
+    var oldKept = 0; var scanKept = 0; var newKept = 0;
+    for (var i = 0; i < 256; i++)
+    {
+        if (oldOwnership.WasOwned((uint)(oldAt + 1000 - i), 10, oldAt)) oldKept++;
+        if (scanOwnership.WasOwned((uint)(scanAt + 1000 - i), 10, scanAt)) scanKept++;
+        if (newOwnership.WasOwned((uint)(newAt + 1000 - i), 10, newAt)) newKept++;
+    }
+    Check(scanKept == 256 && newKept == 256, "Selective ownership cache must retain all recent entries");
+    Console.WriteLine($"Newest 256 entities still remembered after sustained churn: original {oldKept}, scan {scanKept}, ordered {newKept}");
+
+    // Common case: existing companion refreshed and queried without eviction.
+    MeasureOperation("1.4.1.27 ownership refresh/lookup", 200000, i =>
+    {
+        ++scanAt;
+        uint entity = (uint)(i % 8 + 1);
+        scanOwnership.Remember(entity, 10, scanAt);
+        return scanOwnership.WasOwned(entity, 10, scanAt) ? 1 : 0;
+    });
+    MeasureOperation("Ordered ownership refresh/lookup", 200000, i =>
+    {
+        ++newAt;
+        uint entity = (uint)(i % 8 + 1);
+        newOwnership.Remember(entity, 10, newAt);
+        return newOwnership.WasOwned(entity, 10, newAt) ? 1 : 0;
+    });
 }
 
 // Deterministic stand-in for the primary and fallback fonts: Latin letters, digits and punctuation are primary.

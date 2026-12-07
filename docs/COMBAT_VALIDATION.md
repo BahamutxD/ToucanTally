@@ -15,6 +15,8 @@ The published 1.4.1.27 build ([workflow 47849429888](https://github.com/Bahamutx
 
 Matching formatter and text-splitting checksums were reported. The synthetic stress suite passed 38,400 cast impacts, 38,400 periodic ticks, 19,200 heals and 4,096 overflow inserts in 68.7 ms (assertions included). The selective ownership eviction deliberately trades insertion speed under sustained saturation for retention. These are single hosted-runner component measurements, not controlled live frame-time or end-to-end accuracy measurements.
 
+An unpublished follow-up replaces the scan-based eviction with a timestamp-ordered, pooled linked list. The next benchmark run compares the original clear-on-full cache, the published 1.4.1.27 scan cache and the ordered cache under identical monotonic insertion workloads, and compares common refresh/lookup costs. Results are not yet available; no measured improvement is claimed for the follow-up.
+
 ## Capture a short controlled encounter
 
 1. Disable overlay preview. Open `/toucanex debug`, expand Logging, and enable the event log.
