@@ -153,7 +153,12 @@ internal sealed class Overlay : IDisposable
         for (var i = 0; i < shieldPairs.Count; i++)
         {
             var pair = shieldPairs[i];
-            if (!configuration.Events.TryGetValue(pair.Event.Category, out var setting) || !setting.Enabled || Filtered(pair.Event, setting, configuration)) continue;
+            if (!configuration.Events.TryGetValue(pair.Event.Category, out var setting) || !setting.Enabled) continue;
+            if (Filtered(pair.Event, setting, configuration))
+            {
+                CountFilteredImpact(pair.Event, configuration);
+                continue;
+            }
             if (kept != i) shieldPairs[kept] = pair;
             kept++;
         }
@@ -168,6 +173,7 @@ internal sealed class Overlay : IDisposable
 
             if (Filtered(combatEvent, setting, configuration))
             {
+                CountFilteredImpact(combatEvent, configuration);
                 continue;
             }
 
@@ -211,7 +217,12 @@ internal sealed class Overlay : IDisposable
         }
         foreach (var combatEvent in routed)
         {
-            if (!configuration.Events.TryGetValue(combatEvent.Category, out var setting) || !setting.Enabled || Filtered(combatEvent, setting, configuration)) continue;
+            if (!configuration.Events.TryGetValue(combatEvent.Category, out var setting) || !setting.Enabled) continue;
+            if (Filtered(combatEvent, setting, configuration))
+            {
+                CountFilteredImpact(combatEvent, configuration);
+                continue;
+            }
             // How long to wait for more hits of the same skill before showing them as one text, for example
             // "18,210 Overpower (5 hits)" for an AoE. Zero shows every hit on its own.
             var window = setting.ThrottleSeconds;
@@ -227,7 +238,7 @@ internal sealed class Overlay : IDisposable
                 window = MathF.Max(window, configuration.HealMergeSeconds);
             }
 
-            aggregator.Add(combatEvent, window, ready, configuration.AutomaticAoeMerging && ((configuration.MergeAoe && combatEvent.Category == EventCategory.OutgoingDamage) || (configuration.MergeHeals && combatEvent.Category == EventCategory.OutgoingHeal)));
+            aggregator.Add(combatEvent, window, ready, AutomaticMerge(combatEvent, configuration));
         }
 
         aggregator.Tick(deltaSeconds, ready);
@@ -259,6 +270,17 @@ internal sealed class Overlay : IDisposable
         foreach (var area in configuration.Areas)
             if (area.Id == id) return true;
         return false;
+    }
+
+    private static bool AutomaticMerge(CombatEvent combatEvent, Configuration configuration)
+        => configuration.AutomaticAoeMerging &&
+            ((configuration.MergeAoe && combatEvent.Category == EventCategory.OutgoingDamage) ||
+             (configuration.MergeHeals && combatEvent.Category == EventCategory.OutgoingHeal));
+
+    private void CountFilteredImpact(CombatEvent combatEvent, Configuration configuration)
+    {
+        if (combatEvent.ExecutionId != 0 && AutomaticMerge(combatEvent, configuration))
+            aggregator.Add(combatEvent, 0, ready, automatic: true, visible: false);
     }
 
     private static bool Filtered(CombatEvent combatEvent, EventSetting setting, Configuration configuration)

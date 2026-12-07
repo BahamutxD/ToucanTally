@@ -11,7 +11,8 @@ internal sealed class Aggregator
 {
     private sealed class Batch
     {
-        public required CombatEvent First { get; init; }
+        public CombatEvent? First;
+        public int Seen;
         public required float Window { get; init; }
         public uint Amount;
         public uint Overheal;
@@ -27,8 +28,9 @@ internal sealed class Aggregator
         public float Age;
     }
 
-    private readonly Dictionary<(EventCategory, string, long), Batch> batches = new();
-    private readonly List<((EventCategory, string, long) Key, Batch Batch)> expired = new();
+    private readonly record struct BatchKey(EventCategory Category, string Label, string FilterName, long Execution, bool IsTick, bool AutoAttack, bool LabelIsSkill);
+    private readonly Dictionary<BatchKey, Batch> batches = new();
+    private readonly List<(BatchKey Key, Batch Batch)> expired = new();
 
     public void Clear()
     {
@@ -36,45 +38,51 @@ internal sealed class Aggregator
         expired.Clear();
     }
 
-    public void Add(CombatEvent combatEvent, float window, List<CombatEvent> output, bool automatic = false)
+    public void Add(CombatEvent combatEvent, float window, List<CombatEvent> output, bool automatic = false, bool visible = true)
     {
         var execution = automatic ? combatEvent.ExecutionId : 0;
+        // A hidden impact contributes only to completion of a known automatic execution.
+        // It must never enter a manual aggregate or contribute any visible amount or metadata.
+        if (!visible && execution == 0) return;
         if (execution != 0) window = combatEvent.ExpectedHits > 1 ? 2f : 0f;
         if (window <= 0)
         {
-            output.Add(combatEvent);
+            if (visible) output.Add(combatEvent);
             return;
         }
 
-        var key = (combatEvent.Category, combatEvent.Label, execution);
+        var key = new BatchKey(combatEvent.Category, combatEvent.Label, combatEvent.Name ?? combatEvent.Label,
+            execution, combatEvent.IsTick, combatEvent.IsAutoAttack, combatEvent.LabelIsSkill);
         Batch batch;
         {
             ref var slot = ref CollectionsMarshal.GetValueRefOrAddDefault(batches, key, out _);
-            batch = slot ??= new Batch { First = combatEvent, Window = window };
+            batch = slot ??= new Batch { Window = window };
         }
 
-        if (batch.Hits > 0 && combatEvent.Actor != batch.First.Actor)
+        batch.Seen++;
+        if (visible)
         {
-            batch.MixedActors = true;
+            var first = batch.First ??= combatEvent;
+            if (combatEvent.Actor != first.Actor)
+                batch.MixedActors = true;
+
+            batch.MixedSources |= combatEvent.SourceId != first.SourceId;
+            batch.MixedTargets |= combatEvent.TargetId != first.TargetId;
+            batch.MixedActions |= combatEvent.ActionId != first.ActionId;
+            batch.MixedExecutions |= combatEvent.ExecutionId != first.ExecutionId;
+            batch.AllPureShield &= combatEvent.PureShield;
+            batch.Amount += combatEvent.Amount;
+            batch.Overheal += combatEvent.Overheal;
+            batch.ShieldAmount += combatEvent.ShieldAmount;
+            batch.Hits++;
+            if (combatEvent.IsCrit)
+                batch.Crits++;
         }
 
-        batch.MixedSources |= combatEvent.SourceId != batch.First.SourceId;
-        batch.MixedTargets |= combatEvent.TargetId != batch.First.TargetId;
-        batch.MixedActions |= combatEvent.ActionId != batch.First.ActionId;
-        batch.MixedExecutions |= combatEvent.ExecutionId != batch.First.ExecutionId;
-        batch.AllPureShield &= combatEvent.PureShield;
-        batch.Amount += combatEvent.Amount;
-        batch.Overheal += combatEvent.Overheal;
-        batch.ShieldAmount += combatEvent.ShieldAmount;
-        batch.Hits++;
-        if (combatEvent.IsCrit)
-        {
-            batch.Crits++;
-        }
-        if (execution != 0 && batch.Hits >= combatEvent.ExpectedHits)
+        if (execution != 0 && batch.Seen >= combatEvent.ExpectedHits)
         {
             batches.Remove(key);
-            output.Add(Merge(batch));
+            if (batch.First != null) output.Add(Merge(batch));
         }
     }
 
@@ -93,14 +101,14 @@ internal sealed class Aggregator
         foreach (var (key, batch) in expired)
         {
             batches.Remove(key);
-            output.Add(Merge(batch));
+            if (batch.First != null) output.Add(Merge(batch));
         }
         expired.Clear();
     }
 
     private static CombatEvent Merge(Batch batch)
     {
-        var first = batch.First;
+        var first = batch.First!;
         if (batch.Hits == 1)
         {
             return first;
