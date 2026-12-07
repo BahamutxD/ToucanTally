@@ -17,7 +17,26 @@ if (captureArg >= 0)
     return;
 }
 
+var compareArg = Array.IndexOf(args, "--compare-reference");
+if (compareArg >= 0)
+{
+    if (compareArg + 2 >= args.Length)
+        throw new ArgumentException("--compare-reference requires a capture and normalized TSV reference");
+    RecordedValidation.Compare(args[compareArg + 1], args[compareArg + 2]);
+    return;
+}
+
+var replayArg = Array.IndexOf(args, "--replay-capture");
+if (replayArg >= 0)
+{
+    if (replayArg + 1 >= args.Length)
+        throw new ArgumentException("--replay-capture requires a capture path");
+    RecordedValidation.Replay(args[replayArg + 1]);
+    return;
+}
+
 CaptureReport.Test();
+RecordedValidation.Test();
 
 var shieldHeal = new CombatEvent { Category = EventCategory.OutgoingHeal, SourceId = 1, TargetId = 2, ActionId = 3, ExecutionId = 4 };
 var shieldGain = new CombatEvent { Category = EventCategory.OutgoingShield, SourceId = 1, TargetId = 2, ActionId = 3, ExecutionId = 4 };
