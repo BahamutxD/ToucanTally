@@ -203,7 +203,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                     (EffectType)effect.Type is (EffectType.Heal or EffectType.Damage or EffectType.BlockedDamage or EffectType.ParriedDamage);
                 var recipient = onCaster ? casterEntityId : targetId;
                 var recipientActor = onCaster ? casterActor.Battle() : target;
-                Track(effect, header->ActionId, recipient, recipientActor, casterEntityId, localPlayerId, casterIsYours, actionDealtDamage, healCount > 0, ref healingBudget, ref casterActor);
+                Track(effect, header->ActionId, recipient, recipientActor, casterEntityId, localPlayerId, casterIsYours, actionDealtDamage, healCount > 0, castId, ref healingBudget, ref casterActor);
             }
 
             LogTarget(i, targetId, effects[i]);
@@ -302,7 +302,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
     /// Takes notes from one effect: which status was put on whom (to name DoT and HoT ticks later), how much of a
     /// heal was overheal (the target's HP is still pre-heal at this point), and whether a hit was a killing blow.
     /// </summary>
-    private void Track(Effect effect, uint actionId, uint targetId, IBattleChara? target, uint casterId, uint localPlayerId, bool fromPlayer, bool actionDealtDamage, bool hasHeal, ref ToucanTally.Events.HealingBudget? healingBudget, ref CasterActor casterActor)
+    private void Track(Effect effect, uint actionId, uint targetId, IBattleChara? target, uint casterId, uint localPlayerId, bool fromPlayer, bool actionDealtDamage, bool hasHeal, long executionId, ref ToucanTally.Events.HealingBudget? healingBudget, ref CasterActor casterActor)
     {
         switch ((EffectType)effect.Type)
         {
@@ -312,8 +312,10 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                 var beneficial = plugin.Names.IsBeneficial(statusId);
                 if (localPlayerId != 0 && targetId == localPlayerId && beneficial)
                     plugin.StatusMemory.RememberBuff(statusId, actionId);
-                if (beneficial && plugin.Names.IsBarrier(statusId) && (fromPlayer || targetId == localPlayerId) && target != null && IsFriendly(target))
-                    plugin.ShieldTracker.Observe(target, casterId, actionId, fromPlayer, hasHeal);
+                // Foreign barriers can compete with our pending shield on the same friendly target.
+                // Keep their observations too, but the tracker still displays only relevant gains.
+                if (localPlayerId != 0 && beneficial && plugin.Names.IsBarrier(statusId) && target != null && IsFriendly(target))
+                    plugin.ShieldTracker.Observe(target, casterId, actionId, executionId, fromPlayer, hasHeal);
 
                 // A DoT comes from an action that hits for damage, or from a spell or weaponskill (some, such as
                 // Combust III, apply the DoT without an initial hit). Pure debuffs like Reprisal are abilities with no
@@ -349,8 +351,8 @@ internal sealed unsafe class ActionEffectHook : IDisposable
             case EffectType.ApplyStatusSource:
                 if (localPlayerId != 0 && casterId == localPlayerId && plugin.Names.IsBeneficial(effect.Value))
                     plugin.StatusMemory.RememberBuff(effect.Value, actionId);
-                if ((fromPlayer || casterId == localPlayerId) && plugin.Names.IsBeneficial(effect.Value) && plugin.Names.IsBarrier(effect.Value) && casterActor.Battle() is IBattleChara shieldTarget && IsFriendly(shieldTarget))
-                    plugin.ShieldTracker.Observe(shieldTarget, casterId, actionId, fromPlayer, hasHeal);
+                if (localPlayerId != 0 && plugin.Names.IsBeneficial(effect.Value) && plugin.Names.IsBarrier(effect.Value) && casterActor.Battle() is IBattleChara shieldTarget && IsFriendly(shieldTarget))
+                    plugin.ShieldTracker.Observe(shieldTarget, casterId, actionId, executionId, fromPlayer, hasHeal);
                 if (casterId == localPlayerId && plugin.Names.IsBeneficial(effect.Value) && plugin.Names.IsPeriodic(effect.Value, true))
                 {
                     plugin.StatusMemory.RememberOnPlayer(effect.Value, actionId);

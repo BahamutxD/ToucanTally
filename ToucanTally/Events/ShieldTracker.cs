@@ -11,10 +11,10 @@ internal sealed class ShieldTracker : IDisposable
 {
     private sealed class Pending
     {
-        public uint Source, Action, MaxHp;
+        public ShieldAttribution Attribution;
+        public uint MaxHp;
         public int Percent;
         public int LastLoggedPercent;
-        public bool Own, Ambiguous, HasHeal;
         public long At;
     }
     private readonly Plugin plugin;
@@ -27,19 +27,19 @@ internal sealed class ShieldTracker : IDisposable
     }
     public void Dispose() => Plugin.Framework.Update -= Update;
 
-    public void Observe(IBattleChara target, uint source, uint action, bool own, bool hasHeal)
+    public void Observe(IBattleChara target, uint source, uint action, long executionId, bool own, bool hasHeal)
     {
         var now = Environment.TickCount64;
         var targetId = target.EntityId;
-        if (pending.TryGetValue(targetId, out var previous) && now - previous.At <= 3000)
+        var maxHp = target.MaxHp;
+        if (pending.TryGetValue(targetId, out var previous) && ShieldAttribution.IsCurrent(previous.At, now)
+            && previous.MaxHp == maxHp)
         {
-            if (previous.Source != source || previous.Action != action) previous.Ambiguous = true;
-            previous.HasHeal |= hasHeal;
+            previous.Attribution.Merge(source, action, executionId, own, hasHeal);
             return;
         }
-        var maxHp = target.MaxHp;
         var percent = target.ShieldPercentage;
-        pending[targetId] = new Pending { Source = source, Action = action, Own = own, HasHeal = hasHeal,
+        pending[targetId] = new Pending { Attribution = new ShieldAttribution(source, action, executionId, own, hasHeal),
             MaxHp = maxHp, Percent = percent, LastLoggedPercent = percent, At = now };
         if (plugin.EventLog.Enabled) plugin.EventLog.Add("Shield", $"Observe action={action} target={targetId:X} gauge={percent}% maxHP={maxHp}");
     }
@@ -54,41 +54,41 @@ internal sealed class ShieldTracker : IDisposable
             scratch.Clear();
             foreach (var (id, p) in pending)
             {
-                if (now - p.At > 3000 || Plugin.ObjectTable.SearchByEntityId(id) is not IBattleChara target || target.MaxHp != p.MaxHp)
+                if (!ShieldAttribution.IsCurrent(p.At, now) || Plugin.ObjectTable.SearchByEntityId(id) is not IBattleChara target || target.MaxHp != p.MaxHp)
                 {
-                    if (plugin.EventLog.Enabled) plugin.EventLog.Add("Shield", $"Expired action={p.Action} target={id:X} baseline={p.Percent}% last={p.LastLoggedPercent}% ambiguous={p.Ambiguous}");
+                    if (plugin.EventLog.Enabled) plugin.EventLog.Add("Shield", $"Expired action={p.Attribution.Action} target={id:X} baseline={p.Percent}% last={p.LastLoggedPercent}% ambiguous={p.Attribution.Ambiguous}");
                     scratch.Add(id);
                     continue;
                 }
                 var percent = (int)target.ShieldPercentage;
                 if (percent != p.LastLoggedPercent)
                 {
-                    if (plugin.EventLog.Enabled) plugin.EventLog.Add("Shield", $"Gauge action={p.Action} target={id:X} {p.LastLoggedPercent}% -> {percent}% after {now - p.At}ms ambiguous={p.Ambiguous}");
+                    if (plugin.EventLog.Enabled) plugin.EventLog.Add("Shield", $"Gauge action={p.Attribution.Action} target={id:X} {p.LastLoggedPercent}% -> {percent}% after {now - p.At}ms ambiguous={p.Attribution.Ambiguous}");
                     p.LastLoggedPercent = percent;
                 }
                 // A loss of barrier invalidates the original baseline. A later
                 // increase cannot safely be assigned to this pending action.
                 if (percent < p.Percent)
                 {
-                    if (plugin.EventLog.Enabled) plugin.EventLog.Add("Shield", $"Discarded action={p.Action} target={id:X}: gauge fell before confirmation");
+                    if (plugin.EventLog.Enabled) plugin.EventLog.Add("Shield", $"Discarded action={p.Attribution.Action} target={id:X}: gauge fell before confirmation");
                     scratch.Add(id);
                     continue;
                 }
                 if (percent == p.Percent) continue;
                 scratch.Add(id);
-                if (local == 0 || p.Ambiguous || (!p.Own && id != local)) continue;
-                var amount = (uint)((ulong)p.MaxHp * (uint)(percent - p.Percent) / 100);
+                if (!p.Attribution.CanDisplay(local, id)) continue;
+                var amount = ShieldAttribution.EstimateGain(p.MaxHp, p.Percent, percent);
                 if (amount == 0) continue;
                 plugin.Overlay.Enqueue(new CombatEvent
                 {
                     Category = id == local ? EventCategory.IncomingShield : EventCategory.OutgoingShield,
-                    Label = "~" + plugin.Names.ActionName(ActionType.Action, p.Action),
-                    IconId = plugin.Names.ActionIcon(ActionType.Action, p.Action),
+                    Label = "~" + plugin.Names.ActionName(ActionType.Action, p.Attribution.Action),
+                    IconId = plugin.Names.ActionIcon(ActionType.Action, p.Attribution.Action),
                     Amount = amount,
-                    SourceId = p.Source,
+                    SourceId = p.Attribution.Source,
                     TargetId = id,
-                    ActionId = p.Action,
-                    PureShield = !p.HasHeal,
+                    ActionId = p.Attribution.Action,
+                    PureShield = !p.Attribution.HasHeal,
                     Actor = id == local ? string.Empty : target.Name.TextValue,
                 });
             }

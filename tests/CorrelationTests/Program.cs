@@ -363,6 +363,29 @@ static List<(string Text, bool IsFallback, float X)> OriginalSplit(string text, 
     Check(TextRunSplitter.Split("a\u03b2a\u03b2a\u03b2", worst, glyphs) == 6, "Worst case needs one run per character");
 }
 // A named periodic status without a source is only shown as yours when no one else shares it.
+var shieldCandidate = new ShieldAttribution(1, 100, 10, true, false);
+Check(shieldCandidate.CanDisplay(1, 2) && !shieldCandidate.HasHeal, "Own barrier is a display candidate on another target");
+shieldCandidate.Merge(1, 100, 10, true, true);
+Check(!shieldCandidate.Ambiguous && shieldCandidate.HasHeal, "Several status effects from one execution remain one candidate");
+shieldCandidate.Merge(1, 100, 11, true, false);
+Check(shieldCandidate.Ambiguous && !shieldCandidate.CanDisplay(1, 2), "A second execution of the same action is ambiguous");
+var foreignShield = new ShieldAttribution(3, 100, 20, false, false);
+Check(!foreignShield.CanDisplay(1, 2) && foreignShield.CanDisplay(1, 1), "Foreign-only shields are incoming only");
+foreignShield.Merge(1, 100, 21, true, false);
+Check(foreignShield.Ambiguous && !foreignShield.CanDisplay(1, 1), "Foreign then own shield cannot be attributed");
+var ownShieldFirst = new ShieldAttribution(1, 100, 30, true, false);
+ownShieldFirst.Merge(3, 200, 31, false, false);
+Check(ownShieldFirst.Ambiguous && !ownShieldFirst.CanDisplay(1, 2), "Own then foreign shield cannot be attributed");
+var changedShieldOwner = new ShieldAttribution(1, 100, 40, true, false);
+changedShieldOwner.Merge(1, 100, 40, false, false);
+Check(changedShieldOwner.Ambiguous, "Conflicting ownership is ambiguous");
+Check(!new ShieldAttribution(1, 100, 50, true, false).CanDisplay(0, 2), "No local player means no shield display");
+Check(ShieldAttribution.IsCurrent(100, 3100) && !ShieldAttribution.IsCurrent(100, 3101)
+    && !ShieldAttribution.IsCurrent(100, 99), "Shield candidate expiration and backward clock");
+Check(ShieldAttribution.EstimateGain(10000, 10, 25) == 1500
+    && ShieldAttribution.EstimateGain(10000, 25, 10) == 0
+    && ShieldAttribution.EstimateGain(10000, 25, 25) == 0, "Only positive net gauge gain is estimated");
+
 var periodicEvidence = new PeriodicEvidence();
 Check(!periodicEvidence.IsObserved(42, false) && !periodicEvidence.IsObserved(42, true), "Unobserved status has no packet evidence");
 periodicEvidence.Observe(0, false);
