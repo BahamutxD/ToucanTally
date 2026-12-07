@@ -209,17 +209,20 @@ internal sealed class Names
         if (statusId == 0) return 0;
         if (periodicActionIcons.TryGetValue(statusId, out var cached)) return cached;
         var name = periodicStatuses?.GetRowOrDefault(statusId)?.Name.ExtractText();
-        // Doton has several internal action rows with different icons. Prefer the
-        // actual player-facing ninjutsu, not a ground-effect helper.
-        if (name == "Doton")
+        var englishActions = Plugin.DataManager.GetExcelSheet<Action>(ClientLanguage.English);
+        // Some triggered effects use a recipient status name rather than the
+        // hotbar action name (Nascent Glint -> Nascent Flash). Doton also has
+        // internal helper rows. Prefer a verified player-facing action icon.
+        var alias = Events.PeriodicIconAlias.Find(name);
+        if (alias.ActionId != 0 && englishActions?.GetRowOrDefault(alias.ActionId) is { } actionRow
+            && !actionRow.IsPvP && string.Equals(actionRow.Name.ExtractText(), alias.ActionName, System.StringComparison.Ordinal))
         {
-            var doton = ActionIcon(ActionType.Action, 2270);
-            if (doton != 0) return periodicActionIcons[statusId] = doton;
+            var aliasedIcon = ActionIcon(ActionType.Action, alias.ActionId);
+            if (aliasedIcon != 0) return periodicActionIcons[statusId] = aliasedIcon;
         }
         uint icon = 0;
         var playerIcons = new HashSet<uint>();
         var allIcons = new HashSet<uint>();
-        var englishActions = Plugin.DataManager.GetExcelSheet<Action>(ClientLanguage.English);
         if (!string.IsNullOrWhiteSpace(name) && englishActions != null)
         {
             foreach (var action in englishActions)

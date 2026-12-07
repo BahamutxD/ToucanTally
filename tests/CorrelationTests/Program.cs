@@ -44,6 +44,11 @@ if (correlationReplayArg >= 0)
     return;
 }
 
+Check(PeriodicIconAlias.Find("Nascent Glint") == (16464u, "Nascent Flash"), "Recipient status uses Nascent Flash action icon");
+Check(PeriodicIconAlias.Find("Nascent Flash") == (16464u, "Nascent Flash"), "Self status uses Nascent Flash action icon");
+Check(PeriodicIconAlias.Find("Doton") == (2270u, "Doton"), "Preserve Doton player-facing icon alias");
+Check(PeriodicIconAlias.Find("Bloodwhetting").ActionId == 0 && PeriodicIconAlias.Find("Stem the Tide").ActionId == 0
+    && PeriodicIconAlias.Find(null).ActionId == 0, "Unrelated or missing statuses are not aliased");
 CaptureReport.Test();
 RecordedValidation.Test();
 CorrelationReplay.Test();

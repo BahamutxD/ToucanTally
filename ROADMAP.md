@@ -1,6 +1,6 @@
 # ToucanTally development roadmap
 
-Last reconciled: 2026-12-07. Code checkpoint: `9f7b4a3321f248311977f035512316e4552df265` (live overlay profiling and bounded structured validation recording), published by `be9ff41`. Development version remains 1.4.1.29. Offline comparison tooling follow-up only; no plugin change.
+Last reconciled: 2026-12-07. Code checkpoint: `9f7b4a3321f248311977f035512316e4552df265` (live overlay profiling and bounded structured validation recording), published by `be9ff41`. Development version: 1.4.1.30 (pending compilation). Includes the offline reference comparison follow-up and a targeted Nascent Flash/Nascent Glint periodic-icon alias.
 Published version: 1.4.1.29, built at `9f7b4a3` by [workflow 47857374806](https://github.com/BahamutxD/ToucanTally/actions/runs/47857374806). All regression, ownership parity, correlation journal, output replay, profiler, bounded recording, normalized reference fixtures, synthetic stress and benchmark steps passed; compilation had zero errors and warnings. Maintainer screenshot confirms both new diagnostic panels operate in game. Deep validation remains pending.
 
 ## Goals and working rules
@@ -113,6 +113,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | 9f7b4a3 | Incomplete-recording integrity and version 1.4.1.29 |
 | be9ff41 | Publish version 1.4.1.29 catalogue |
 | a78bca4 | Document live Astrologian capture conservation |
+| 6e3335b | Normalize evidence-supported self-healing for offline comparison |
 
 
 ## Next work and known limitations
@@ -145,3 +146,7 @@ Research references: IINACT/ACT-compatible parsers, LMeter, Aethermeter, DamageT
 ## Resuming work
 
 Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next: validate the published 1.4.1.29 build using the bundled combat capture, correlation journal, output replay and normalized reference comparison tools during actual encounters. Compilation and all automated tests passed. Preliminary in-game profiling and recording are working. First copied combat recording and sustained 14-minute performance summary inspected. No additional performance change is justified by observed overlay measurements. A 618.515-second Astrologian output capture now covers periodic effects, Stellar Explosion, multi-target healing and shields. All recorded effective amounts are conserved. Next: targeted fairy/summon and multi-target damage coverage, preferably with a complete correlation journal and aligned reference totals; inspect one expected-count discrepancy (Celestial Opposition: six built outgoing impacts versus seven expected). Continue live validation with complete captures; do not mark native decoding or reference parity verified from replay alone. Maintainer reports continued normal use without observed issues. Reference comparison now normalizes evidence-supported self-heals, which the recipient-oriented overlay classifies as incoming; uncaptured or uncorrelated ownership remains unresolved. Offline regression additions require a future test run; no plugin rebuild required. No further speculative attribution changes are planned without actual captures. S06–S08 and T08–T11 remain partial; A12 requires aligned reference evidence.
+
+### Reported icon issue — Nascent Flash
+
+The maintainer reports that triggered outgoing healing from Nascent Flash uses an unfamiliar small status-style icon. The periodic icon resolver previously relied on matching English status/action names, then the remembered action, then the status icon. The official Warrior job guide distinguishes Nascent Flash (cast action) and Nascent Glint (recipient status): https://na.finalfantasyxiv.com/jobguide/warrior/. Add explicit English-name aliases for these two statuses to PvE action 16464, validating the expected action name and non-PvP row in the installed game data before borrowing its icon. Preserve the existing Doton alias and fallback behavior. This is presentation-only; it does not change healing attribution, tick matching, skill labels, amounts, filtering, or aggregation. The specific reported event has not been captured, so the exact runtime icon path and fix still require in-game confirmation. Compile and test version 1.4.1.30; if the symptom persists, inspect the Periodic icon trace and original combat record to identify the actual row rather than adding speculative aliases.
