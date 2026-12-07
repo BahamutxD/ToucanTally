@@ -54,7 +54,7 @@ OutgoingHeal	Example heal	1	100	25
 
 These example numbers are synthetic, not measured combat. Amount must be raw damage or raw healing (effective healing plus overheal); normalize skill/status aliases to matching capture labels. Comparison strips an estimate marker from capture labels but counts estimated records separately. It reports capture-only and reference-only skills as well as deltas; no automatic pass is inferred from incomplete or mismatched recordings. Shield gauge estimates are excluded from this reference comparison.
 
-## Correlation-operation replay (unpublished follow-up)
+## Correlation-operation replay (1.4.1.28, pending build)
 
 This opt-in journal records normalized operations at the three production cache boundaries, including exact/recovered cast matches, periodic FIFO and ownership snapshots, direct-heal ambiguity and overheal. It records numeric identifiers and amounts rather than character names or arbitrary raw network messages.
 

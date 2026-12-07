@@ -1,6 +1,6 @@
 # ToucanTally development roadmap
 
-Last reconciled: 2026-12-07. Code checkpoint: `24073fd35abad9b46e78f8b28bf7a40d1e1a8203` (bundled validation tooling), published by `8caedf7`. Development version remains 1.4.1.27 (unpublished ownership-cache and correlation replay follow-ups).
+Last reconciled: 2026-12-07. Code checkpoint: `24073fd35abad9b46e78f8b28bf7a40d1e1a8203` (bundled validation tooling), published by `8caedf7`. Development version: 1.4.1.28, bundling ordered ownership eviction and correlation-operation replay (not yet compiled).
 Published version: 1.4.1.27, built at `24073fd` by [workflow 47849429888](https://github.com/BahamutxD/ToucanTally/actions/runs/47849429888). Regression, capture codec, output replay, normalized reference fixtures, synthetic stress, benchmarks and compilation all succeeded (0 warnings, 0 errors). Maintainer reports the plugin running normally in initial testing; deep in-game validation remains pending.
 
 ## Goals and working rules
@@ -104,6 +104,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | 8caedf7 | Publish version 1.4.1.27 catalogue |
 | d7bde34 | Record successful build and component benchmarks |
 | 4e89d29 | Ordered ownership cache and comparative benchmarks |
+| 06a3771 | Opt-in correlation-operation capture and deterministic replay |
 
 ## Next work and known limitations
 
@@ -134,4 +135,4 @@ Research references: IINACT/ACT-compatible parsers, LMeter, Aethermeter, DamageT
 
 ## Resuming work
 
-Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next: validate the published 1.4.1.27 build using the bundled capture, output replay and normalized reference comparison tools during actual encounters. Compile the ordered ownership-cache and correlation-journal follow-ups at the next code checkpoint; do not republish the same version. No further speculative attribution changes are planned without actual captures. S06–S08 and T08–T10 remain partial; A12 and T11 require live evidence.
+Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next: validate the published 1.4.1.27 build using the bundled capture, output replay and normalized reference comparison tools during actual encounters. Compile 1.4.1.28 once to verify the ordered ownership-cache and correlation-journal follow-ups. Continue live validation with complete captures; do not mark native decoding or reference parity verified from replay alone. No further speculative attribution changes are planned without actual captures. S06–S08 and T08–T10 remain partial; A12 and T11 require live evidence.
