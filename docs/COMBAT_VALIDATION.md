@@ -189,3 +189,25 @@ Maintainer supplied a stopped performance summary for 46,727 frames over 863.56 
 | Sampled peak waiting / active lines | 0 / 8 |
 
 Average reported overlay elapsed time is approximately 0.049% of the average game/UI frame interval (ratio of rounded means). No capacity evictions were observed; this does not establish that all native combat events were received or all routed lines were rendered. The 270.220 ms game/UI frame maximum cannot be attributed to the overlay from separate maxima. Native hook/GPU costs and extreme burst workloads are unmeasured. Sustained ordinary-play overlay validation is encouraging; prioritize remaining attribution evidence rather than speculative performance changes.
+
+### Astrologian live output validation — 1.4.1.29
+
+Maintainer supplied a second live output capture, with 818 valid JSON records (529 built, 289 routed) spanning 618.515 seconds between first and last event. Analysis used an independent offline grouping of the captured records, not execution of the production C# replay harness. Raw entity identifiers and the original recording are not retained in the repository.
+
+| Category | Built records / hits | Routed records / hits | Built raw amount | Routed raw amount | Built / routed effective amount |
+|---|---:|---:|---:|---:|---:|
+| Outgoing damage | 183 / 183 | 183 / 183 | 732,628 | 732,628 | 732,628 / 732,628 |
+| Outgoing healing | 195 / 195 | 29 / 66 | 938,174 | 343,845 | 283,645 / 283,645 |
+| Incoming damage | 13 / 13 | 13 / 13 | 200,831 | 200,831 | 200,831 / 200,831 |
+| Incoming healing | 108 / 108 | 44 / 44 | 424,829 | 211,329 | 190,573 / 190,573 |
+| Outgoing shield | 11 / 11 | 10 / 10 | 58,726 | 53,470 | 58,726 / 58,726 incl. attached |
+| Incoming shield | 19 / 19 | 10 / 10 | 94,355 | 40,833 | 94,355 / 94,355 incl. attached |
+
+- All 196 built damage impacts match routed records one-for-one, comparing every field except stage and monotonic timestamp. No identical JSON records were observed.
+- 193 fully overhealing built healing records are excluded from routing. The remaining 110 impacts match 73 routed heal records, with identical hit counts, raw amounts and overheal totals across 55 groups keyed by direction, skill, execution, source, action and tick classification. Ten routed heal lines contain multiple impacts.
+- Thirty shield groups match exactly by direction, source, target, action and execution, including 58,778 shield points attached to ten routed healing records; 94,303 points routed separately. Total estimated shield amount: 153,081. Conservation does not establish true shield strength or original gauge attribution.
+- Combust III: 53 ticks, 70,414 recorded damage, including 34 estimate-marked ticks (42,808 damage) and 19 attributed ticks (27,606 damage). Both classes are conserved through routing. Independent reference evidence is needed to validate periodic share estimates.
+- Stellar Explosion: four damage impacts from non-local entities, 30,337 damage, and 26 outgoing healing impacts with 13,785 effective healing. All recorded effective damage/healing is conserved. This is positive evidence for the special-summon path, not proof of every summon or missing-source recovery.
+- One outgoing Celestial Opposition execution had six built impacts with ExpectedHits=7 (all six were full overheal). All other recorded nonzero execution groups for damage/healing had consistent observed and expected hit counts. The capture cannot distinguish an overestimated expected count from an absent screen-log event; a complete correlation journal or reference recording is needed. No effective loss was observed in the records actually built.
+
+This capture establishes output-stage consistency for these scenarios. It does not independently verify all native events, exact periodic/shield estimates, fairy behavior, or ACT/IINACT parity. No speculative attribution change or rebuild is justified by these data alone.

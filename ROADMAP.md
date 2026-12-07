@@ -47,9 +47,9 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | S03 | Missing caster recovery in action hooks | Implemented |
 | S04 | Delayed periodic attribution | Implemented: preserve known source ownership at packet time |
 | S05 | Missing caster recovery in combat text | Implemented: unique named action impact recovery |
-| S06 | Special summons | Partial: verified documented pet subtypes and scoped ownership to current zone; atypical summons need captures |
+| S06 | Special summons | Partial: zone-scoped ownership implemented; live Astrologian capture shows four Stellar Explosion damage events from non-local sources and associated heals, with routing conservation; fairy/despawn and independent source evidence pending |
 | S07 | Indirect damage | Partial: recover self-sourced named damage from unique packet candidates; other indirect cases need captures |
-| S08 | Duplicate prevention validation | Partial: suppress duplicate killing notifications within a packet; general duplicate cases need captures |
+| S08 | Duplicate prevention validation | Partial: packet-local killing notification safeguard; no identical records in 818-record Astrologian capture, and all 196 damage records matched one-for-one across stages; native-source completeness and other duplicate cases pending |
 | M01 | Correct damage impact counts | Implemented |
 | M02 | Separate incoming/outgoing heals | Implemented |
 | M03 | Isolate simultaneous executions | Implemented |
@@ -64,10 +64,10 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | T05 | Aggregation tests | Implemented |
 | T06 | Formatting parity | Implemented |
 | T07 | Benchmark harness | Implemented |
-| T08 | Recorded combat replay | Partial: first live output recording inspected (94 records); synthetic replay verified; real correlation-journal replay and native decoding remain unverified |
+| T08 | Recorded combat replay | Partial: 94- and 818-record live output captures inspected offline, including damage, effective healing, aggregation and shield conservation; production replay verified on synthetic fixtures only; real correlation journal/native decoding pending |
 | T09 | ACT/IINACT comparison | Partial: normalized TSV comparison implemented; synchronized reference data and alignment pending |
 | T10 | Stress testing | Partial: synthetic suites passed; sustained live sample covers 46,727 frames over 863.56 s, 510 dequeued events, zero capacity evictions; extreme burst density and native hook/GPU costs unverified |
-| T11 | In-game validation | Partial: live capture preserves all recorded outgoing damage and outgoing heals through routing; full scenario coverage pending |
+| T11 | In-game validation | Partial: 818-record Astrologian capture preserves all recorded damage, effective healing and estimated shield totals through routing; ten merged lines and thirty shield attribution groups checked; one expected-heal count discrepancy needs packet evidence; full scenario coverage pending |
 
 ## Recent checkpoints
 
@@ -142,4 +142,4 @@ Research references: IINACT/ACT-compatible parsers, LMeter, Aethermeter, DamageT
 
 ## Resuming work
 
-Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next: validate the published 1.4.1.29 build using the bundled combat capture, correlation journal, output replay and normalized reference comparison tools during actual encounters. Compilation and all automated tests passed. Preliminary in-game profiling and recording are working. First copied combat recording and sustained 14-minute performance summary inspected. No additional performance change is justified by observed overlay measurements. Next: collect a short Scholar encounter covering fairy healing, DoTs, shields and multi-target actions; allow pending text to flush before stopping. Obtain a complete correlation journal and aligned reference totals when available. Continue live validation with complete captures; do not mark native decoding or reference parity verified from replay alone. No further speculative attribution changes are planned without actual captures. S06–S08 and T08–T11 remain partial; A12 requires aligned reference evidence.
+Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next: validate the published 1.4.1.29 build using the bundled combat capture, correlation journal, output replay and normalized reference comparison tools during actual encounters. Compilation and all automated tests passed. Preliminary in-game profiling and recording are working. First copied combat recording and sustained 14-minute performance summary inspected. No additional performance change is justified by observed overlay measurements. A 618.515-second Astrologian output capture now covers periodic effects, Stellar Explosion, multi-target healing and shields. All recorded effective amounts are conserved. Next: targeted fairy/summon and multi-target damage coverage, preferably with a complete correlation journal and aligned reference totals; inspect one expected-count discrepancy (Celestial Opposition: six built outgoing impacts versus seven expected). Continue live validation with complete captures; do not mark native decoding or reference parity verified from replay alone. No further speculative attribution changes are planned without actual captures. S06–S08 and T08–T11 remain partial; A12 requires aligned reference evidence.
