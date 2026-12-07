@@ -1,0 +1,117 @@
+# ToucanTally development roadmap
+
+Last reconciled: 2026-12-07. Code checkpoint: `2f69cd8a792a6440a8ff140ad802d5bc5048b794` (A08).
+Published version: 1.4.1.24, built at `f60bc530` by [workflow 47720137738](https://github.com/BahamutxD/ToucanTally/actions/runs/47720137738). The subsequent native hook correction and A08 still need a build and in-game validation.
+
+## Goals and working rules
+
+ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-3.0-or-later. Improve accuracy, attribution and performance without requiring ACT or IINACT. Use other parsers as research references, not dependencies; respect their licenses. Work directly on main, with focused, reviewed, preferably regression-tested commits. Verify the current HEAD before editing and verify the resulting commit. Do not create branches or pull requests. Avoid unrelated changes and unnecessary version bumps. The maintainer dispatches builds and chooses when to publish. Request compilation and game testing at meaningful milestones. Never mark unexecuted tests or unmeasured improvements as verified.
+
+## Progress
+
+39 of 55 objectives implemented (70.9%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
+
+| ID | Objective | State |
+|---|---|---|
+| P01 | CastMemory optimization | Implemented |
+| P02 | TickMemory optimization | Implemented |
+| P03 | HealMemory optimization | Implemented |
+| P04 | HealingBudget dictionary optimization | Implemented |
+| P05 | StatusMemory cleanup | Implemented |
+| P06 | Periodic calibration optimization | Implemented |
+| P07 | Aggregator optimization | Implemented |
+| P08 | HP and shield tracking | Implemented |
+| P09 | Localized name caching | Implemented |
+| P10 | Rendering and animation | Implemented |
+| P11 | Number formatting | Implemented |
+| P12 | Lazy HealingBudget allocation | Implemented |
+| P13 | Reuse caster actor lookups | Implemented |
+| P14 | Selective ownership eviction | Implemented |
+| P15 | Disabled diagnostic overhead | Implemented |
+| P16 | Glyph and text allocations | Implemented |
+| P17 | Performance benchmark measurements | Partial: harness exists, measurements not verified |
+| A01 | Combined DoT attribution | Implemented |
+| A02 | Combined HoT attribution | Implemented |
+| A03 | Historical periodic calibration | Implemented |
+| A04 | Packet-time status snapshots | Implemented |
+| A05 | Direct and periodic overheal | Implemented |
+| A06 | Shield detection and estimation | Implemented |
+| A07 | Named source-less HoTs | Implemented |
+| A08 | Ambiguous periodic source handling | Implemented: known foreign source rejected; exclusive named ownership required |
+| A09 | Periodic status recognition | Next |
+| A10 | Shield attribution | Pending |
+| A11 | Combined tick estimation | Pending |
+| A12 | Compare reference parsers | Pending |
+| S01 | Active pet ownership | Implemented |
+| S02 | Temporary ownership memory | Implemented |
+| S03 | Missing caster recovery in action hooks | Implemented |
+| S04 | Delayed periodic attribution | Partial |
+| S05 | Missing caster recovery in combat text | Pending |
+| S06 | Special summons | Pending |
+| S07 | Indirect damage | Pending |
+| S08 | Duplicate prevention validation | Pending |
+| M01 | Correct damage impact counts | Implemented |
+| M02 | Separate incoming/outgoing heals | Implemented |
+| M03 | Isolate simultaneous executions | Implemented |
+| M04 | Incomplete executions | Implemented |
+| M05 | Aggregated metadata | Implemented |
+| M06 | Filters and aggregation | Pending |
+| M07 | Delayed multihit | Pending |
+| T01 | Standalone regression project | Implemented |
+| T02 | Automated Actions tests | Implemented |
+| T03 | Deterministic expiration | Implemented |
+| T04 | Capacity and FIFO tests | Implemented |
+| T05 | Aggregation tests | Implemented |
+| T06 | Formatting parity | Implemented |
+| T07 | Benchmark harness | Implemented |
+| T08 | Recorded combat replay | Pending |
+| T09 | ACT/IINACT comparison | Pending |
+| T10 | Stress testing | Pending |
+| T11 | In-game validation | Pending |
+
+## Recent checkpoints
+
+| Commit | Change |
+|---|---|
+| 066aefa | Lazy per-packet healing budget |
+| 1e7c2f45 | Single lazy caster lookup per packet |
+| dfe5b12e | Selective ownership eviction |
+| 4babd47b | Gate trace construction |
+| 2b42c0e4 | Span-based text run splitting |
+| 6c77f73a | Run splitting and ownership benchmarks |
+| e06e308b | Exclusive named source-less HoT ownership |
+| f60bc530 | Version 1.4.1.24 |
+| 63f74433 | Published catalogue |
+| 512bc3f6 | Correct AddScreenLogEntry native void return |
+| 2f69cd8 | A08: known foreign DoT source veto and exclusive named source-less DoT ownership |
+
+## Next work and known limitations
+
+- A09: inspect Names.IsPeriodic and status metadata; reduce dependence on English descriptions without falsely classifying non-periodic statuses. Use independently verified game data and add regression coverage.
+- A10: validate shield candidate classification, baseline invalidation, gauge deltas and source attribution.
+- A11: distinguish a missing packet-time actor snapshot from a valid empty status list; improve calibrated weighting and ambiguity handling. Named source-less ticks currently use live status ownership, which can change after packet arrival. Known owned unnamed DoT ticks retain existing estimation behavior. Unmatched DoT fallback remains approximate. Investigate identical-amount correlations and direct/periodic heal collisions using recorded evidence.
+- A12/T08/T09: compare recorded events with reference parsers. Do not claim exact combined periodic attribution when the packet lacks the evidence.
+- S04–S08: investigate delayed ownership, actor-ID reuse, zone transitions, special summons, missing sources and duplicates.
+- M06–M07: validate filters, simultaneous and delayed multihits.
+- P17/T10/T11: measure timing, allocation and retention tradeoffs and validate in game. Benchmark harness does not establish a performance improvement on its own.
+
+## Architecture and verification
+
+Production code under ToucanTally/. ActionEffectHook and ActorControlHook collect packet information; ScreenLogHook collects displayed events; EventBuilder combines them using CastMemory, TickMemory, HealMemory, StatusMemory, HealingBudget, PeriodicCalibration, Actors and OwnershipMemory. HpTracker and ShieldTracker estimate health/shield changes; Aggregator combines execution events. Names handles localized names and status recognition; Rendering handles layout and animation.
+
+Run standalone regression tests:
+```sh
+dotnet run --project tests/CorrelationTests/CorrelationTests.csproj -c Release
+```
+Run benchmarks:
+```sh
+dotnet run --project tests/CorrelationTests/CorrelationTests.csproj -c Release -- --benchmark
+```
+
+The manual workflow .github/workflows/release.yml runs tests and builds against Dalamud. Publish only by explicit maintainer choice. A08 added seven regression checks but they have not been executed in this session. The last successful release predates A08 and the native hook fix.
+
+Research references: IINACT/ACT-compatible parsers, LMeter, Aethermeter, DamageTerror, MeterWay, and https://github.com/Sansflaire/DamageMeter (StatusTicks, CombatTracker, RESEARCH.md, BROKEN.md). Treat external implementations and claims as evidence to verify, not code to copy. ACT parser internals and extracted definitions may not be openly licensed. Combined ticks may require estimates, and FlyText can be delayed or filtered.
+
+## Resuming work
+
+Read this file, fetch main, reconcile later commits and workflow results, then inspect production code and tests for the next unfinished objective. Implement, review, add coverage, commit and verify. Update this roadmap at meaningful checkpoints. Do not stop at an implementation plan when execution is requested. Next code objective: A09; P17 remains partial.
