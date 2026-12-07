@@ -29,6 +29,7 @@ internal sealed class TickMemory
         public uint Status;
         public long At;
         public uint? MissingHp;
+        public PeriodicOwner? NamedOwner;
         public (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? Share;
     }
 
@@ -60,11 +61,11 @@ internal sealed class TickMemory
         return -1;
     }
 
-    public void Remember(TickKind kind, uint targetId, uint amount, uint sourceId, uint statusId = 0, (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? share = null, uint? missingHp = null)
+    public void Remember(TickKind kind, uint targetId, uint amount, uint sourceId, uint statusId = 0, (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? share = null, uint? missingHp = null, PeriodicOwner? namedOwner = null)
     {
         var now = clock();
         Expire(now);
-        entries.Add(new Entry { Kind = kind, Target = targetId, Amount = amount, Source = sourceId, Status = statusId, At = now, Share = share, MissingHp = missingHp });
+        entries.Add(new Entry { Kind = kind, Target = targetId, Amount = amount, Source = sourceId, Status = statusId, At = now, Share = share, MissingHp = missingHp, NamedOwner = namedOwner });
         while (entries.Count > MaxEntries)
         {
             entries.RemoveAt(0);
@@ -97,7 +98,11 @@ internal sealed class TickMemory
         => TryTake(kind, targetId, amount, out sourceId, out statusId, out share, out _);
 
     public bool TryTake(TickKind kind, uint targetId, uint amount, out uint sourceId, out uint statusId, out (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? share, out uint? missingHp)
+        => TryTake(kind, targetId, amount, out sourceId, out statusId, out share, out missingHp, out _);
+
+    public bool TryTake(TickKind kind, uint targetId, uint amount, out uint sourceId, out uint statusId, out (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? share, out uint? missingHp, out PeriodicOwner? namedOwner)
     {
+        namedOwner = null;
         missingHp = null;
         share = null;
         var now = clock();
@@ -114,6 +119,7 @@ internal sealed class TickMemory
         statusId = entries[index].Status;
         share = entries[index].Share;
         missingHp = entries[index].MissingHp;
+        namedOwner = entries[index].NamedOwner;
         entries.RemoveAt(index);
         return true;
     }

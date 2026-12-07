@@ -112,7 +112,8 @@ internal sealed class ActorControlHook : IDisposable
                 if (category == HotCategory && Plugin.ObjectTable.SearchByEntityId(entityId) is Dalamud.Game.ClientState.Objects.Types.IBattleChara actor && actor.MaxHp > 0)
                     missingHp = actor.MaxHp > actor.CurrentHp ? actor.MaxHp - actor.CurrentHp : 0u;
                 plugin.TickMemory.Remember(category == DotCategory ? TickKind.Dot : TickKind.Hot, entityId, arg2, arg3, arg1,
-                    arg1 == 0 || arg3 == 0 ? plugin.EventBuilder.PeriodicShare(entityId, category == HotCategory) : null, missingHp);
+                    arg1 == 0 ? plugin.EventBuilder.PeriodicShare(entityId, category == HotCategory) : null, missingHp,
+                    arg1 != 0 && arg3 == 0 ? plugin.EventBuilder.NamedStatusOwner(entityId, arg1) : null);
             }
 
             if (plugin.EventLog.Enabled && (Mode == NetCaptureMode.All || (Mode == NetCaptureMode.Ticks && Array.IndexOf(TickCategories, category) >= 0)))

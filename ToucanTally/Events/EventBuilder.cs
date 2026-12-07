@@ -151,7 +151,7 @@ internal sealed unsafe class EventBuilder
             // A tick caused by someone else (another player's DoT on the same enemy) is not shown. When no message
             // was seen, it falls back to checking that one of your own DoTs is really on that enemy.
             var enemyId = EntityId(target);
-            var foundSource = ticks.TryTake(TickKind.Dot, enemyId, (uint)amount, out var tickSource, out var namedStatus, out var tickShare);
+            var foundSource = ticks.TryTake(TickKind.Dot, enemyId, (uint)amount, out var tickSource, out var namedStatus, out var tickShare, out _, out var namedOwner);
             if (foundSource && namedStatus != 0 && tickSource != 0 && modifier == null)
                 calibration.Observe(false, tickSource, enemyId, namedStatus, (uint)amount);
             var estimated = false;
@@ -172,8 +172,7 @@ internal sealed unsafe class EventBuilder
                 // using the same conservative rule as named HoTs.
                 if (owner == null)
                 {
-                    var (own, foreign) = NamedStatusSources(enemyId, namedStatus);
-                    if (PeriodicOwnership.Classify(own, foreign) != PeriodicOwner.Yours)
+                    if ((namedOwner ?? NamedStatusOwner(enemyId, namedStatus)) != PeriodicOwner.Yours)
                     {
                         if (Tracing) Trace!($"DoT tick {amount} on {Name(target)} ignored: named {names.StatusName(namedStatus)} without a unique owner");
                         return null;
@@ -183,7 +182,7 @@ internal sealed unsafe class EventBuilder
             }
             else
             {
-                var share = tickShare ?? PeriodicShare(enemyId, false);
+                var share = tickShare ?? PeriodicShare(enemyId, false) ?? default;
                 if (share.Own == 0) return null;
                 // Multiple owned statuses make the skill ambiguous, not the total damage.
                 // Keep the full amount when every classified periodic status is ours and
@@ -376,7 +375,7 @@ internal sealed unsafe class EventBuilder
         var wasFull = hp.WasFull(targetId);
 
         // Who caused this tick, from the server's tick message, when one was seen (0 when not).
-        var known = ticks.TryTake(TickKind.Hot, targetId, amount, out var tickSource, out var namedStatus, out var tickShare, out var missingHp);
+        var known = ticks.TryTake(TickKind.Hot, targetId, amount, out var tickSource, out var namedStatus, out var tickShare, out var missingHp, out var namedOwner);
         var overheal = missingHp.HasValue ? (amount > missingHp.Value ? amount - missingHp.Value : 0u) : wasFull ? amount : 0u;
         var modifier = overheal == amount ? Modifier.Overheal : crit ? Modifier.Crit : (Modifier?)null;
         if (known && namedStatus != 0 && tickSource != 0 && !crit && overheal == 0)
@@ -391,7 +390,7 @@ internal sealed unsafe class EventBuilder
         if (onPlayer)
         {
             var (statusId, appliedBy) = namedStatus != 0 ? (namedStatus, 0u) : statuses.ActiveOnPlayer(LocalPlayerId(), known ? tickSource : 0);
-            if (Tracing) Trace!($"HoT tick {amount} on you: source {(known ? (tickSource == 0 ? "unknown source" : tickSource.ToString("X")) : "no match")}, status {(statusId == 0 ? "none found" : names.StatusName(statusId))}{(overheal > 0 ? ", you were at full HP" : string.Empty)}");
+            if (Tracing) Trace!($"HoT tick {amount} on you: source {(known ? (tickSource == 0 ? "unknown source" : tickSource.ToString("X")) : "no match")}, status {(statusId == 0 ? "none found" : names.StatusName(statusId))}{(overheal > 0 ? $", overheal {overheal}" : string.Empty)}");
             return new CombatEvent
             {
                 Category = EventCategory.IncomingHeal,
@@ -409,7 +408,7 @@ internal sealed unsafe class EventBuilder
         // Do not infer ownership for unmatched messages or named foreign ticks.
         if (known && tickSource == 0 && namedStatus == 0)
         {
-            var share = tickShare ?? PeriodicShare(targetId, true);
+            var share = tickShare ?? PeriodicShare(targetId, true) ?? default;
             if (share.Own == 0) return null;
             var estimatedAmount = (uint)(amount * share.Fraction);
             if (estimatedAmount == 0) return null;
@@ -434,11 +433,10 @@ internal sealed unsafe class EventBuilder
         // status on the target is yours. Shared statuses cannot be told apart, so they stay hidden.
         if (known && tickSource == 0 && namedStatus != 0)
         {
-            var (own, foreign) = NamedStatusSources(targetId, namedStatus);
-            var owner = PeriodicOwnership.Classify(own, foreign);
+            var owner = namedOwner ?? NamedStatusOwner(targetId, namedStatus);
             if (owner != PeriodicOwner.Yours)
             {
-                if (Tracing) Trace!($"HoT tick {amount} on {Name(target)} ignored: named {names.StatusName(namedStatus)} without a source, {owner} ({own} yours, {foreign} others)");
+                if (Tracing) Trace!($"HoT tick {amount} on {Name(target)} ignored: named {names.StatusName(namedStatus)} without a source, {owner}");
                 return null;
             }
         }
@@ -455,7 +453,7 @@ internal sealed unsafe class EventBuilder
             if (Tracing) Trace!($"HoT tick {amount} on {Name(target)} unnamed, no unique HoT remembered ({statuses.Describe(targetId)}), message source {(known ? (tickSource == 0 ? "unknown source" : tickSource.ToString("X")) : "no match")}");
         }
 
-        if (Tracing) Trace!($"HoT tick {amount} on {Name(target)} shown as {names.StatusName(hotId)}{(overheal > 0 ? " (full HP)" : string.Empty)}");
+        if (Tracing) Trace!($"HoT tick {amount} on {Name(target)} shown as {names.StatusName(hotId)}{(overheal > 0 ? $" (overheal {overheal})" : string.Empty)}");
 
         return new CombatEvent
         {
@@ -591,10 +589,10 @@ internal sealed unsafe class EventBuilder
     }
 
     /// <summary>True when this entity is you or your pet or companion.</summary>
-    internal (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses) PeriodicShare(uint targetId, bool healing)
+    internal (int Own, int Total, uint Status, double Fraction, uint[]? OwnedStatuses)? PeriodicShare(uint targetId, bool healing)
     {
         var target = Plugin.ObjectTable.SearchByEntityId(targetId) as IBattleChara;
-        if (target == null) return default;
+        if (target == null) return null;
         int own = 0, total = 0;
         uint id = 0;
         double ownWeight = 0, totalWeight = 0;
@@ -625,13 +623,13 @@ internal sealed unsafe class EventBuilder
             ids = new uint[ownedStatuses.Count];
             ownedStatuses.CopyTo(ids);
         }
-        return (own, total, own == 1 ? id : 0u, total == 0 ? 0 : complete && totalWeight > 0 ? ownWeight / totalWeight : (double)own / total, ids);
+        return (own, total, own > 0 && ownedStatuses == null ? firstOwnedStatus : 0u, total == 0 ? 0 : complete && totalWeight > 0 ? ownWeight / totalWeight : (double)own / total, ids);
     }
 
-    /// <summary>How many instances of this status are on the target, yours and anyone else's.</summary>
-    private (int Own, int Foreign) NamedStatusSources(uint targetId, uint statusId)
+    /// <summary>Named status ownership at observation time; null means the actor could not be inspected.</summary>
+    internal PeriodicOwner? NamedStatusOwner(uint targetId, uint statusId)
     {
-        if (Plugin.ObjectTable.SearchByEntityId(targetId) is not IBattleChara target) return default;
+        if (Plugin.ObjectTable.SearchByEntityId(targetId) is not IBattleChara target) return null;
         int own = 0, foreign = 0;
         foreach (var status in target.StatusList)
         {
@@ -639,7 +637,7 @@ internal sealed unsafe class EventBuilder
             if (IsYours(status.SourceId)) own++;
             else foreign++;
         }
-        return (own, foreign);
+        return PeriodicOwnership.Classify(own, foreign);
     }
 
     private static bool IsYours(uint entityId)

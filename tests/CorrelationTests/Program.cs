@@ -52,6 +52,29 @@ Check(!ticks.HasMatch(TickKind.Dot, 2, 100), "Consumed ticks must not remain");
 ticks.Remember(TickKind.Hot, 2, 100, 1, 10, missingHp: 40);
 Check(ticks.TryTake(TickKind.Hot, 2, 100, out _, out _, out _, out var missingHp) && missingHp == 40, "Pre-tick missing HP must survive correlation");
 
+// Named ownership and combined shares are snapshots, not fresh display-time observations.
+var snapshotTicks = new TickMemory();
+snapshotTicks.Remember(TickKind.Dot, 2, 100, 0, 42, namedOwner: PeriodicOwner.Yours);
+snapshotTicks.Remember(TickKind.Dot, 2, 100, 0, 42, namedOwner: PeriodicOwner.Ambiguous);
+snapshotTicks.Remember(TickKind.Hot, 2, 100, 0, 42, namedOwner: PeriodicOwner.NotYours);
+snapshotTicks.Remember(TickKind.Dot, 2, 100, 0, 42);
+Check(snapshotTicks.TryTake(TickKind.Dot, 2, 100, out _, out _, out _, out _, out var namedOwner)
+    && namedOwner == PeriodicOwner.Yours, "Exclusive packet-time ownership survives correlation");
+Check(snapshotTicks.TryTake(TickKind.Dot, 2, 100, out _, out _, out _, out _, out namedOwner)
+    && namedOwner == PeriodicOwner.Ambiguous, "Ambiguous packet-time ownership survives FIFO");
+Check(snapshotTicks.TryTake(TickKind.Hot, 2, 100, out _, out _, out _, out _, out namedOwner)
+    && namedOwner == PeriodicOwner.NotYours, "Foreign packet-time ownership is not missing evidence");
+Check(snapshotTicks.TryTake(TickKind.Dot, 2, 100, out _, out _, out _, out _, out namedOwner)
+    && namedOwner == null, "Unavailable ownership stays unknown");
+Check(!snapshotTicks.TryTake(TickKind.Dot, 2, 100, out _, out _, out _, out _, out namedOwner)
+    && namedOwner == null, "Unmatched tick resets named ownership");
+snapshotTicks.Remember(TickKind.Dot, 2, 100, 0, share: (0, 0, 0, 0, null));
+snapshotTicks.Remember(TickKind.Dot, 2, 100, 0);
+Check(snapshotTicks.TryTake(TickKind.Dot, 2, 100, out _, out _, out var snapshotShare)
+    && snapshotShare.HasValue && snapshotShare.Value.Total == 0, "Observed empty status list remains distinct from missing snapshot");
+Check(snapshotTicks.TryTake(TickKind.Dot, 2, 100, out _, out _, out snapshotShare)
+    && !snapshotShare.HasValue, "Unavailable combined snapshot permits fallback");
+
 // Deterministic expiration boundaries and FIFO attribution after prefix removal.
 long tickNow = 100;
 var timedTicks = new TickMemory(() => tickNow);
