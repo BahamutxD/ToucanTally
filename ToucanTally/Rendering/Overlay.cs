@@ -72,6 +72,8 @@ internal sealed class Overlay : IDisposable
     /// </summary>
     public void Enqueue(CombatEvent combatEvent)
     {
+        // Record before making the event visible to the UI thread, which can attach a shield amount.
+        plugin.EventLog.RecordCombat(combatEvent, displayed: false);
         queue.Enqueue(combatEvent);
     }
 
@@ -258,6 +260,8 @@ internal sealed class Overlay : IDisposable
             }
 
             runtime.Add(LineComposer.Compose(combatEvent, setting, configuration));
+            // Preview events are synthetic and must not enter reference-parser comparisons.
+            if (!PreviewMode) plugin.EventLog.RecordCombat(combatEvent, displayed: true);
         }
     }
 

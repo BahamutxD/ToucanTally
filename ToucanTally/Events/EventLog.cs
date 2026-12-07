@@ -21,6 +21,7 @@ internal sealed class EventLog
     }
 
     public bool Enabled { get; set; }
+    public bool CaptureCombatEvents { get; set; }
 
     /// <summary>
     /// When not empty, only lines that contain one of these words (separated by ;) are kept, so a busy fight does not
@@ -55,6 +56,20 @@ internal sealed class EventLog
         if (configuration.LogToDalamud)
         {
             Plugin.Log.Information("[{Category}] {Message}", category, message);
+        }
+    }
+
+    // Optional structured diagnostics; never serialize on the normal disabled logging path.
+    public void RecordCombat(CombatEvent combatEvent, bool displayed)
+    {
+        if (!Enabled || !CaptureCombatEvents || !CombatCapture.IsSupported(combatEvent.Category)) return;
+        try
+        {
+            Add(CombatCapture.LogCategory, CombatCapture.Encode(combatEvent, displayed, Environment.TickCount64));
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Error(ex, "Structured combat capture failed.");
         }
     }
 

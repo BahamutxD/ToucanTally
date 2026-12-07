@@ -124,6 +124,11 @@ internal sealed class DebugWindow : Window
 
         ImGui.TextDisabled("For the DoT/HoT test, type:  Tick;Status;Net");
 
+        var combatCapture = plugin.EventLog.CaptureCombatEvents;
+        if (ImGui.Checkbox("Capture structured combat events (built and displayed)", ref combatCapture))
+            plugin.EventLog.CaptureCombatEvents = combatCapture;
+        ImGui.TextDisabled("Use CombatCapture in the capture filter for comparison logs.");
+
         var toDalamud = configuration.LogToDalamud;
         changed |= ImGui.Checkbox("Mirror to Dalamud log (/xllog)", ref toDalamud);
         configuration.LogToDalamud = toDalamud;

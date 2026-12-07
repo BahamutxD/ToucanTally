@@ -8,6 +8,17 @@ static void Check(bool condition, string message)
     if (!condition) throw new Exception(message);
 }
 
+var captureArg = Array.IndexOf(args, "--capture-report");
+if (captureArg >= 0)
+{
+    if (captureArg + 1 >= args.Length)
+        throw new ArgumentException("--capture-report requires a log file path");
+    CaptureReport.Print(args[captureArg + 1]);
+    return;
+}
+
+CaptureReport.Test();
+
 var heals = new HealMemory();
 heals.Remember(1, 2, 10, 100, 20, true);
 heals.Remember(3, 2, 11, 100, 0, false);
