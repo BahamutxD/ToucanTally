@@ -26,6 +26,7 @@ internal sealed class DebugWindow : Window
     {
         DrawHooks();
         DrawPerformance();
+        DrawValidationCapture();
         DrawLogging();
         DrawSettings();
         DrawTests();
@@ -116,6 +117,30 @@ internal sealed class DebugWindow : Window
         ImGui.TextDisabled("Off by default. Close this window while measuring; disable preview and event logging.");
         ImGui.TextUnformatted(profile.Describe());
         ImGui.TextDisabled("Routed lines are not necessarily drawn. Capacity drops count waiting lines evicted by the existing per-stream limit.");
+    }
+
+    private void DrawValidationCapture()
+    {
+        if (!ImGui.CollapsingHeader("Validation recording")) return;
+        var capture = plugin.EventLog.ValidationCapture;
+        if (capture.Active)
+        {
+            if (ImGui.Button("Stop recording")) capture.Stop();
+        }
+        else
+        {
+            if (ImGui.Button("Start fresh recording")) capture.Start();
+        }
+        ImGui.SameLine();
+        using (ImRaii.Disabled(capture.Active))
+        {
+            if (ImGui.Button("Copy recording")) ImGui.SetClipboardText(capture.Dump());
+        }
+
+        ImGui.TextUnformatted(capture.Describe());
+        ImGui.TextDisabled("Records structured combat output without enabling general logging. Stop after pending text finishes.");
+        ImGui.TextDisabled("For correlation operations, also arm the correlation capture under Logging before the recording begins.");
+        ImGui.TextDisabled("No files are written; a fresh recording replaces the previous one.");
     }
 
     private void DrawLogging()

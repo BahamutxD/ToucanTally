@@ -22,6 +22,7 @@ internal sealed class EventLog
 
     public bool Enabled { get; set; }
     public bool CaptureCombatEvents { get; set; }
+    internal StructuredCaptureBuffer ValidationCapture { get; } = new();
     private Guid correlationSession;
     private long correlationSequence;
     public bool CorrelationActive => correlationSession != Guid.Empty;
@@ -47,7 +48,9 @@ internal sealed class EventLog
         try
         {
             var record = new CorrelationRecord(CorrelationCapture.Version, correlationSession, ++correlationSequence, step);
-            Add(CorrelationCapture.LogCategory, CorrelationCapture.Encode(record));
+            var payload = CorrelationCapture.Encode(record);
+            if (ValidationCapture.Active) ValidationCapture.Append(CorrelationCapture.LogCategory, payload);
+            Add(CorrelationCapture.LogCategory, payload);
         }
         catch (Exception ex)
         {
@@ -94,10 +97,14 @@ internal sealed class EventLog
     // Optional structured diagnostics; never serialize on the normal disabled logging path.
     public void RecordCombat(CombatEvent combatEvent, bool displayed)
     {
-        if (!Enabled || !CaptureCombatEvents || !CombatCapture.IsSupported(combatEvent.Category)) return;
+        var toLog = Enabled && CaptureCombatEvents;
+        var toCapture = ValidationCapture.Active;
+        if ((!toLog && !toCapture) || !CombatCapture.IsSupported(combatEvent.Category)) return;
         try
         {
-            Add(CombatCapture.LogCategory, CombatCapture.Encode(combatEvent, displayed, Environment.TickCount64));
+            var payload = CombatCapture.Encode(combatEvent, displayed, Environment.TickCount64);
+            if (toCapture) ValidationCapture.Append(CombatCapture.LogCategory, payload);
+            if (toLog) Add(CombatCapture.LogCategory, payload);
         }
         catch (Exception ex)
         {

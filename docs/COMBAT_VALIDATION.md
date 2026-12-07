@@ -29,6 +29,14 @@ Matching formatter and text-splitting checksums were reported. The synthetic str
 
 All measured cache workloads reported zero recurring allocations after warmup. The ordered cache reduces sustained churn cost by 65.4% against the scan cache, but increases common refresh cost. This is a trade-off, not proof of overall performance improvement. The 30,000 mixed-operation ownership parity tests, correlation-journal fixtures and 100,096-operation synthetic stress suite passed. Live captures remain outstanding.
 
+## Quick recording (unpublished follow-up)
+
+For a short combat-output comparison, open `/toucanex debug`, expand **Validation recording**, select **Start fresh recording**, close the window and play a short encounter. Wait for pending combat text to finish, reopen the window, select **Stop recording** and **Copy recording**. Paste the result into a text file. No general logging or manual capture filter is required.
+
+The recorder keeps a separate in-memory buffer capped at 16,384 records or 4,194,304 UTF-16 characters. It stops with an explicit incomplete-recording warning if either limit would be exceeded; it does not overwrite the start. Restart with a shorter encounter if that happens. Copying is enabled only when recording is stopped. Starting fresh replaces the previous recording. No files are automatically written, and raw debug lines are excluded.
+
+This collects built/displayed output, not raw packets. If the optional correlation journal is also active, its structured records are included; start the recorder before entering the zone where the journal begins, then finish the journal before stopping the recorder. Correlation replay still requires a complete session. Keep preview disabled and do not use synthetic test events. These controls require the next build.
+
 ## Capture a short controlled encounter
 
 1. Disable overlay preview. Open `/toucanex debug`, expand Logging, and enable the event log.

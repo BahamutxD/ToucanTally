@@ -19,6 +19,7 @@
     <Compile Include="../../ToucanTally/Events/Aggregator.cs" Link="Aggregator.cs" />
     <Compile Include="../../ToucanTally/Events/CombatEvent.cs" Link="CombatEvent.cs" />
     <Compile Include="../../ToucanTally/Events/CombatCapture.cs" Link="CombatCapture.cs" />
+    <Compile Include="../../ToucanTally/Events/StructuredCaptureBuffer.cs" Link="StructuredCaptureBuffer.cs" />
     <Compile Include="../../ToucanTally/Events/EventCategory.cs" Link="EventCategory.cs" />
     <Compile Include="../../ToucanTally/Events/CastMemory.cs" Link="CastMemory.cs" />
     <Compile Include="../../ToucanTally/Events/CorrelationCapture.cs" Link="CorrelationCapture.cs" />

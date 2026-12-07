@@ -48,6 +48,7 @@ CaptureReport.Test();
 RecordedValidation.Test();
 CorrelationReplay.Test();
 OverlayProfileScenarios.Test();
+StructuredCaptureScenarios.Test();
 
 var shieldHeal = new CombatEvent { Category = EventCategory.OutgoingHeal, SourceId = 1, TargetId = 2, ActionId = 3, ExecutionId = 4 };
 var shieldGain = new CombatEvent { Category = EventCategory.OutgoingShield, SourceId = 1, TargetId = 2, ActionId = 3, ExecutionId = 4 };
