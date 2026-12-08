@@ -1,6 +1,6 @@
 # ToucanTally development roadmap
 
-Last reconciled: 2026-12-08. Code checkpoint: `a1b3c9954c5328bafaf86fd7c64082bbaea94543` (Nascent icon, periodic source normalization, offline reference comparison), published by `1206716`. Development version remains 1.4.1.30.
+Last reconciled: 2026-12-08. Code checkpoint: `a1b3c9954c5328bafaf86fd7c64082bbaea94543` (Nascent icon, periodic source normalization, offline reference comparison), published by `1206716`. Development version: 1.4.1.31 (pending build), opt-in periodic shadow observation.
 Published version: 1.4.1.30, built at `a1b3c99` by [workflow 48164441950](https://github.com/BahamutxD/ToucanTally/actions/runs/48164441950). All automated regression, replay, stress and benchmark steps and compilation passed (0 warnings, 0 errors). Nascent icon and alliance tick behavior still require targeted live confirmation.
 
 ## Goals and working rules
@@ -143,7 +143,7 @@ The manual workflow .github/workflows/release.yml runs tests, synthetic stress a
 
 Research references: IINACT/ACT-compatible parsers, LMeter, Aethermeter, DamageTerror, MeterWay, and https://github.com/Sansflaire/DamageMeter (StatusTicks, CombatTracker, RESEARCH.md, BROKEN.md). Treat external implementations and claims as evidence to verify, not code to copy. ACT parser internals and extracted definitions may not be openly licensed. Combined ticks may require estimates, and FlyText can be delayed or filtered.
 
-Aethermeter research (2026-12-08): [docs/AETHERMETER_RESEARCH.md](docs/AETHERMETER_RESEARCH.md). The reviewed standalone meter uses StatusManager.ProcessHotDot and frame-level target grouping. Prioritize a read-only shadow comparison of periodic observations against existing ActorControl and screen-log paths before choosing a replacement event authority. Do not copy upstream implementation or promote inferred attribution to exact. This is a research-only checkpoint; the published 1.4.1.30 code/version is unchanged.
+Aethermeter research (2026-12-08): [docs/AETHERMETER_RESEARCH.md](docs/AETHERMETER_RESEARCH.md). The reviewed standalone meter uses StatusManager.ProcessHotDot and frame-level target grouping. Read-only shadow comparison implemented, pending build and real alliance recording; existing event authority unchanged. Do not copy upstream implementation or promote inferred attribution to exact. This is a research-only checkpoint; the published 1.4.1.30 code/version is unchanged.
 
 ## Resuming work
 
@@ -156,3 +156,7 @@ The maintainer reports that triggered outgoing healing from Nascent Flash uses a
 ### Reported alliance DoT gaps — 2026-12-08
 
 Maintainer reports intermittently absent High Thunder/High Thunder II ticks in a 24-player alliance with many active DoTs and another Black Mage; earlier alliance testing was limited. Code review confirms named source-less shared statuses are deliberately suppressed (A08/A11), combined/no-match ticks require a positive owned status share, and no screen-log callback means no built event. These are possible paths, not a proven regression. Square Enix patch 5.3 increased alliance boss server status capacity to 200 (https://na.finalfantasyxiv.com/lodestone/topics/detail/dec171b9aa6a9b86ea8c3229b193f6c354e4dc8e); FFXIVClientStructs StatusManager exposes 60 client slots, so a client snapshot cannot be presumed complete. Dalamud ObjectTable rejects 0 and 0xE0000000 as entity IDs. Normalize this sentinel to absent source for periodic packets only, retain raw Net values, and add normalized DoT packet and explicit rejection traces, including zero-owned or unavailable snapshots. Same-name ambiguity and known foreign veto remain unchanged. No cache size increase or packet-only generation without evidence. Regression checks passed in published 1.4.1.30; live result remains pending. See the targeted capture instructions in docs/COMBAT_VALIDATION.md.
+
+### Periodic observation checkpoint — 1.4.1.31
+
+Opt-in ProcessHotDot observation, independent bounded clipboard recording of network ticks, native ticks and self-sourced damage screen callbacks (including near misses), and standalone count comparison with complete-session validation. No new combat events are produced and no ownership policy is changed. Native modes remain raw; mode 3/4 classification is a working hypothesis. Capture and hook availability still need compilation and in-game verification. See docs/AETHERMETER_RESEARCH.md.

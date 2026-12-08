@@ -1,5 +1,6 @@
 using System;
 using Dalamud.Game.Gui.FlyText;
+using ToucanTally.Events;
 using Dalamud.Hooking;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
@@ -203,6 +204,25 @@ internal sealed unsafe class ScreenLogHook : IDisposable
             }
 
             var combatEvent = plugin.EventBuilder.FromScreenLog(kind, option, kindOfAction, actionId, value1, value2, value3, source, target);
+            // Include near-miss candidates, not just the exact DoT predicate, for diagnosis.
+            if (plugin.PeriodicObserver.Buffer.Active && target != null && value1 > 0
+                && source == target && kind is (FlyTextKind.AutoAttackOrDot or FlyTextKind.AutoAttackOrDotDh
+                    or FlyTextKind.AutoAttackOrDotCrit or FlyTextKind.AutoAttackOrDotCritDh
+                    or FlyTextKind.Damage or FlyTextKind.DamageDh or FlyTextKind.DamageCrit or FlyTextKind.DamageCritDh))
+            {
+                var eligible = kind is (FlyTextKind.AutoAttackOrDot or FlyTextKind.AutoAttackOrDotDh
+                    or FlyTextKind.AutoAttackOrDotCrit or FlyTextKind.AutoAttackOrDotCritDh)
+                    && option == 0 && kindOfAction == ActionType.None;
+                plugin.PeriodicObserver.Record(new PeriodicObservation
+                {
+                    Stage = ObservationStage.Screen, AtMs = Environment.TickCount64,
+                    Target = target->EntityId, Source = source->EntityId, Amount = (uint)value1,
+                    Mode = 3, ScreenKind = screenLogKind, Option = option, ActionKind = actionKind,
+                    Action = actionId, Eligible = eligible,
+                    BuiltAmount = combatEvent?.Amount, BuiltTick = combatEvent?.IsTick,
+                    BuiltCategory = combatEvent?.Category, BuiltLabel = combatEvent?.Label,
+                });
+            }
             if (combatEvent != null)
             {
                 EventsBuilt++;

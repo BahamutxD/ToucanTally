@@ -118,6 +118,16 @@ internal sealed class ActorControlHook : IDisposable
                 plugin.TickMemory.Remember(category == DotCategory ? TickKind.Dot : TickKind.Hot, entityId, arg2, source, arg1,
                     share, missingHp, namedOwner, sourceOwner);
 
+                if (plugin.PeriodicObserver.Buffer.Active)
+                    plugin.PeriodicObserver.Record(new PeriodicObservation
+                    {
+                        Stage = ObservationStage.Network, AtMs = Environment.TickCount64,
+                        Target = entityId, Amount = arg2, Source = arg3, Status = arg1,
+                        Mode = category == DotCategory ? 3 : 4, SourceOwner = sourceOwner,
+                        NamedOwner = namedOwner, Own = share?.Own, Total = share?.Total,
+                        Fraction = share?.Fraction, OwnedStatus = share?.Status,
+                    });
+
                 // Raw Net logging below preserves arg3; this normalized observation explains the ownership input.
                 if (category == DotCategory && plugin.EventLog.Enabled && Mode != NetCaptureMode.Off)
                     plugin.EventLog.Add("Tick", $"DoT packet at={Environment.TickCount64} target={entityId:X} status={arg1} amount={arg2} rawSource={arg3:X} source={source:X} owner={sourceOwner} namedOwner={namedOwner} snapshot={share.HasValue} own={share?.Own} total={share?.Total} fraction={share?.Fraction:F4} ownedStatus={share?.Status}");

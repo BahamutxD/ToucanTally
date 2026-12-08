@@ -1,0 +1,62 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using ToucanTally.Events;
+
+internal static class PeriodicObservationReport
+{
+    private static PeriodicObservation[] Read(IEnumerable<string> lines)
+    {
+        var items = lines.Select(PeriodicObservation.Decode).Where(x => x.HasValue).Select(x => x!.Value).ToArray();
+        if (items.Length < 2 || items[0].Stage != ObservationStage.Start || items[^1].Stage != ObservationStage.End
+            || items.Skip(1).SkipLast(1).Any(x => x.Stage is ObservationStage.Start or ObservationStage.End))
+            throw new InvalidDataException("Expected one complete periodic observation session.");
+        return items;
+    }
+
+    private static (int Network, int Native, int Screen, int Built) Counts(IEnumerable<PeriodicObservation> rows)
+        => (rows.Count(x => x.Stage == ObservationStage.Network), rows.Count(x => x.Stage == ObservationStage.Native),
+            rows.Count(x => x.Stage == ObservationStage.Screen && x.Eligible),
+            rows.Count(x => x.Stage == ObservationStage.Screen && x.Eligible && x.BuiltTick == true));
+
+    public static void Print(string path)
+    {
+        var items = Read(File.ReadLines(path));
+        var dots = items.Where(x => x.Mode == 3 && x.Stage is ObservationStage.Network or ObservationStage.Native or ObservationStage.Screen).ToArray();
+        var counts = Counts(dots);
+        Console.WriteLine($"Mode-3/network DoT observations: {counts.Network}; native mode 3: {counts.Native}; eligible screen: {counts.Screen}; built ticks: {counts.Built}");
+        Console.WriteLine($"Screen near misses: {dots.Count(x => x.Stage == ObservationStage.Screen && !x.Eligible)}; native modes other than 3/4: {items.Count(x => x.Stage == ObservationStage.Native && x.Mode != 3 && x.Mode != 4)}");
+        Console.WriteLine("Target | raw amount | network | native | eligible screen | built ticks");
+        foreach (var group in dots.GroupBy(x => (x.Target, x.Amount)).OrderBy(g => g.Key.Target).ThenBy(g => g.Key.Amount))
+        {
+            var n = Counts(group);
+            if (n.Network != n.Native || n.Native != n.Screen || n.Screen != n.Built)
+                Console.WriteLine($"{group.Key.Target:X} | {group.Key.Amount} | {n.Network} | {n.Native} | {n.Screen} | {n.Built}");
+        }
+        Console.WriteLine("Count comparison only: equal target/amount is not unique identity; modes, session edges and delays require inspection.");
+    }
+
+    public static void Test()
+    {
+        var start = new PeriodicObservation { Stage = ObservationStage.Start, Source = 1 };
+        var net = new PeriodicObservation { Stage = ObservationStage.Network, Target = 2, Amount = 100, Mode = 3, Own = 1, Total = 2 };
+        var native = net with { Stage = ObservationStage.Native };
+        var screen = net with { Stage = ObservationStage.Screen, Eligible = true, BuiltTick = true, BuiltAmount = 50 };
+        var end = new PeriodicObservation { Stage = ObservationStage.End };
+        string Line(PeriodicObservation x) => "[" + PeriodicObservation.LogCategory + "] " + x.Encode();
+        var buffer = new StructuredCaptureBuffer();
+        buffer.Start();
+        foreach (var x in new[] { start, net, net, native, native, screen, end })
+            buffer.Append(PeriodicObservation.LogCategory, x.Encode());
+        buffer.Stop();
+        var rows = Read(buffer.Dump().Split('\n'));
+        if (rows.Length != 7 || rows[1].Own != 1 || Counts(rows) != (2, 2, 1, 1))
+            throw new Exception("Periodic observer must preserve repeated equal values and independent stage counts.");
+        try { Read(new[] { Line(start), Line(net) }); throw new Exception("Accepted partial observation"); }
+        catch (InvalidDataException) { }
+        try { Read(new[] { StructuredCaptureBuffer.IncompleteMarker, Line(start), Line(end) }); throw new Exception("Accepted incomplete observation"); }
+        catch (FormatException) { }
+        Console.WriteLine("Periodic observation codec and count regression tests passed.");
+    }
+}

@@ -46,8 +46,9 @@ internal sealed class StructuredCaptureBuffer
         lock (gate)
         {
             if (!active) return;
-            // Accept only the two structured capture streams. No unrelated debug or character-name lines.
-            if (category != CombatCapture.LogCategory && category != CorrelationCapture.LogCategory) return;
+            // Accept only the supported structured capture streams. No unrelated debug or character-name lines.
+            if (category != CombatCapture.LogCategory && category != CorrelationCapture.LogCategory
+                && category != PeriodicObservation.LogCategory) return;
             // '[' + category + '] ' + payload + newline.
             var length = (long)category.Length + payload.Length + 4;
             if (records >= maxRecords || length > maxCharacters - buffer.Length)

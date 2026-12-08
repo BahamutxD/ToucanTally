@@ -88,6 +88,7 @@ public sealed class Plugin : IDalamudPlugin
     internal ActionEffectHook ActionEffectHook { get; }
     internal ActorControlHook ActorControlHook { get; }
     internal FlyTextHook FlyTextHook { get; }
+    internal PeriodicObserver PeriodicObserver { get; }
 
     private ConfigWindow ConfigWindow { get; init; }
     private DebugWindow DebugWindow { get; init; }
@@ -113,6 +114,7 @@ public sealed class Plugin : IDalamudPlugin
         Overlay = new Overlay(this);
         ShieldTracker = new ShieldTracker(this);
         GameSettings = new GameSettings(EventLog);
+        PeriodicObserver = new PeriodicObserver();
         ScreenLogHook = new ScreenLogHook(this);
         ActionEffectHook = new ActionEffectHook(this);
         ActorControlHook = new ActorControlHook(this);
@@ -155,6 +157,7 @@ public sealed class Plugin : IDalamudPlugin
         WindowSystem.RemoveAllWindows();
         CommandManager.RemoveHandler(CommandName);
 
+        PeriodicObserver.Dispose();
         FlyTextHook.Dispose();
         ActorControlHook.Dispose();
         ActionEffectHook.Dispose();
@@ -186,6 +189,7 @@ public sealed class Plugin : IDalamudPlugin
     // Entity IDs and pending packet correlations must not carry over to another zone or character.
     private void ClearActorCorrelations()
     {
+        PeriodicObserver.Invalidate();
         var startCapture = CorrelationCaptureArmed && EventLog.Enabled;
         StopCorrelationCapture();
         Actors.ClearOwnership();

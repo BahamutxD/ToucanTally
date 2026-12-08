@@ -8,6 +8,14 @@ static void Check(bool condition, string message)
     if (!condition) throw new Exception(message);
 }
 
+var periodicArg = Array.IndexOf(args, "--periodic-report");
+if (periodicArg >= 0)
+{
+    if (periodicArg + 1 >= args.Length) throw new ArgumentException("--periodic-report requires a recording path");
+    PeriodicObservationReport.Print(args[periodicArg + 1]);
+    return;
+}
+
 var captureArg = Array.IndexOf(args, "--capture-report");
 if (captureArg >= 0)
 {
@@ -54,6 +62,7 @@ RecordedValidation.Test();
 CorrelationReplay.Test();
 OverlayProfileScenarios.Test();
 StructuredCaptureScenarios.Test();
+PeriodicObservationReport.Test();
 
 var shieldHeal = new CombatEvent { Category = EventCategory.OutgoingHeal, SourceId = 1, TargetId = 2, ActionId = 3, ExecutionId = 4 };
 var shieldGain = new CombatEvent { Category = EventCategory.OutgoingShield, SourceId = 1, TargetId = 2, ActionId = 3, ExecutionId = 4 };

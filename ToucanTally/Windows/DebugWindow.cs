@@ -27,6 +27,7 @@ internal sealed class DebugWindow : Window
         DrawHooks();
         DrawPerformance();
         DrawValidationCapture();
+        DrawPeriodicObserver();
         DrawLogging();
         DrawSettings();
         DrawTests();
@@ -141,6 +142,25 @@ internal sealed class DebugWindow : Window
         ImGui.TextDisabled("Records structured combat output without enabling general logging. Stop after pending text finishes.");
         ImGui.TextDisabled("For correlation operations, also arm the correlation capture under Logging before the recording begins.");
         ImGui.TextDisabled("No files are written; a fresh recording replaces the previous one.");
+    }
+
+    private void DrawPeriodicObserver()
+    {
+        if (!ImGui.CollapsingHeader("Alliance periodic diagnostics")) return;
+        var observer = plugin.PeriodicObserver;
+        if (observer.Enabled)
+        {
+            if (ImGui.Button("Stop periodic observation")) observer.Stop();
+        }
+        else if (ImGui.Button("Start periodic observation")) observer.Start();
+        ImGui.SameLine();
+        using (ImRaii.Disabled(observer.Enabled))
+        {
+            if (ImGui.Button("Copy periodic observation")) ImGui.SetClipboardText(observer.Buffer.Dump());
+        }
+        ImGui.TextUnformatted(observer.State);
+        ImGui.TextUnformatted(observer.Buffer.Describe());
+        ImGui.TextDisabled("Read-only comparison; does not change combat text. Start in the encounter zone; stop after a short fight.");
     }
 
     private void DrawLogging()
