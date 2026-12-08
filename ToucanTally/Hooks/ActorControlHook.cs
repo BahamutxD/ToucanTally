@@ -111,10 +111,16 @@ internal sealed class ActorControlHook : IDisposable
                 uint? missingHp = null;
                 if (category == HotCategory && Plugin.ObjectTable.SearchByEntityId(entityId) is Dalamud.Game.ClientState.Objects.Types.IBattleChara actor && actor.MaxHp > 0)
                     missingHp = actor.MaxHp > actor.CurrentHp ? actor.MaxHp - actor.CurrentHp : 0u;
-                plugin.TickMemory.Remember(category == DotCategory ? TickKind.Dot : TickKind.Hot, entityId, arg2, arg3, arg1,
-                    arg1 == 0 ? plugin.EventBuilder.PeriodicShare(entityId, category == HotCategory) : null, missingHp,
-                    arg1 != 0 && arg3 == 0 ? plugin.EventBuilder.NamedStatusOwner(entityId, arg1) : null,
-                    EventBuilder.SourceOwner(arg3));
+                var source = PeriodicOwnership.NormalizeSource(arg3);
+                var share = arg1 == 0 ? plugin.EventBuilder.PeriodicShare(entityId, category == HotCategory) : null;
+                var namedOwner = arg1 != 0 && source == 0 ? plugin.EventBuilder.NamedStatusOwner(entityId, arg1) : null;
+                var sourceOwner = EventBuilder.SourceOwner(source);
+                plugin.TickMemory.Remember(category == DotCategory ? TickKind.Dot : TickKind.Hot, entityId, arg2, source, arg1,
+                    share, missingHp, namedOwner, sourceOwner);
+
+                // Raw Net logging below preserves arg3; this normalized observation explains the ownership input.
+                if (category == DotCategory && plugin.EventLog.Enabled && Mode != NetCaptureMode.Off)
+                    plugin.EventLog.Add("Tick", $"DoT packet at={Environment.TickCount64} target={entityId:X} status={arg1} amount={arg2} rawSource={arg3:X} source={source:X} owner={sourceOwner} namedOwner={namedOwner} snapshot={share.HasValue} own={share?.Own} total={share?.Total} fraction={share?.Fraction:F4} ownedStatus={share?.Status}");
             }
 
             if (plugin.EventLog.Enabled && (Mode == NetCaptureMode.All || (Mode == NetCaptureMode.Ticks && Array.IndexOf(TickCategories, category) >= 0)))

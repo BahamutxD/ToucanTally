@@ -22,7 +22,11 @@ internal static class PeriodicOwnership
     public static PeriodicOwner Classify(int own, int foreign)
         => own <= 0 ? PeriodicOwner.NotYours : foreign <= 0 ? PeriodicOwner.Yours : PeriodicOwner.Ambiguous;
 
-    /// <summary>A matched nonzero source overrides inference from active statuses. Null means no source evidence.</summary>
+    // Dalamud's ObjectTable rejects both 0 and E0000000 as non-entity IDs.
+    // Normalize only at periodic message ingress: neither proves foreign ownership.
+    public static uint NormalizeSource(uint sourceId) => sourceId == 0xE0000000u ? 0u : sourceId;
+
+    /// <summary>A matched valid source overrides inference from active statuses. Null means no source evidence.</summary>
     public static PeriodicOwner? ClassifySource(bool matched, uint sourceId, bool isYours)
-        => !matched || sourceId == 0 ? null : isYours ? PeriodicOwner.Yours : PeriodicOwner.NotYours;
+        => !matched || NormalizeSource(sourceId) == 0 ? null : isYours ? PeriodicOwner.Yours : PeriodicOwner.NotYours;
 }

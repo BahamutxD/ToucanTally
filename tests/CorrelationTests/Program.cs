@@ -681,6 +681,26 @@ Check(PeriodicOwnership.ClassifySource(true, 3, false) == PeriodicOwner.NotYours
 Check(PeriodicOwnership.ClassifySource(true, 1, true) == PeriodicOwner.Yours, "Known owned source remains owned");
 Check(PeriodicOwnership.ClassifySource(true, 0, false) == null, "Matched source-less tick remains unknown");
 Check(PeriodicOwnership.ClassifySource(true, 0, true) == null, "Zero source is never proof of ownership");
+Check(PeriodicOwnership.NormalizeSource(0xE0000000u) == 0, "Invalid entity sentinel is absent periodic source");
+Check(PeriodicOwnership.NormalizeSource(0) == 0 && PeriodicOwnership.NormalizeSource(0x10000001u) == 0x10000001u,
+    "Preserve real periodic source IDs");
+Check(PeriodicOwnership.ClassifySource(true, 0xE0000000u, false) == null,
+    "No-entity sentinel cannot veto combined DoT share as a foreign actor");
+Check(PeriodicOwnership.ClassifySource(true, 0xE0000000u, true) == null,
+    "No-entity sentinel cannot establish ownership");
+var allianceTicks = new TickMemory();
+allianceTicks.Remember(TickKind.Dot, 2, 10000, PeriodicOwnership.NormalizeSource(0xE0000000u),
+    share: (1, 10, 42, 0.1, null));
+allianceTicks.Remember(TickKind.Dot, 2, 10000, 3, 42, sourceOwner: PeriodicOwner.NotYours);
+Check(allianceTicks.TryTake(TickKind.Dot, 2, 10000, out var allianceSource, out var allianceStatus, out var allianceShare)
+    && allianceSource == 0 && allianceStatus == 0 && allianceShare?.Own == 1
+    && allianceShare?.Total == 10 && allianceShare?.Fraction == 0.1
+    && PeriodicOwnership.ClassifySource(true, allianceSource, false) == null,
+    "Combined alliance tick retains estimated share despite invalid source sentinel");
+Check(allianceTicks.TryTake(TickKind.Dot, 2, 10000, out allianceSource, out allianceStatus)
+    && allianceSource == 3 && allianceStatus == 42
+    && PeriodicOwnership.ClassifySource(true, allianceSource, false) == PeriodicOwner.NotYours,
+    "Real foreign same-amount tick still rejected independently");
 Check(PeriodicOwnership.ClassifySource(false, 3, false) == null, "Unmatched source is not evidence");
 var sourcePolicyTicks = new TickMemory();
 sourcePolicyTicks.Remember(TickKind.Dot, 2, 100, 3, 0, (1, 2, 10, 0.5, null));

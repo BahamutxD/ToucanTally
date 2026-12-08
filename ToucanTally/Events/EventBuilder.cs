@@ -178,9 +178,10 @@ internal sealed unsafe class EventBuilder
                 // using the same conservative rule as named HoTs.
                 if (owner == null)
                 {
-                    if ((namedOwner ?? NamedStatusOwner(enemyId, namedStatus)) != PeriodicOwner.Yours)
+                    var statusOwner = namedOwner ?? NamedStatusOwner(enemyId, namedStatus);
+                    if (statusOwner != PeriodicOwner.Yours)
                     {
-                        if (Tracing) Trace!($"DoT tick {amount} on {Name(target)} ignored: named {names.StatusName(namedStatus)} without a unique owner");
+                        if (Tracing) Trace!($"DoT tick {amount} target={enemyId:X} ignored: named {names.StatusName(namedStatus)}#{namedStatus} without a unique owner (owner={statusOwner}, packetSnapshot={namedOwner.HasValue})");
                         return null;
                     }
                 }
@@ -188,16 +189,26 @@ internal sealed unsafe class EventBuilder
             }
             else
             {
-                var share = tickShare ?? PeriodicShare(enemyId, false) ?? default;
-                if (share.Own == 0) return null;
+                var snapshot = tickShare ?? PeriodicShare(enemyId, false);
+                var share = snapshot ?? default;
+                if (share.Own == 0)
+                {
+                    if (Tracing) Trace!($"DoT tick {amount} target={enemyId:X} ignored: no owned periodic status (matched={foundSource}, source={tickSource:X}, owner={owner}, packetSnapshot={tickShare.HasValue}, snapshotAvailable={snapshot.HasValue}, total={share.Total}, remembered={statuses.Describe(enemyId)})");
+                    return null;
+                }
                 // Multiple owned statuses make the skill ambiguous, not the total damage.
                 // Keep the full amount when every classified periodic status is ours and
                 // the server message confirms an owned source.
                 if (share.Own < share.Total || owner != PeriodicOwner.Yours)
                 {
                     estimated = true;
+                    var rawAmount = amount;
                     amount = (int)(amount * share.Fraction);
-                    if (amount <= 0) return null;
+                    if (amount <= 0)
+                    {
+                        if (Tracing) Trace!($"DoT tick {rawAmount} target={enemyId:X} ignored: estimated share rounded to zero (own={share.Own}, total={share.Total}, fraction={share.Fraction:F4})");
+                        return null;
+                    }
                     modifier = null;
                 }
                 statusId = share.Status;
@@ -223,7 +234,7 @@ internal sealed unsafe class EventBuilder
                 if (labels.Count > 0) label = string.Join(" + ", labels);
                 icons = resolved.ToArray();
             }
-            if (Tracing) Trace!($"DoT tick {amount} on {Name(target)} shown as {label} estimated={estimated} (message source {(foundSource ? (tickSource == 0 ? "unknown source" : tickSource.ToString("X")) : "no match")})");
+            if (Tracing) Trace!($"DoT tick {amount} target={enemyId:X} shown as {label} estimated={estimated} matched={foundSource} source={tickSource:X} owner={owner} namedStatus={namedStatus}");
             return new CombatEvent
             {
                 Category = EventCategory.OutgoingDamage,
