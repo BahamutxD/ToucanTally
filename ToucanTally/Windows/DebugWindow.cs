@@ -160,7 +160,11 @@ internal sealed class DebugWindow : Window
         }
         ImGui.TextUnformatted(observer.State);
         ImGui.TextUnformatted(observer.Buffer.Describe());
-        ImGui.TextDisabled("Read-only comparison; does not change combat text. Start in the encounter zone; stop after a short fight.");
+        ImGui.TextDisabled("Observation itself is read-only. Start in the encounter zone; stop after a short fight.");
+        var estimate = plugin.EventBuilder.EstimateCrowdedDots;
+        if (ImGui.Checkbox("Experimental: estimate rotating-source combined DoTs", ref estimate))
+            plugin.EventBuilder.EstimateCrowdedDots = estimate;
+        ImGui.TextDisabled("Off on reload. Requires repeated mixed ticks and both own/foreign sources. Amounts remain estimates.");
     }
 
     private void DrawLogging()

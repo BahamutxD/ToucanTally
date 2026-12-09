@@ -22,6 +22,19 @@ internal sealed unsafe class EventBuilder
     private readonly HpTracker hp;
     private readonly TickMemory ticks;
     private readonly PeriodicCalibration calibration = new();
+    private readonly MixedDotEvidence mixedDots = new();
+    private bool estimateCrowdedDots;
+    // Experimental, session-only switch. Existing attribution is the default.
+    internal bool EstimateCrowdedDots
+    {
+        get => estimateCrowdedDots;
+        set
+        {
+            if (estimateCrowdedDots == value) return;
+            mixedDots.Clear();
+            estimateCrowdedDots = value;
+        }
+    }
 
     /// <summary>Optional debug output, set by the plugin so ticks that are dropped can be explained in the log.</summary>
     public System.Action<string>? Trace { get; set; }
@@ -38,6 +51,7 @@ internal sealed unsafe class EventBuilder
     {
         Casts.Clear();
         calibration.Clear();
+        mixedDots.Clear();
     }
 
     public EventBuilder(Names names, StatusMemory statuses, HealMemory heals, HpTracker hp, TickMemory ticks)
@@ -165,9 +179,21 @@ internal sealed unsafe class EventBuilder
             uint[]? combined = null;
             var owner = sourceOwner ?? PeriodicOwnership.ClassifySource(foundSource, tickSource,
                 foundSource && tickSource != 0 && IsYours(tickSource));
-            // A known foreign source must not fall through to a share of our own active DoTs,
-            // even when the network message does not name a status.
-            if (owner == PeriodicOwner.NotYours)
+            // An unnamed rotating-source stream can be an aggregate rather than
+            // an exclusive foreign tick. Only opt in after observing repeated mixed
+            // snapshots and both ownership classes at ordinary tick cadence.
+            var mixedEstimate = false;
+            if (EstimateCrowdedDots)
+            {
+                mixedEstimate = mixedDots.Observe(enemyId, System.Environment.TickCount64,
+                    foundSource && !onPlayer && namedStatus == 0 && tickShare.HasValue
+                        && sourceOwner.HasValue && HasPeriodicSource(enemyId, tickSource),
+                    sourceOwner, tickShare?.Own ?? 0, tickShare?.Total ?? 0);
+                if (mixedEstimate && owner == PeriodicOwner.NotYours && Tracing)
+                    Trace!($"DoT tick {amount} target={enemyId:X}: experimental rotating-source aggregate estimate");
+            }
+            // Keep the foreign veto for named, separate, or insufficiently supported ticks.
+            if (owner == PeriodicOwner.NotYours && !mixedEstimate)
             {
                 if (Tracing) Trace!($"DoT tick {amount} on {Name(target)} ignored: source {tickSource:X} is not yours");
                 return null;
@@ -690,6 +716,18 @@ internal sealed unsafe class EventBuilder
             ownedStatuses.CopyTo(ids);
         }
         return (own, total, own > 0 && ownedStatuses == null ? firstOwnedStatus : 0u, total == 0 ? 0 : complete && totalWeight > 0 ? ownWeight / totalWeight : (double)own / total, ids);
+    }
+
+    // Diagnostic/experimental only: require the apparent source to actually have
+    // a classified DoT on this target, not merely be a nearby foreign player.
+    internal bool HasPeriodicSource(uint targetId, uint sourceId)
+    {
+        if (PeriodicOwnership.NormalizeSource(sourceId) == 0
+            || Plugin.ObjectTable.SearchByEntityId(targetId) is not IBattleChara target) return false;
+        foreach (var status in target.StatusList)
+            if (status.SourceId == sourceId && status.StatusId != 0 && names.IsPeriodic(status.StatusId, false))
+                return true;
+        return false;
     }
 
     /// <summary>Named status ownership at observation time; null means the actor could not be inspected.</summary>

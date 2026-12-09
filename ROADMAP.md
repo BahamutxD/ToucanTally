@@ -1,7 +1,7 @@
 # ToucanTally development roadmap
 
-Last reconciled: 2026-12-08. Code checkpoint: `a1b3c9954c5328bafaf86fd7c64082bbaea94543` (Nascent icon, periodic source normalization, offline reference comparison), published by `1206716`. Development version: 1.4.1.31 (pending build), opt-in periodic shadow observation.
-Published version: 1.4.1.30, built at `a1b3c99` by [workflow 48164441950](https://github.com/BahamutxD/ToucanTally/actions/runs/48164441950). All automated regression, replay, stress and benchmark steps and compilation passed (0 warnings, 0 errors). Nascent icon and alliance tick behavior still require targeted live confirmation.
+Last reconciled: 2026-12-09. Code checkpoint: `cf163e556fb3153f4ba12dd614a16832ed7fc16b` (periodic observer), published by `2d91fbb`. Development version: 1.4.1.32 (pending build), experimental rotating-source DoT estimates.
+Published version: 1.4.1.31, built at `cf163e5` by [workflow 48168971505](https://github.com/BahamutxD/ToucanTally/actions/runs/48168971505). All automated checks passed with zero warnings and errors. The first Occult Crescent recording confirms all 28 observed damage ticks reach the three observed paths; seven mixed-ownership ticks were suppressed by the foreign-source veto. Attribution of combined totals is still estimated.
 
 ## Goals and working rules
 
@@ -160,3 +160,7 @@ Maintainer reports intermittently absent High Thunder/High Thunder II ticks in a
 ### Periodic observation checkpoint — 1.4.1.31
 
 Opt-in ProcessHotDot observation, independent bounded clipboard recording of network ticks, native ticks and self-sourced damage screen callbacks (including near misses), and standalone count comparison with complete-session validation. No new combat events are produced and no ownership policy is changed. Native modes remain raw; mode 3/4 classification is a working hypothesis. Capture and hook availability still need compilation and in-game verification. See docs/AETHERMETER_RESEARCH.md.
+
+### Occult Crescent live evidence — 1.4.1.31
+
+A complete 102.031-second, 137-record session confirms network/native agreement for 28 damage and 22 healing observations (same timestamp, target, amount, mode, source and status); all 28 damage observations have eligible screen callbacks. Seven additional native mode-11 observations are not classified as damage/healing. One target has 21 unnamed damage observations with own Thunder visible; 14 were built as estimated High Thunder, seven suppressed when the apparent source was foreign. The stream is approximately one event per three seconds with rotating source IDs, strongly suggesting a combined total. The exact per-player split is not independently known. No native-hook switch is justified by this recording alone. Add an off-by-default experimental bounded target history requiring mixed snapshot, source membership, observed source ownership, at least three consecutive observations 2–4 seconds apart and both owned and foreign sources. An interruption, named/unknown tick, burst, or missing status evidence resets confidence. Estimate only the owned fraction, keep tilde and no critical modifier; no additional output source is enabled. Repeated separate ticks spaced like the heuristic can still be misclassified, so this is opt-in. The first foreign tick before confirmation can still be suppressed. Compile 1.4.1.32 and test with checkbox enabled; inspect source-membership diagnostics. Actual captured IDs and log not retained.

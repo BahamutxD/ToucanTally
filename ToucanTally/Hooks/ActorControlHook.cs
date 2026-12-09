@@ -126,6 +126,8 @@ internal sealed class ActorControlHook : IDisposable
                         Mode = category == DotCategory ? 3 : 4, SourceOwner = sourceOwner,
                         NamedOwner = namedOwner, Own = share?.Own, Total = share?.Total,
                         Fraction = share?.Fraction, OwnedStatus = share?.Status,
+                        SourceHasStatus = category == DotCategory && arg1 == 0
+                            ? plugin.EventBuilder.HasPeriodicSource(entityId, source) : null,
                     });
 
                 // Raw Net logging below preserves arg3; this normalized observation explains the ownership input.
