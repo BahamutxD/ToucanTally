@@ -27,6 +27,8 @@ internal static class PeriodicObservationReport
         var counts = Counts(dots);
         Console.WriteLine($"Mode-3/network DoT observations: {counts.Network}; native mode 3: {counts.Native}; eligible screen: {counts.Screen}; built ticks: {counts.Built}");
         Console.WriteLine($"Screen near misses: {dots.Count(x => x.Stage == ObservationStage.Screen && !x.Eligible)}; native modes other than 3/4: {items.Count(x => x.Stage == ObservationStage.Native && x.Mode != 3 && x.Mode != 4)}");
+        var eligible = dots.Where(x => x.Stage == ObservationStage.Screen && x.Eligible).ToArray();
+        Console.WriteLine($"Experimental setting on/off/unrecorded at eligible callbacks: {eligible.Count(x => x.CrowdedEstimateEnabled == true)}/{eligible.Count(x => x.CrowdedEstimateEnabled == false)}/{eligible.Count(x => !x.CrowdedEstimateEnabled.HasValue)}");
         Console.WriteLine("Target | raw amount | network | native | eligible screen | built ticks");
         foreach (var group in dots.GroupBy(x => (x.Target, x.Amount)).OrderBy(g => g.Key.Target).ThenBy(g => g.Key.Amount))
         {
@@ -42,7 +44,7 @@ internal static class PeriodicObservationReport
         var start = new PeriodicObservation { Stage = ObservationStage.Start, Source = 1 };
         var net = new PeriodicObservation { Stage = ObservationStage.Network, Target = 2, Amount = 100, Mode = 3, Own = 1, Total = 2 };
         var native = net with { Stage = ObservationStage.Native };
-        var screen = net with { Stage = ObservationStage.Screen, Eligible = true, BuiltTick = true, BuiltAmount = 50 };
+        var screen = net with { Stage = ObservationStage.Screen, Eligible = true, BuiltTick = true, BuiltAmount = 50, CrowdedEstimateEnabled = true };
         var end = new PeriodicObservation { Stage = ObservationStage.End };
         string Line(PeriodicObservation x) => "[" + PeriodicObservation.LogCategory + "] " + x.Encode();
         var buffer = new StructuredCaptureBuffer();
@@ -51,7 +53,7 @@ internal static class PeriodicObservationReport
             buffer.Append(PeriodicObservation.LogCategory, x.Encode());
         buffer.Stop();
         var rows = Read(buffer.Dump().Split('\n'));
-        if (rows.Length != 7 || rows[1].Own != 1 || Counts(rows) != (2, 2, 1, 1))
+        if (rows.Length != 7 || rows[1].Own != 1 || rows[5].CrowdedEstimateEnabled != true || Counts(rows) != (2, 2, 1, 1))
             throw new Exception("Periodic observer must preserve repeated equal values and independent stage counts.");
         try { Read(new[] { Line(start), Line(net) }); throw new Exception("Accepted partial observation"); }
         catch (InvalidDataException) { }

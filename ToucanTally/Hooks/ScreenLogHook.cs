@@ -219,6 +219,7 @@ internal sealed unsafe class ScreenLogHook : IDisposable
                     Target = target->EntityId, Source = source->EntityId, Amount = (uint)value1,
                     Mode = 3, ScreenKind = screenLogKind, Option = option, ActionKind = actionKind,
                     Action = actionId, Eligible = eligible,
+                    CrowdedEstimateEnabled = plugin.EventBuilder.EstimateCrowdedDots,
                     BuiltAmount = combatEvent?.Amount, BuiltTick = combatEvent?.IsTick,
                     BuiltCategory = combatEvent?.Category, BuiltLabel = combatEvent?.Label,
                 });

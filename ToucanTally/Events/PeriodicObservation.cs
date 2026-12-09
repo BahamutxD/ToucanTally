@@ -25,6 +25,7 @@ internal readonly record struct PeriodicObservation
     public double? Fraction { get; init; }
     public uint? OwnedStatus { get; init; }
     public bool? SourceHasStatus { get; init; }
+    public bool? CrowdedEstimateEnabled { get; init; }
     public int ScreenKind { get; init; }
     public int Option { get; init; }
     public int ActionKind { get; init; }

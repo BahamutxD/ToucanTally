@@ -164,7 +164,7 @@ internal sealed class DebugWindow : Window
         var estimate = plugin.EventBuilder.EstimateCrowdedDots;
         if (ImGui.Checkbox("Experimental: estimate rotating-source combined DoTs", ref estimate))
             plugin.EventBuilder.EstimateCrowdedDots = estimate;
-        ImGui.TextDisabled("Off on reload. Requires repeated mixed ticks and both own/foreign sources. Amounts remain estimates.");
+        ImGui.TextDisabled("Off on reload. Requires repeated mixed ticks and different apparent sources. Amounts remain estimates.");
     }
 
     private void DrawLogging()
