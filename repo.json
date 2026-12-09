@@ -3,7 +3,7 @@
     "Author": "BahamutxD (original: Astraea)",
     "Name": "ToucanTally Extended",
     "InternalName": "ToucanTallyExtended",
-    "AssemblyVersion": "1.4.1.36",
+    "AssemblyVersion": "1.4.1.37",
     "Description": "Extended fork of Astraea's Toucan Tally, with additional customization, periodic damage and healing tracking, and experimental shield and AoE tracking. /toucanex opens settings. Disable the original plugin before enabling Extended.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/BahamutxD/ToucanTally",
@@ -23,10 +23,10 @@
     "LoadPriority": 0,
     "Punchline": "Enhanced scrolling combat text",
     "AcceptsFeedback": true,
-    "DownloadLinkInstall": "https://github.com/BahamutxD/ToucanTally/releases/download/v1.4.1.36/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/BahamutxD/ToucanTally/releases/download/v1.4.1.36/latest.zip",
-    "DownloadLinkTesting": "https://github.com/BahamutxD/ToucanTally/releases/download/v1.4.1.36/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/BahamutxD/ToucanTally/a55c7272b6b8ce6d3b2907f2751c70642f1256f1/icon.png",
+    "DownloadLinkInstall": "https://github.com/BahamutxD/ToucanTally/releases/download/v1.4.1.37/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/BahamutxD/ToucanTally/releases/download/v1.4.1.37/latest.zip",
+    "DownloadLinkTesting": "https://github.com/BahamutxD/ToucanTally/releases/download/v1.4.1.37/latest.zip",
     "IsHide": false,
     "IsTestingExclusive": false
   }
