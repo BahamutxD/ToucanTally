@@ -6,7 +6,7 @@
   "Description": "Extended fork of Astraea's Toucan Tally, with additional customization, periodic damage and healing tracking, and experimental shield and AoE tracking. /toucanex opens settings. Disable the original plugin before enabling Extended.",
   "RepoUrl": "https://github.com/BahamutxD/ToucanTally",
   "ApplicableVersion": "any",
-  "IconUrl": "https://raw.githubusercontent.com/BahamutxD/ToucanTally/a55c7272b6b8ce6d3b2907f2751c70642f1256f1/icon.png",
+  "IconUrl": "https://raw.githubusercontent.com/BahamutxD/ToucanTally/8fff22c3539dcc56c4468a0596b9fa6c96df15ac/icon.png",
   "Tags": [
     "combat",
     "flytext",
