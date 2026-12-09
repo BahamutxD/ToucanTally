@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace ToucanTally.Events;
 
-internal enum ObservationStage { Start, Network, Native, Screen, End }
+internal enum ObservationStage { Start, Network, Native, Screen, End, Group }
 
 /// <summary>Numeric diagnostic evidence, not an attributed combat event.</summary>
 internal readonly record struct PeriodicObservation
@@ -25,7 +25,14 @@ internal readonly record struct PeriodicObservation
     public double? Fraction { get; init; }
     public uint? OwnedStatus { get; init; }
     public bool? SourceHasStatus { get; init; }
-    public bool? CrowdedEstimateEnabled { get; init; }
+    public bool? CrowdedEstimateEnabled { get; init; } // Legacy capture compatibility.
+    public bool? GroupedEnabled { get; init; }
+    public long? WindowId { get; init; }
+    public GroupedPeriodicTick[]? GroupedTicks { get; init; }
+    public PeriodicEffectSnapshot[]? Effects { get; init; }
+    public PeriodicAllocation[]? Allocations { get; init; }
+    public bool Recovered { get; init; }
+    public long? GroupedOutput { get; init; }
     public int ScreenKind { get; init; }
     public int Option { get; init; }
     public int ActionKind { get; init; }

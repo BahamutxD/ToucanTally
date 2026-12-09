@@ -29,6 +29,24 @@ internal static class PeriodicObservationReport
         Console.WriteLine($"Screen near misses: {dots.Count(x => x.Stage == ObservationStage.Screen && !x.Eligible)}; native modes other than 3/4: {items.Count(x => x.Stage == ObservationStage.Native && x.Mode != 3 && x.Mode != 4)}");
         var eligible = dots.Where(x => x.Stage == ObservationStage.Screen && x.Eligible).ToArray();
         Console.WriteLine($"Experimental setting on/off/unrecorded at eligible callbacks: {eligible.Count(x => x.CrowdedEstimateEnabled == true)}/{eligible.Count(x => x.CrowdedEstimateEnabled == false)}/{eligible.Count(x => !x.CrowdedEstimateEnabled.HasValue)}");
+        var groups = items.Where(x => x.Stage == ObservationStage.Group).ToArray();
+        long raw = 0, allocated = 0, owned = 0, output = 0;
+        foreach (var group in groups)
+        {
+            if (group.Target == 0 || !group.WindowId.HasValue || group.GroupedTicks == null
+                || group.Allocations == null || !group.GroupedOutput.HasValue)
+                throw new InvalidDataException("Incomplete grouped window.");
+            var replay = GroupedPeriodicAttribution.Resolve(group.GroupedTicks, group.Effects);
+            if (!replay.SequenceEqual(group.Allocations))
+                throw new InvalidDataException("Grouped window differs from production resolver replay.");
+            var input = group.GroupedTicks.Sum(x => (long)x.Amount);
+            var sum = replay.Sum(x => x.Amount);
+            var yours = replay.Where(x => x.Owner == PeriodicOwner.Yours).Sum(x => x.Amount);
+            if (input != sum || yours != group.GroupedOutput.Value)
+                throw new InvalidDataException("Grouped window failed conservation or emitted amount comparison.");
+            raw += input; allocated += sum; owned += yours; output += group.GroupedOutput.Value;
+        }
+        Console.WriteLine($"Grouped windows: {groups.Length}; input/allocated: {raw}/{allocated}; own/queued: {owned}/{output}; recent status recovery: {groups.Count(x => x.Recovered)}.");
         Console.WriteLine("Target | raw amount | network | native | eligible screen | built ticks");
         foreach (var group in dots.GroupBy(x => (x.Target, x.Amount)).OrderBy(g => g.Key.Target).ThenBy(g => g.Key.Amount))
         {

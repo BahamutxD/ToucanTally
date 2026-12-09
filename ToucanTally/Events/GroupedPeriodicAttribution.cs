@@ -123,7 +123,7 @@ internal static class GroupedPeriodicAttribution
     private static bool ValidWeight(double weight) => double.IsFinite(weight) && weight > 0;
 
     // Normalize weights before converting to decimal, so even extreme finite inputs
-    // cannot overflow. The last part receives only the remaining nonnegative amount.
+    // cannot overflow. Distribute integer remainder by largest fractional share.
     // Unknown weights use the mean of known normalized weights, or equal weights if
     // no measurements are available. All raw damage is conserved as integer amounts.
     private static void Split(List<PeriodicAllocation> result, long amount,
@@ -134,14 +134,24 @@ internal static class GroupedPeriodicAttribution
         var fallback = known.Length == 0 ? 1m : known.Average();
         var weights = parts.Select(x => ValidWeight(x.Weight) ? (decimal)(x.Weight / maxWeight) : fallback).ToArray();
         var totalWeight = weights.Sum();
+        var shares = new long[parts.Count];
+        var fractions = new decimal[parts.Count];
         var remaining = amount;
         for (var i = 0; i < parts.Count; i++)
         {
-            var part = i == parts.Count - 1 ? remaining
-                : Math.Min(remaining, (long)decimal.Floor(amount * weights[i] / totalWeight));
-            remaining -= part;
+            var ideal = amount * weights[i] / totalWeight;
+            shares[i] = Math.Min(remaining, (long)decimal.Floor(ideal));
+            fractions[i] = ideal - shares[i];
+            remaining -= shares[i];
+        }
+        // Ties go to the later snapshot entry for deterministic allocation.
+        var order = Enumerable.Range(0, parts.Count).OrderByDescending(i => fractions[i]).ThenByDescending(i => i).ToArray();
+        for (var i = 0; remaining > 0; i++, remaining--)
+            shares[order[i % order.Length]]++;
+        for (var i = 0; i < parts.Count; i++)
+        {
             var effect = parts[i];
-            Add(result, effect.Source, effect.Status, part, effect.Owner, evidence);
+            Add(result, effect.Source, effect.Status, shares[i], effect.Owner, evidence);
         }
     }
 }

@@ -17,7 +17,7 @@
     <Compile Include="../../ToucanTally/Events/PeriodicOwnership.cs" Link="PeriodicOwnership.cs" />
     <Compile Include="../../ToucanTally/Events/PeriodicEvidence.cs" Link="PeriodicEvidence.cs" />
     <Compile Include="../../ToucanTally/Events/PeriodicObservation.cs" Link="PeriodicObservation.cs" />
-    <Compile Include="../../ToucanTally/Events/MixedDotEvidence.cs" Link="MixedDotEvidence.cs" />
+    <Compile Include="../../ToucanTally/Events/GroupedDotWindow.cs" Link="GroupedDotWindow.cs" />
     <Compile Include="../../ToucanTally/Events/GroupedPeriodicAttribution.cs" Link="GroupedPeriodicAttribution.cs" />
     <Compile Include="../../ToucanTally/Events/PeriodicIconAlias.cs" Link="PeriodicIconAlias.cs" />
     <Compile Include="../../ToucanTally/Events/Aggregator.cs" Link="Aggregator.cs" />

@@ -203,7 +203,7 @@ internal sealed unsafe class ScreenLogHook : IDisposable
                     $"{kind}({screenLogKind}) opt={(ScreenLogOption)option} action={subject} v1={value1} v2={value2} v3={value3} src={Actors.Describe(source)} tgt={Actors.Describe(target)}");
             }
 
-            var combatEvent = plugin.EventBuilder.FromScreenLog(kind, option, kindOfAction, actionId, value1, value2, value3, source, target);
+            var combatEvent = plugin.EventBuilder.FromScreenLog(kind, option, kindOfAction, actionId, value1, value2, value3, source, target, plugin.PeriodicObserver.GroupedEnabled);
             // Include near-miss candidates, not just the exact DoT predicate, for diagnosis.
             if (plugin.PeriodicObserver.Buffer.Active && target != null && value1 > 0
                 && source == target && kind is (FlyTextKind.AutoAttackOrDot or FlyTextKind.AutoAttackOrDotDh
@@ -219,7 +219,7 @@ internal sealed unsafe class ScreenLogHook : IDisposable
                     Target = target->EntityId, Source = source->EntityId, Amount = (uint)value1,
                     Mode = 3, ScreenKind = screenLogKind, Option = option, ActionKind = actionKind,
                     Action = actionId, Eligible = eligible,
-                    CrowdedEstimateEnabled = plugin.EventBuilder.EstimateCrowdedDots,
+                    GroupedEnabled = plugin.PeriodicObserver.GroupedEnabled,
                     BuiltAmount = combatEvent?.Amount, BuiltTick = combatEvent?.IsTick,
                     BuiltCategory = combatEvent?.Category, BuiltLabel = combatEvent?.Label,
                 });

@@ -161,10 +161,14 @@ internal sealed class DebugWindow : Window
         ImGui.TextUnformatted(observer.State);
         ImGui.TextUnformatted(observer.Buffer.Describe());
         ImGui.TextDisabled("Observation itself is read-only. Start in the encounter zone; stop after a short fight.");
-        var estimate = plugin.EventBuilder.EstimateCrowdedDots;
-        if (ImGui.Checkbox("Experimental: estimate crowded combined DoTs", ref estimate))
-            plugin.EventBuilder.EstimateCrowdedDots = estimate;
-        ImGui.TextDisabled("Off on reload. Requires repeated mixed ticks with source rotation or at least 8 classified DoTs. Amounts remain estimates.");
+        var grouped = observer.GroupedEnabled;
+        using (ImRaii.Disabled(observer.Enabled))
+        {
+            if (ImGui.Checkbox("Use new grouped DoT engine (experimental)", ref grouped))
+                observer.SetGrouped(grouped);
+        }
+        ImGui.TextUnformatted(observer.GroupedState);
+        ImGui.TextDisabled("Switch only outside combat. Off on reload or zone change. Combined amounts remain estimates.");
     }
 
     private void DrawLogging()

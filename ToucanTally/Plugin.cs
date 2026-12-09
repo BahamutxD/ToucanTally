@@ -114,7 +114,7 @@ public sealed class Plugin : IDalamudPlugin
         Overlay = new Overlay(this);
         ShieldTracker = new ShieldTracker(this);
         GameSettings = new GameSettings(EventLog);
-        PeriodicObserver = new PeriodicObserver();
+        PeriodicObserver = new PeriodicObserver(this);
         ScreenLogHook = new ScreenLogHook(this);
         ActionEffectHook = new ActionEffectHook(this);
         ActorControlHook = new ActorControlHook(this);
@@ -218,6 +218,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public void ResetConfiguration()
     {
+        PeriodicObserver.Invalidate();
         Configuration = new Configuration();
         Configuration.EnsureDefaults();
         Overlay.Clear();

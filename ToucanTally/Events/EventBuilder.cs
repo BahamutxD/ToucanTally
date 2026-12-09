@@ -22,21 +22,7 @@ internal sealed unsafe class EventBuilder
     private readonly HpTracker hp;
     private readonly TickMemory ticks;
     private readonly PeriodicCalibration calibration = new();
-    private readonly MixedDotEvidence mixedDots = new();
-    private bool estimateCrowdedDots;
-    // Experimental, session-only switch. Existing attribution is the default.
-    internal bool EstimateCrowdedDots
-    {
-        get => estimateCrowdedDots;
-        set
-        {
-            if (estimateCrowdedDots == value) return;
-            mixedDots.Clear();
-            estimateCrowdedDots = value;
-        }
-    }
-
-    /// <summary>Optional debug output, set by the plugin so ticks that are dropped can be explained in the log.</summary>
+     /// <summary>Optional debug output, set by the plugin so ticks that are dropped can be explained in the log.</summary>
     public System.Action<string>? Trace { get; set; }
 
     /// <summary>
@@ -51,7 +37,6 @@ internal sealed unsafe class EventBuilder
     {
         Casts.Clear();
         calibration.Clear();
-        mixedDots.Clear();
     }
 
     public EventBuilder(Names names, StatusMemory statuses, HealMemory heals, HpTracker hp, TickMemory ticks)
@@ -72,7 +57,8 @@ internal sealed unsafe class EventBuilder
         int value2,
         int value3,
         BattleChara* source,
-        BattleChara* target)
+        BattleChara* target,
+        bool groupedDots = false)
     {
         var sourceRelation = Actors.RelationOf(source);
         var targetRelation = Actors.RelationOf(target);
@@ -99,7 +85,7 @@ internal sealed unsafe class EventBuilder
             case FlyTextKind.DamageDh:
             case FlyTextKind.DamageCrit:
             case FlyTextKind.DamageCritDh:
-                return Damage(kind, (ScreenLogOption)option, actionKind, actionId, value1, source, target, fromPlayer, onPlayer, dotTick);
+                return Damage(kind, (ScreenLogOption)option, actionKind, actionId, value1, source, target, fromPlayer, onPlayer, dotTick, groupedDots);
 
             case FlyTextKind.Healing:
             case FlyTextKind.HealingCrit:
@@ -153,7 +139,7 @@ internal sealed unsafe class EventBuilder
         };
     }
 
-    private CombatEvent? Damage(FlyTextKind kind, ScreenLogOption option, ActionType actionKind, uint actionId, int amount, BattleChara* source, BattleChara* target, bool fromPlayer, bool onPlayer, bool dotTick)
+    private CombatEvent? Damage(FlyTextKind kind, ScreenLogOption option, ActionType actionKind, uint actionId, int amount, BattleChara* source, BattleChara* target, bool fromPlayer, bool onPlayer, bool dotTick, bool groupedDots)
     {
         // Nothing was dealt, so there is nothing to show. (It used to leave only the enemy's name on screen.)
         if (amount <= 0)
@@ -172,6 +158,9 @@ internal sealed unsafe class EventBuilder
             // was seen, it falls back to checking that one of your own DoTs is really on that enemy.
             var enemyId = EntityId(target);
             var foundSource = ticks.TryTake(TickKind.Dot, enemyId, (uint)amount, out var tickSource, out var namedStatus, out var tickShare, out _, out var namedOwner, out var sourceOwner);
+            // The grouped native path owns outgoing periodic output. Consume the old
+            // correlation, but never emit a second event or train the same sample twice.
+            if (GroupedDotWindow.SuppressLegacy(groupedDots, dotTick, onPlayer)) return null;
             if (foundSource && namedStatus != 0 && tickSource != 0 && modifier == null)
                 calibration.Observe(false, tickSource, enemyId, namedStatus, (uint)amount);
             var estimated = false;
@@ -179,22 +168,8 @@ internal sealed unsafe class EventBuilder
             uint[]? combined = null;
             var owner = sourceOwner ?? PeriodicOwnership.ClassifySource(foundSource, tickSource,
                 foundSource && tickSource != 0 && IsYours(tickSource));
-            // An unnamed rotating-source stream can be an aggregate rather than
-            // an exclusive foreign tick. Only opt in after observing repeated mixed
-            // snapshots at ordinary tick cadence, with rotating sources or a sustained
-            // high density of classified statuses. Neither proves aggregation.
-            var mixedEstimate = false;
-            if (EstimateCrowdedDots)
-            {
-                mixedEstimate = mixedDots.Observe(enemyId, System.Environment.TickCount64,
-                    foundSource && !onPlayer && namedStatus == 0 && tickShare.HasValue
-                        && sourceOwner.HasValue && HasPeriodicSource(enemyId, tickSource),
-                    sourceOwner, tickShare?.Own ?? 0, tickShare?.Total ?? 0, tickSource);
-                if (mixedEstimate && owner == PeriodicOwner.NotYours && Tracing)
-                    Trace!($"DoT tick {amount} target={enemyId:X}: experimental crowded aggregate estimate");
-            }
-            // Keep the foreign veto for named, separate, or insufficiently supported ticks.
-            if (owner == PeriodicOwner.NotYours && !mixedEstimate)
+            // Legacy fallback retains the strict foreign veto.
+            if (owner == PeriodicOwner.NotYours)
             {
                 if (Tracing) Trace!($"DoT tick {amount} on {Name(target)} ignored: source {tickSource:X} is not yours");
                 return null;
@@ -719,7 +694,49 @@ internal sealed unsafe class EventBuilder
         return (own, total, own > 0 && ownedStatuses == null ? firstOwnedStatus : 0u, total == 0 ? 0 : complete && totalWeight > 0 ? ownWeight / totalWeight : (double)own / total, ids);
     }
 
-    // Diagnostic/experimental only: require the apparent source to actually have
+    // Snapshot once before the first native damage observation in a collection window.
+    internal PeriodicEffectSnapshot[]? SnapshotDots(uint targetId)
+    {
+        if (Plugin.ObjectTable.SearchByEntityId(targetId) is not IBattleChara target) return null;
+        var effects = new System.Collections.Generic.List<PeriodicEffectSnapshot>();
+        foreach (var status in target.StatusList)
+        {
+            if (status.StatusId == 0 || !names.IsPeriodic(status.StatusId, false)) continue;
+            var source = PeriodicOwnership.NormalizeSource(status.SourceId);
+            effects.Add(new PeriodicEffectSnapshot(source, status.StatusId, SourceOwner(source),
+                calibration.Weight(false, source, targetId, status.StatusId)));
+        }
+        return effects.ToArray();
+    }
+
+    internal void LearnGroupedDot(uint targetId, PeriodicAllocation allocation, bool recovered)
+    {
+        // Native events have no verified critical-hit flag. Learn observed averages,
+        // never train from a share estimate or recently recovered status.
+        if (!recovered && allocation.Amount <= uint.MaxValue && allocation.Source != 0 && allocation.Status != 0
+            && allocation.Evidence is (PeriodicAllocationEvidence.NamedSource or PeriodicAllocationEvidence.SourceCoverage))
+            calibration.Observe(false, allocation.Source, targetId, allocation.Status, (uint)allocation.Amount);
+    }
+
+    internal CombatEvent? BuildGroupedDot(uint targetId, PeriodicAllocation allocation, bool recovered)
+    {
+        if (allocation.Owner != PeriodicOwner.Yours || allocation.Amount <= 0 || allocation.Amount > uint.MaxValue)
+            return null;
+        var estimated = recovered || allocation.Evidence is (PeriodicAllocationEvidence.StatusEstimate
+            or PeriodicAllocationEvidence.AggregateEstimate or PeriodicAllocationEvidence.Unresolved);
+        var status = allocation.Status;
+        var action = statuses.DotAction(targetId, status);
+        var name = status == 0 ? "DoT" : names.StatusName(status);
+        return new CombatEvent
+        {
+            Category = EventCategory.OutgoingDamage, IsTick = true,
+            Label = (estimated ? "~ " : "") + name, Name = name, LabelIsSkill = status != 0,
+            Amount = (uint)allocation.Amount, SourceId = estimated ? 0u : allocation.Source,
+            TargetId = targetId, ActionId = action, IconId = TickIcon(action, status),
+        };
+    }
+
+    // Diagnostic only: require the apparent source to actually have
     // a classified DoT on this target, not merely be a nearby foreign player.
     internal bool HasPeriodicSource(uint targetId, uint sourceId)
     {
