@@ -25,6 +25,7 @@ internal static class PeriodicObservationReport
         var items = Read(File.ReadLines(path));
         var dots = items.Where(x => x.Mode == 3 && x.Stage is ObservationStage.Network or ObservationStage.Native or ObservationStage.Screen).ToArray();
         var counts = Counts(dots);
+        Console.WriteLine($"Grouped mode on/off/unrecorded at eligible callbacks: {dots.Count(x => x.Stage == ObservationStage.Screen && x.Eligible && x.GroupedEnabled == true)}/{dots.Count(x => x.Stage == ObservationStage.Screen && x.Eligible && x.GroupedEnabled == false)}/{dots.Count(x => x.Stage == ObservationStage.Screen && x.Eligible && !x.GroupedEnabled.HasValue)}");
         Console.WriteLine($"Mode-3/network DoT observations: {counts.Network}; native mode 3: {counts.Native}; eligible screen: {counts.Screen}; built ticks: {counts.Built}");
         Console.WriteLine($"Screen near misses: {dots.Count(x => x.Stage == ObservationStage.Screen && !x.Eligible)}; native modes other than 3/4: {items.Count(x => x.Stage == ObservationStage.Native && x.Mode != 3 && x.Mode != 4)}");
         var eligible = dots.Where(x => x.Stage == ObservationStage.Screen && x.Eligible).ToArray();
@@ -36,7 +37,7 @@ internal static class PeriodicObservationReport
             if (group.Target == 0 || !group.WindowId.HasValue || group.GroupedTicks == null
                 || group.Allocations == null || !group.GroupedOutput.HasValue)
                 throw new InvalidDataException("Incomplete grouped window.");
-            var replay = GroupedPeriodicAttribution.Resolve(group.GroupedTicks, group.Effects);
+            var replay = GroupedPeriodicAttribution.Resolve(group.GroupedTicks, group.Effects, legacyMissingSourceVeto: group.Version == 1);
             if (!replay.SequenceEqual(group.Allocations))
                 throw new InvalidDataException("Grouped window differs from production resolver replay.");
             var input = group.GroupedTicks.Sum(x => (long)x.Amount);

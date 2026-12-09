@@ -43,7 +43,7 @@ internal readonly record struct PeriodicObservation
     public EventCategory? BuiltCategory { get; init; }
     public string? BuiltLabel { get; init; }
 
-    internal string Encode() => JsonSerializer.Serialize(this with { Version = 1 });
+    internal string Encode() => JsonSerializer.Serialize(this with { Version = 2 });
 
     internal static PeriodicObservation? Decode(string line)
     {
@@ -52,7 +52,7 @@ internal readonly record struct PeriodicObservation
         const string prefix = "[" + LogCategory + "] ";
         if (!line.StartsWith(prefix, StringComparison.Ordinal)) return null;
         var value = JsonSerializer.Deserialize<PeriodicObservation>(line.AsSpan(prefix.Length));
-        if (value.Version != 1 || !Enum.IsDefined(value.Stage)
+        if (value.Version is not (1 or 2) || !Enum.IsDefined(value.Stage)
             || (value.Stage is ObservationStage.Network or ObservationStage.Native or ObservationStage.Screen
                 && (value.Target == 0 || value.Amount == 0)))
             throw new FormatException("Invalid periodic observation.");

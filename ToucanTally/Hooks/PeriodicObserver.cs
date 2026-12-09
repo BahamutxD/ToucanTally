@@ -63,6 +63,7 @@ internal sealed unsafe class PeriodicObserver : IDisposable
         {
             if (recording) Buffer.MarkIncomplete();
             window.Clear();
+            plugin.EventBuilder.ClearGroupedCalibration();
             groupedEnabled = enabled;
             settled = emitted = 0;
         }
@@ -150,7 +151,7 @@ internal sealed unsafe class PeriodicObserver : IDisposable
                     long ownOutput = 0;
                     foreach (var allocation in group.Allocations)
                     {
-                        plugin.EventBuilder.LearnGroupedDot(group.Target, allocation, group.Recovered);
+                        plugin.EventBuilder.LearnGroupedDot(group.Target, allocation, group.Ticks, group.Recovered);
                         // Preserve unusually large grouped totals without overflowing CombatEvent.Amount.
                         if (allocation.Owner != PeriodicOwner.Yours) continue;
                         var remaining = allocation.Amount;

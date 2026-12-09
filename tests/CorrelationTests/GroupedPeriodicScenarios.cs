@@ -60,7 +60,17 @@ internal static class GroupedPeriodicScenarios
 
         // Missing or inconsistent evidence is retained as unresolved, not fabricated.
         Check(new[] { Tick(2, 100, owner: Foreign) }, null, 0, 100);
-        Check(new[] { Tick(3, 100, owner: Foreign) }, sharedThunder, 0, 100);
+        // Missing apparent source with a mixed visible pool can be combined.
+        // Old capture replay keeps the old conservative veto.
+        var missing = Check(new[] { Tick(3, 100, owner: Foreign) }, sharedThunder, 50, 0);
+        if (missing.Any(x => x.Evidence != PeriodicAllocationEvidence.AggregateEstimate)
+            || GroupedPeriodicAttribution.Resolve(new[] { Tick(3, 100, owner: Foreign) }, sharedThunder, true)
+                .Single().Evidence != PeriodicAllocationEvidence.Unresolved)
+            throw new Exception("Missing-source estimates and historical replay must be distinguished.");
+        Check(new[] { Tick(3, 100, owner: Foreign) }, new[] { sharedThunder[0] }, 0, 100);
+        Check(new[] { Tick(1, 70, owner: Yours), Tick(2, 50, owner: Foreign), Tick(3, 20, owner: Foreign) },
+            sharedThunder, 70, 20);
+        Check(new[] { Tick(3, 100, 3871, Foreign) }, sharedThunder, 0, 0);
         Check(new[] { Tick(1, 100, owner: Foreign) }, sharedThunder, 0, 100);
         Check(new[] { Tick(0xE0000000, 100) }, sharedThunder, 50, 0);
         Check(new[] { Tick(2, 100, owner: Foreign) },
@@ -85,6 +95,26 @@ internal static class GroupedPeriodicScenarios
             if (result.Any(x => x.Amount <= 0) || result.Sum(x => x.Amount) != ticks[0].Amount)
                 throw new Exception("Random grouped allocation lost or invented damage.");
         }
+        long clock = 1000;
+        var cal = new PeriodicCalibration(() => clock);
+        var sample = new PeriodicAllocation(1, 3871, 160, Yours, PeriodicAllocationEvidence.SourceCoverage);
+        cal.LearnGrouped(5, sample, new[] { Tick(1, 60, owner: Yours), Tick(1, 100, owner: Yours) }, false);
+        if (cal.GroupedWeight(1, 6, 3871) != 80 || cal.GroupedWeight(2, 6, 3871) != 0
+            || cal.GroupedWeight(1, 6, 3872) != 0 || cal.Weight(false, 1, 6, 3871) != 0)
+            throw new Exception("Cross-target calibration must preserve individual tick means and source/status isolation.");
+        cal.LearnGrouped(5, sample with { Evidence = PeriodicAllocationEvidence.AggregateEstimate },
+            new[] { Tick(1, 160, owner: Yours) }, false);
+        cal.LearnGrouped(5, sample, new[] { Tick(1, 160, owner: Yours) }, true);
+        if (cal.GroupedWeight(1, 6, 3871) != 80)
+            throw new Exception("Estimated or recovered samples must not train calibration.");
+        clock = 62000;
+        if (cal.GroupedWeight(1, 6, 3871) != 0)
+            throw new Exception("Cross-target prior must expire.");
+        cal.LearnGrouped(5, sample with { Amount = 200, Evidence = PeriodicAllocationEvidence.NamedSource },
+            new[] { Tick(1, 200, 3871, Yours) }, false);
+        if (cal.GroupedWeight(1, 6, 3871) != 200) throw new Exception("Named sample should refresh prior.");
+        cal.Clear();
+        if (cal.GroupedWeight(1, 6, 3871) != 0) throw new Exception("Grouped calibration clear failed.");
         Console.WriteLine("Grouped periodic attribution candidate tests passed.");
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 
 namespace ToucanTally.Events;
@@ -21,7 +22,13 @@ internal sealed class PeriodicCalibration
 
     public void Observe(bool healing, uint source, uint target, uint status, uint amount)
     {
-        if (source == 0 || target == 0 || status == 0 || amount == 0) return;
+        if (target == 0) return;
+        ObserveSample(healing, source, target, status, amount);
+    }
+
+    private void ObserveSample(bool healing, uint source, uint target, uint status, uint amount)
+    {
+        if (source == 0 || status == 0 || amount == 0) return;
         var now = clock();
         var key = (healing, source, target, status);
         // A ref is used only before any structural dictionary mutation.
@@ -46,9 +53,47 @@ internal sealed class PeriodicCalibration
     }
 
     public double Weight(bool healing, uint source, uint target, uint status)
+        => target == 0 ? 0 : ReadWeight(healing, source, target, status, 3);
+
+    private double ReadWeight(bool healing, uint source, uint target, uint status, int minimum)
     {
         var now = clock();
         return samples.TryGetValue((healing, source, target, status), out var sample)
-            && sample.Count >= 3 && now >= sample.At && now - sample.At <= Lifetime ? sample.Mean : 0;
+            && sample.Count >= minimum && now >= sample.At && now - sample.At <= Lifetime ? sample.Mean : 0;
+    }
+
+    // Grouped engine uses its own calibration instance. Prefer three recent
+    // target-specific measurements, otherwise a source/status prior across targets.
+    // Target 0 is a private key scope, never a game entity.
+    internal double GroupedWeight(uint source, uint target, uint status)
+    {
+        var specific = Weight(false, source, target, status);
+        return specific > 0 ? specific : ReadWeight(false, source, 0, status, 1);
+    }
+
+    internal void LearnGrouped(uint target, PeriodicAllocation allocation,
+        IReadOnlyList<GroupedPeriodicTick> ticks, bool recovered)
+    {
+        if (recovered || target == 0 || allocation.Source == 0 || allocation.Status == 0
+            || allocation.Owner is not (PeriodicOwner.Yours or PeriodicOwner.NotYours)) return;
+        void Learn(uint value)
+        {
+            ObserveSample(false, allocation.Source, target, allocation.Status, value);
+            ObserveSample(false, allocation.Source, 0, allocation.Status, value);
+        }
+
+        if (allocation.Evidence == PeriodicAllocationEvidence.NamedSource)
+        {
+            if (allocation.Amount > 0 && allocation.Amount <= uint.MaxValue) Learn((uint)allocation.Amount);
+        }
+        else if (allocation.Evidence == PeriodicAllocationEvidence.SourceCoverage)
+        {
+            // A covered source may have multiple raw observations in one window.
+            // Train each actual sample, not the summed amount as one tick.
+            var matching = ticks.Where(t => t.Status == 0
+                && PeriodicOwnership.NormalizeSource(t.Source) == allocation.Source).ToArray();
+            if (matching.Length == 0 || matching.Sum(t => (long)t.Amount) != allocation.Amount) return;
+            foreach (var tick in matching) Learn(tick.Amount);
+        }
     }
 }

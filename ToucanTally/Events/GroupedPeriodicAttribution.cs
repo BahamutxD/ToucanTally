@@ -27,7 +27,7 @@ internal readonly record struct PeriodicAllocation(uint Source, uint Status, lon
 internal static class GroupedPeriodicAttribution
 {
     internal static List<PeriodicAllocation> Resolve(IReadOnlyList<GroupedPeriodicTick> ticks,
-        IReadOnlyList<PeriodicEffectSnapshot>? snapshot)
+        IReadOnlyList<PeriodicEffectSnapshot>? snapshot, bool legacyMissingSourceVeto = false)
     {
         var result = new List<PeriodicAllocation>();
         var generic = new List<GroupedPeriodicTick>();
@@ -71,9 +71,10 @@ internal static class GroupedPeriodicAttribution
         var validEffects = effects.Where(x => PeriodicOwnership.NormalizeSource(x.Source) != 0).ToArray();
         var activeSources = validEffects.Select(x => x.Source).ToHashSet();
         var reportedSources = generic.Select(x => PeriodicOwnership.NormalizeSource(x.Source)).ToHashSet();
-        // An apparent source not in the snapshot may be an expiring effect or unrelated
-        // message. Do not silently credit its value to active effects.
-        if (reportedSources.Any(x => x != 0 && !activeSources.Contains(x))
+        // Ownership conflicts are different from missing snapshot members. The
+        // latter are expected with client visibility/classification limitations.
+        var missingSource = reportedSources.Any(x => x != 0 && !activeSources.Contains(x));
+        if ((legacyMissingSourceVeto && missingSource)
             || generic.Any(t => Known(t.Owner) && validEffects.Any(e => e.Source == t.Source
                 && Known(e.Owner) && e.Owner != t.Owner)))
         {
@@ -82,7 +83,8 @@ internal static class GroupedPeriodicAttribution
         }
 
         var coverage = validEffects.Length == effects.Count && !reportedSources.Contains(0)
-            && activeSources.SetEquals(reportedSources);
+            && (legacyMissingSourceVeto ? activeSources.SetEquals(reportedSources)
+                : activeSources.IsSubsetOf(reportedSources));
 
         if (coverage)
         {
@@ -92,6 +94,13 @@ internal static class GroupedPeriodicAttribution
             {
                 var parts = validEffects.Where(x => x.Source == sourceGroup.Key).ToArray();
                 var amount = sourceGroup.Sum(x => (long)x.Amount);
+                if (parts.Length == 0)
+                {
+                    // Every visible caster was covered, but this extra source has
+                    // no status evidence. Preserve it separately, never redistribute it.
+                    Add(result, sourceGroup.Key, 0, amount, null, PeriodicAllocationEvidence.Unresolved);
+                    continue;
+                }
                 Split(result, amount, parts, parts.Length == 1
                     ? PeriodicAllocationEvidence.SourceCoverage : PeriodicAllocationEvidence.StatusEstimate);
             }
@@ -100,7 +109,15 @@ internal static class GroupedPeriodicAttribution
         {
             // Incomplete source coverage is consistent with a combined total. The apparent
             // foreign source is not an exclusive owner under this interpretation.
-            Split(result, total, effects, PeriodicAllocationEvidence.AggregateEstimate);
+            // When the apparent source is missing, a mixed visible pool still
+            // supports a combined interpretation. It does NOT prove that the pool
+            // is complete. Do not award the whole total to a lone visible owner or
+            // to an own-only list if an unmatched source exists.
+            if (missingSource && !(effects.Any(e => e.Owner == PeriodicOwner.Yours)
+                && effects.Any(e => e.Owner == PeriodicOwner.NotYours)))
+                Add(result, 0, 0, total, null, PeriodicAllocationEvidence.Unresolved);
+            else
+                Split(result, total, effects, PeriodicAllocationEvidence.AggregateEstimate);
         }
         return result;
     }

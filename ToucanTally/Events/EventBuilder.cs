@@ -22,6 +22,7 @@ internal sealed unsafe class EventBuilder
     private readonly HpTracker hp;
     private readonly TickMemory ticks;
     private readonly PeriodicCalibration calibration = new();
+    private readonly PeriodicCalibration groupedCalibration = new();
      /// <summary>Optional debug output, set by the plugin so ticks that are dropped can be explained in the log.</summary>
     public System.Action<string>? Trace { get; set; }
 
@@ -37,6 +38,7 @@ internal sealed unsafe class EventBuilder
     {
         Casts.Clear();
         calibration.Clear();
+        groupedCalibration.Clear();
     }
 
     public EventBuilder(Names names, StatusMemory statuses, HealMemory heals, HpTracker hp, TickMemory ticks)
@@ -704,19 +706,16 @@ internal sealed unsafe class EventBuilder
             if (status.StatusId == 0 || !names.IsPeriodic(status.StatusId, false)) continue;
             var source = PeriodicOwnership.NormalizeSource(status.SourceId);
             effects.Add(new PeriodicEffectSnapshot(source, status.StatusId, SourceOwner(source),
-                calibration.Weight(false, source, targetId, status.StatusId)));
+                groupedCalibration.GroupedWeight(source, targetId, status.StatusId)));
         }
         return effects.ToArray();
     }
 
-    internal void LearnGroupedDot(uint targetId, PeriodicAllocation allocation, bool recovered)
-    {
-        // Native events have no verified critical-hit flag. Learn observed averages,
-        // never train from a share estimate or recently recovered status.
-        if (!recovered && allocation.Amount <= uint.MaxValue && allocation.Source != 0 && allocation.Status != 0
-            && allocation.Evidence is (PeriodicAllocationEvidence.NamedSource or PeriodicAllocationEvidence.SourceCoverage))
-            calibration.Observe(false, allocation.Source, targetId, allocation.Status, (uint)allocation.Amount);
-    }
+    internal void ClearGroupedCalibration() => groupedCalibration.Clear();
+
+    internal void LearnGroupedDot(uint targetId, PeriodicAllocation allocation,
+        System.Collections.Generic.IReadOnlyList<GroupedPeriodicTick> groupTicks, bool recovered)
+        => groupedCalibration.LearnGrouped(targetId, allocation, groupTicks, recovered);
 
     internal CombatEvent? BuildGroupedDot(uint targetId, PeriodicAllocation allocation, bool recovered)
     {
