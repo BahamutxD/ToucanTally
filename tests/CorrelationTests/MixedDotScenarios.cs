@@ -55,7 +55,7 @@ internal static class MixedDotScenarios
             || Observe(16000, PeriodicOwner.NotYours, source: 4)
             || Observe(19000, PeriodicOwner.NotYours, source: 4)
             || Observe(22000, PeriodicOwner.NotYours, source: 4))
-            throw new Exception("Invalid source resets confidence; a single repeated foreign source cannot establish it.");
+            throw new Exception("Invalid source resets confidence; a sparse single-source stream cannot establish it.");
         policy.Clear();
         Observe(1000, PeriodicOwner.NotYours, source: 3);
         Observe(4000, PeriodicOwner.NotYours, source: 4);
@@ -63,6 +63,33 @@ internal static class MixedDotScenarios
             || Observe(7100, PeriodicOwner.NotYours, source: 5)
             || Observe(10100, PeriodicOwner.NotYours, source: 5))
             throw new Exception("Closely spaced distinct foreign ticks cannot establish a single rotating stream.");
+        // Stable apparent foreign source in a heavily populated DoT stream.
+        policy.Clear();
+        if (Observe(1000, PeriodicOwner.NotYours, total: 11)
+            || Observe(4000, PeriodicOwner.NotYours, total: 12)
+            || !Observe(7000, PeriodicOwner.NotYours, total: 11)
+            || !Observe(10000, PeriodicOwner.NotYours, total: 8))
+            throw new Exception("Dense stable-source stream must warm up before inference.");
+        if (Observe(13000, PeriodicOwner.NotYours, total: 7)
+            || Observe(16000, PeriodicOwner.NotYours, total: 8)
+            || Observe(19000, PeriodicOwner.NotYours, total: 9)
+            || !Observe(22000, PeriodicOwner.NotYours, total: 8))
+            throw new Exception("Density drop must reset stable-source evidence.");
+        if (Observe(22100, PeriodicOwner.NotYours, total: 12)
+            || Observe(25100, PeriodicOwner.NotYours, total: 12)
+            || !Observe(28100, PeriodicOwner.NotYours, total: 12))
+            throw new Exception("Dense bursts must restart cadence warm-up.");
+        if (Observe(31100, PeriodicOwner.NotYours, total: 12, eligible: false)
+            || Observe(34100, PeriodicOwner.NotYours, total: 12)
+            || Observe(37100, PeriodicOwner.NotYours, total: 12)
+            || !Observe(40100, PeriodicOwner.NotYours, total: 12))
+            throw new Exception("Missing evidence must reset dense confidence.");
+        if (Observe(43100, PeriodicOwner.NotYours, total: 12, own: 0)
+            || Observe(46100, PeriodicOwner.NotYours, total: 12)
+            || Observe(49100, PeriodicOwner.NotYours, total: 12)
+            || !Observe(52100, PeriodicOwner.NotYours, total: 12)
+            || Observe(58100, PeriodicOwner.NotYours, total: 12))
+            throw new Exception("Loss of ownership or cadence must reset dense confidence.");
         Console.WriteLine("Experimental mixed DoT cadence regression tests passed.");
     }
 }

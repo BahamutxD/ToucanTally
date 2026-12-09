@@ -181,7 +181,8 @@ internal sealed unsafe class EventBuilder
                 foundSource && tickSource != 0 && IsYours(tickSource));
             // An unnamed rotating-source stream can be an aggregate rather than
             // an exclusive foreign tick. Only opt in after observing repeated mixed
-            // snapshots and distinct apparent source IDs at ordinary tick cadence.
+            // snapshots at ordinary tick cadence, with rotating sources or a sustained
+            // high density of classified statuses. Neither proves aggregation.
             var mixedEstimate = false;
             if (EstimateCrowdedDots)
             {
@@ -190,7 +191,7 @@ internal sealed unsafe class EventBuilder
                         && sourceOwner.HasValue && HasPeriodicSource(enemyId, tickSource),
                     sourceOwner, tickShare?.Own ?? 0, tickShare?.Total ?? 0, tickSource);
                 if (mixedEstimate && owner == PeriodicOwner.NotYours && Tracing)
-                    Trace!($"DoT tick {amount} target={enemyId:X}: experimental rotating-source aggregate estimate");
+                    Trace!($"DoT tick {amount} target={enemyId:X}: experimental crowded aggregate estimate");
             }
             // Keep the foreign veto for named, separate, or insufficiently supported ticks.
             if (owner == PeriodicOwner.NotYours && !mixedEstimate)
