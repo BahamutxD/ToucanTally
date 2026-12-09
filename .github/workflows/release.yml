@@ -45,15 +45,23 @@ jobs:
           if (!(Test-Path icon.png -PathType Leaf)) { throw 'Missing plugin icon' }
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/verify/images" | Out-Null
           Copy-Item icon.png "$env:RUNNER_TEMP/verify/images/icon.png" -Force
+          # Installed third-party entries use their local manifest, not just repo.json.
+          $iconRevision = git log -1 --format=%H -- icon.png
+          if ($LASTEXITCODE -ne 0 -or $iconRevision -notmatch '^[0-9a-f]{40}$') { throw 'Could not resolve icon revision' }
+          $iconUrl = "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$iconRevision/icon.png"
+          $manifest | Add-Member -Force NoteProperty IconUrl $iconUrl
+          $manifestPath = "$env:RUNNER_TEMP/verify/ToucanTallyExtended.json"
+          ConvertTo-Json -InputObject $manifest -Depth 20 | Set-Content $manifestPath -Encoding utf8NoBOM
           Compress-Archive -Path "$env:RUNNER_TEMP/verify/*" -DestinationPath release/latest.zip -Force
+          # Verify the actual final archive, not the staging manifest alone.
+          Expand-Archive release/latest.zip -DestinationPath "$env:RUNNER_TEMP/package-check" -Force
+          $packaged = Get-Content "$env:RUNNER_TEMP/package-check/ToucanTallyExtended.json" -Raw | ConvertFrom-Json
+          if ($packaged.IconUrl -ne $iconUrl -or $packaged.AssemblyVersion -ne $manifest.AssemblyVersion -or !(Test-Path "$env:RUNNER_TEMP/package-check/images/icon.png" -PathType Leaf)) { throw 'Packaged icon metadata or image missing' }
           $version = $manifest.AssemblyVersion
           $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$version/latest.zip"
           $manifest | Add-Member -Force NoteProperty DownloadLinkInstall $url
           $manifest | Add-Member -Force NoteProperty DownloadLinkUpdate $url
           $manifest | Add-Member -Force NoteProperty DownloadLinkTesting $url
-          $iconRevision = git hash-object icon.png
-          if ($LASTEXITCODE -ne 0 -or $iconRevision.Length -ne 40) { throw 'Could not hash plugin icon' }
-          $manifest | Add-Member -Force NoteProperty IconUrl "https://raw.githubusercontent.com/BahamutxD/ToucanTally/main/icon.png?v=$iconRevision"
           $manifest | Add-Member -Force NoteProperty IsHide $false
           $manifest | Add-Member -Force NoteProperty IsTestingExclusive $false
           ConvertTo-Json -InputObject @($manifest) -Depth 20 | Set-Content release/repo.json -Encoding utf8NoBOM
