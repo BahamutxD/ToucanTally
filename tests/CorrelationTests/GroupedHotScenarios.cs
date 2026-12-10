@@ -43,6 +43,28 @@ internal static class GroupedHotScenarios
                 || over.Where((x, i) => x < 0 || x > mixed[i].Amount).Any())
                 throw new Exception("Grouped overheal must conserve and respect each allocation.");
         }
+        // Three .42 groups contained this pattern: one named foreign
+        // repeating effect, and an unnamed remainder with only the fairy left.
+        var asylum = new PeriodicEffectSnapshot(3, 1911, foreign, 6900);
+        var namedTick = reported with { Status = 1911, Amount = 7065 };
+        var restTick = reported with { Amount = 5165 };
+        var remainder = GroupedHotAttribution.Resolve(new[] { namedTick, restTick }, new[] { fairy, asylum });
+        if (remainder.Count != 2 || remainder[0].Status != 1911 || remainder[0].Owner != foreign
+            || remainder[0].Amount != 7065 || remainder[0].Evidence != PeriodicAllocationEvidence.NamedSource
+            || remainder[1].Status != 315 || remainder[1].Owner != own || remainder[1].Amount != 5165
+            || remainder[1].Evidence != PeriodicAllocationEvidence.AggregateEstimate)
+            throw new Exception("Named foreign amount and estimated unnamed fairy remainder must stay separate.");
+        if (!GroupedHotAttribution.Resolve(new[] { restTick, namedTick }, new[] { fairy, asylum }).SequenceEqual(remainder)
+            || GroupedHotAttribution.Resolve(new[] { namedTick, restTick }, new[] { fairy, asylum }, legacyNamedRemainder: true)
+                .Any(a => a.Owner == own))
+            throw new Exception("Named remainder order independence and historical replay.");
+        if (GroupedHotAttribution.Resolve(new[] { namedTick, restTick }, new[] { fairy with { Owner = null }, asylum })
+                .Any(a => a.Owner == own)
+            || GroupedHotAttribution.Resolve(new[] { namedTick, restTick, restTick }, new[] { fairy, asylum })
+                .Any(a => a.Owner == own)
+            || GroupedHotAttribution.Resolve(new[] { namedTick, restTick with { Owner = own } }, new[] { fairy, asylum })
+                .Any(a => a.Owner == own))
+            throw new Exception("Ambiguous remainder must not be recovered by the narrow rule.");
         var window = new GroupedDotWindow();
         window.Add(5, 100, reported, () => new[] { fairy }, 100);
         window.Add(6, 100, reported, () => new[] { fairy }, 0);

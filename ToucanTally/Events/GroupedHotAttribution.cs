@@ -8,8 +8,39 @@ namespace ToucanTally.Events;
 internal static class GroupedHotAttribution
 {
     internal static List<PeriodicAllocation> Resolve(IReadOnlyList<GroupedPeriodicTick> ticks,
-        IReadOnlyList<PeriodicEffectSnapshot>? effects)
+        IReadOnlyList<PeriodicEffectSnapshot>? effects, bool legacyNamedRemainder = false)
     {
+        // Extend the singleton estimate only after removing one uniquely matched
+        // named effect. Preserve its named amount and known ownership.
+        // Historical v2 diagnostics retain the original behavior.
+        if (!legacyNamedRemainder && ticks.Count == 2 && effects is { Count: 2 })
+        {
+            var named = ticks[0].Status != 0 ? ticks[0] : ticks[1];
+            var generic = ticks[0].Status == 0 ? ticks[0] : ticks[1];
+            if (named.Status != 0 && generic.Status == 0 && named.Amount > 0 && generic.Amount > 0
+                && !PeriodicEvidence.IsTriggeredHeal(named.Status)
+                && PeriodicOwnership.NormalizeSource(named.Source) != 0
+                && named.Source == generic.Source && named.Owner == generic.Owner
+                && (named.Owner is PeriodicOwner.Yours or PeriodicOwner.NotYours))
+            {
+                var matching = effects.Where(e => e.Status == named.Status && e.Source == named.Source).ToArray();
+                if (matching.Length == 1 && matching[0].Owner == named.Owner)
+                {
+                    var remaining = effects.Where(e => e != matching[0]).ToArray();
+                    if (remaining.Length == 1 && remaining[0].Status != 0
+                        && !PeriodicEvidence.IsTriggeredHeal(remaining[0].Status)
+                        && PeriodicOwnership.NormalizeSource(remaining[0].Source) != 0
+                        && remaining[0].Source != named.Source
+                        && (remaining[0].Owner is PeriodicOwner.Yours or PeriodicOwner.NotYours))
+                    {
+                        var result = GroupedPeriodicAttribution.Resolve(new[] { named }, effects);
+                        result.AddRange(Resolve(new[] { generic }, remaining, legacyNamedRemainder: true));
+                        return result;
+                    }
+                }
+            }
+        }
+
         // The paired Scholar capture repeatedly showed a single unnamed HoT total
         // with one visible effect but a different apparent source. Only an isolated,
         // known single effect is eligible for this extra interpretation. It is an

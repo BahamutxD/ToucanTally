@@ -18,7 +18,8 @@ internal sealed unsafe class PeriodicObserver : IDisposable
     private volatile bool groupedEnabled;
     private volatile bool groupedHotEnabled;
     private bool recording;
-    internal StructuredCaptureBuffer Buffer { get; } = new();
+    // Double only periodic diagnostic bounds; other capture buffers stay unchanged.
+    internal StructuredCaptureBuffer Buffer { get; } = new(maxRecords: 32768, maxCharacters: 8 * 1024 * 1024);
     internal bool Enabled => recording;
     internal bool GroupedEnabled => groupedEnabled;
     internal bool GroupedHotEnabled => groupedHotEnabled;
@@ -146,7 +147,9 @@ internal sealed unsafe class PeriodicObserver : IDisposable
                         else Buffer.MarkIncomplete();
                     }
                     uint? missingHp = null;
-                    if (GroupedHotEnabled && tickMode == 4 && local != 0)
+                    // Triggered mode-4 heals retain named screen authority. Preserve raw diagnostics.
+                    if (GroupedHotEnabled && tickMode == 4 && local != 0
+                        && !PeriodicEvidence.IsTriggeredHeal(statusId))
                     {
                         plugin.Names.ObservePeriodic(statusId, true);
                         var source = PeriodicOwnership.NormalizeSource(sourceEntityId);

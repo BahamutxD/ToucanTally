@@ -34,6 +34,11 @@ internal static class PeriodicObservationReport
         Console.WriteLine($"Known delayed-damage native observations: {delayed.Length}; without grouped window: {delayed.Count(x => !x.WindowId.HasValue)} (includes legacy mode).");
         var groups = items.Where(x => x.Stage == ObservationStage.Group && x.Mode == 3).ToArray();
         var hotGroups = items.Where(x => x.Stage == ObservationStage.Group && x.Mode == 4).ToArray();
+        var triggered = items.Where(x => x.Stage == ObservationStage.Native && x.Mode == 4
+            && PeriodicEvidence.IsTriggeredHeal(x.Status)).ToArray();
+        Console.WriteLine($"Known triggered-heal native observations: {triggered.Length}; without grouped window: {triggered.Count(x => !x.WindowId.HasValue)}.");
+        if (triggered.Any(x => x.Version >= 3 && x.WindowId.HasValue))
+            throw new InvalidDataException("Triggered healing must not enter grouped authority.");
         long raw = 0, allocated = 0, owned = 0, output = 0;
         foreach (var group in groups)
         {
@@ -58,7 +63,11 @@ internal static class PeriodicObservationReport
             if (group.Target == 0 || !group.WindowId.HasValue || group.GroupedTicks == null
                 || group.Allocations == null || !group.GroupedOutput.HasValue || !group.GroupedOverhealOutput.HasValue)
                 throw new InvalidDataException("Incomplete grouped HoT window.");
-            var replay = GroupedHotAttribution.Resolve(group.GroupedTicks, group.Effects);
+            if (group.Version >= 3 && (group.GroupedTicks.Any(t => PeriodicEvidence.IsTriggeredHeal(t.Status))
+                || (group.Effects?.Any(e => PeriodicEvidence.IsTriggeredHeal(e.Status)) ?? false)))
+                throw new InvalidDataException("Triggered healing contaminated grouped HoT input or snapshot.");
+            var replay = GroupedHotAttribution.Resolve(group.GroupedTicks, group.Effects,
+                legacyNamedRemainder: group.Version < 3);
             var over = GroupedHotAttribution.Overheals(replay, group.MissingHp);
             var visible = replay.Select((a, i) => (a, i)).Where(x =>
                 GroupedHotAttribution.Visible(x.a, local != 0 && group.Target == local)).ToArray();
@@ -100,6 +109,9 @@ internal static class PeriodicObservationReport
         var rows = Read(buffer.Dump().Split('\n'));
         if (rows.Length != 7 || rows[1].Own != 1 || rows[5].CrowdedEstimateEnabled != true || Counts(rows) != (2, 2, 1, 1))
             throw new Exception("Periodic observer must preserve repeated equal values and independent stage counts.");
+        if (rows.Any(x => x.Version != 3) || PeriodicObservation.Decode(Line(net).Replace("\"Version\":3", "\"Version\":2"))?.Version != 2
+            || PeriodicObservation.Decode(Line(net).Replace("\"Version\":3", "\"Version\":1"))?.Version != 1)
+            throw new Exception("Periodic observation v3 and historical codecs must remain readable.");
         try { Read(new[] { Line(start), Line(net) }); throw new Exception("Accepted partial observation"); }
         catch (InvalidDataException) { }
         try { Read(new[] { StructuredCaptureBuffer.IncompleteMarker, Line(start), Line(end) }); throw new Exception("Accepted incomplete observation"); }

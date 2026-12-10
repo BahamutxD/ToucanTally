@@ -13,10 +13,18 @@ internal sealed class PeriodicEvidence
     // as a repeating effect or allocate unrelated unnamed ticks to it.
     internal static bool IsDelayedDamage(uint status) => status == 861;
 
+    // Confirmed .42 mode-4/screen overlaps: Plenary Indulgence, Excogitation,
+    // Heart of Corundum. These triggered heals retain named screen authority.
+    // Named repeating ground heals must remain eligible.
+    internal static bool IsTriggeredHeal(uint status) => status is 1219 or 1220 or 2685;
+
+    internal static bool IsNonRepeating(uint status, bool healing)
+        => healing ? IsTriggeredHeal(status) : IsDelayedDamage(status);
+
     public bool IsObserved(uint status, bool healing) => status != 0 && observed.Contains((status, healing));
 
     public void Observe(uint status, bool healing)
     {
-        if (status != 0 && (healing || !IsDelayedDamage(status))) observed.Add((status, healing));
+        if (status != 0 && !IsNonRepeating(status, healing)) observed.Add((status, healing));
     }
 }

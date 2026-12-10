@@ -710,6 +710,22 @@ periodicEvidence.Observe(861, false);
 Check(!periodicEvidence.IsObserved(861, false), "Wildfire cannot train periodic damage evidence");
 periodicEvidence.Observe(1895, false);
 Check(periodicEvidence.IsObserved(1895, false), "Genuine named periodic evidence remains supported");
+foreach (var status in new uint[] { 1219, 1220, 2685 })
+{
+    Check(PeriodicEvidence.IsTriggeredHeal(status) && PeriodicEvidence.IsNonRepeating(status, true),
+        "Confirmed triggered heals must not enter repeating HoT authority");
+    periodicEvidence.Observe(status, true);
+    Check(!periodicEvidence.IsObserved(status, true), "Triggered healing cannot train repeating HoT evidence");
+}
+foreach (var status in new uint[] { 315, 1911, 1944, 1835 })
+{
+    Check(!PeriodicEvidence.IsTriggeredHeal(status), "Observed repeating HoT families remain eligible");
+    periodicEvidence.Observe(status, true);
+    Check(periodicEvidence.IsObserved(status, true), "Named HoT evidence remains supported");
+}
+Check(!PeriodicEvidence.IsTriggeredHeal(0) && !PeriodicEvidence.IsTriggeredHeal(861)
+    && !PeriodicEvidence.IsNonRepeating(1219, false) && !PeriodicEvidence.IsNonRepeating(861, true),
+    "Unnamed and opposite-kind inputs retain classification");
 
 Check(PeriodicOwnership.Classify(0, 0) == PeriodicOwner.NotYours, "Status not on the target is not yours");
 Check(PeriodicOwnership.Classify(0, 2) == PeriodicOwner.NotYours, "Foreign-only status is not yours");

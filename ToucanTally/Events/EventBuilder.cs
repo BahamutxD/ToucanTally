@@ -456,7 +456,8 @@ internal sealed unsafe class EventBuilder
         if (groupedHots && LocalPlayerId() != 0) return null;
         var overheal = missingHp.HasValue ? (amount > missingHp.Value ? amount - missingHp.Value : 0u) : wasFull ? amount : 0u;
         var modifier = overheal == amount ? Modifier.Overheal : crit ? Modifier.Crit : (Modifier?)null;
-        if (known && namedStatus != 0 && tickSource != 0 && !crit && overheal == 0)
+        if (known && namedStatus != 0 && !PeriodicEvidence.IsTriggeredHeal(namedStatus)
+            && tickSource != 0 && !crit && overheal == 0)
             calibration.Observe(true, tickSource, targetId, namedStatus, amount);
         if (!known)
         {
