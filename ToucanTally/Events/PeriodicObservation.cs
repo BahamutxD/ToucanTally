@@ -27,6 +27,9 @@ internal readonly record struct PeriodicObservation
     public bool? SourceHasStatus { get; init; }
     public bool? CrowdedEstimateEnabled { get; init; } // Legacy capture compatibility.
     public bool? GroupedEnabled { get; init; }
+    public bool? GroupedHotEnabled { get; init; }
+    public uint? MissingHp { get; init; }
+    public long? GroupedOverhealOutput { get; init; }
     public long? WindowId { get; init; }
     public GroupedPeriodicTick[]? GroupedTicks { get; init; }
     public PeriodicEffectSnapshot[]? Effects { get; init; }

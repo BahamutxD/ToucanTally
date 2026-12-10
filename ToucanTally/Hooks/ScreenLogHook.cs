@@ -203,7 +203,7 @@ internal sealed unsafe class ScreenLogHook : IDisposable
                     $"{kind}({screenLogKind}) opt={(ScreenLogOption)option} action={subject} v1={value1} v2={value2} v3={value3} src={Actors.Describe(source)} tgt={Actors.Describe(target)}");
             }
 
-            var combatEvent = plugin.EventBuilder.FromScreenLog(kind, option, kindOfAction, actionId, value1, value2, value3, source, target, plugin.PeriodicObserver.GroupedEnabled);
+            var combatEvent = plugin.EventBuilder.FromScreenLog(kind, option, kindOfAction, actionId, value1, value2, value3, source, target, plugin.PeriodicObserver.GroupedEnabled, plugin.PeriodicObserver.GroupedHotEnabled);
             // Include near-miss candidates, not just the exact DoT predicate, for diagnosis.
             if (plugin.PeriodicObserver.Buffer.Active && target != null && value1 > 0
                 && source == target && kind is (FlyTextKind.AutoAttackOrDot or FlyTextKind.AutoAttackOrDotDh
@@ -220,6 +220,24 @@ internal sealed unsafe class ScreenLogHook : IDisposable
                     Mode = 3, ScreenKind = screenLogKind, Option = option, ActionKind = actionKind,
                     Action = actionId, Eligible = eligible,
                     GroupedEnabled = plugin.PeriodicObserver.GroupedEnabled,
+                    BuiltAmount = combatEvent?.Amount, BuiltTick = combatEvent?.IsTick,
+                    BuiltCategory = combatEvent?.Category, BuiltLabel = combatEvent?.Label,
+                });
+            }
+            // Include healing candidates, even when direct-heal recall identifies
+            // an action, to distinguish missing callbacks from attribution rejection.
+            if (plugin.PeriodicObserver.Buffer.Active && target != null && value1 > 0
+                && kind is (FlyTextKind.Healing or FlyTextKind.HealingCrit))
+            {
+                plugin.PeriodicObserver.Record(new PeriodicObservation
+                {
+                    Stage = ObservationStage.Screen, AtMs = Environment.TickCount64,
+                    Target = target->EntityId, Source = source == null ? 0u : source->EntityId,
+                    Amount = (uint)value1, Mode = 4, ScreenKind = screenLogKind, Option = option,
+                    ActionKind = actionKind, Action = actionId,
+                    Eligible = kindOfAction == ActionType.None && actionId == 0,
+                    GroupedEnabled = plugin.PeriodicObserver.GroupedEnabled,
+                    GroupedHotEnabled = plugin.PeriodicObserver.GroupedHotEnabled,
                     BuiltAmount = combatEvent?.Amount, BuiltTick = combatEvent?.IsTick,
                     BuiltCategory = combatEvent?.Category, BuiltLabel = combatEvent?.Label,
                 });

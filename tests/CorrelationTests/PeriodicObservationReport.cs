@@ -32,7 +32,8 @@ internal static class PeriodicObservationReport
         Console.WriteLine($"Experimental setting on/off/unrecorded at eligible callbacks: {eligible.Count(x => x.CrowdedEstimateEnabled == true)}/{eligible.Count(x => x.CrowdedEstimateEnabled == false)}/{eligible.Count(x => !x.CrowdedEstimateEnabled.HasValue)}");
         var delayed = dots.Where(x => x.Stage == ObservationStage.Native && PeriodicEvidence.IsDelayedDamage(x.Status)).ToArray();
         Console.WriteLine($"Known delayed-damage native observations: {delayed.Length}; without grouped window: {delayed.Count(x => !x.WindowId.HasValue)} (includes legacy mode).");
-        var groups = items.Where(x => x.Stage == ObservationStage.Group).ToArray();
+        var groups = items.Where(x => x.Stage == ObservationStage.Group && x.Mode == 3).ToArray();
+        var hotGroups = items.Where(x => x.Stage == ObservationStage.Group && x.Mode == 4).ToArray();
         long raw = 0, allocated = 0, owned = 0, output = 0;
         foreach (var group in groups)
         {
@@ -50,6 +51,29 @@ internal static class PeriodicObservationReport
             raw += input; allocated += sum; owned += yours; output += group.GroupedOutput.Value;
         }
         Console.WriteLine($"Grouped windows: {groups.Length}; input/allocated: {raw}/{allocated}; own/queued: {owned}/{output}; recent status recovery: {groups.Count(x => x.Recovered)}.");
+        var local = items[0].Source;
+        long hotRaw = 0, hotOutput = 0, hotOver = 0;
+        foreach (var group in hotGroups)
+        {
+            if (group.Target == 0 || !group.WindowId.HasValue || group.GroupedTicks == null
+                || group.Allocations == null || !group.GroupedOutput.HasValue || !group.GroupedOverhealOutput.HasValue)
+                throw new InvalidDataException("Incomplete grouped HoT window.");
+            var replay = GroupedHotAttribution.Resolve(group.GroupedTicks, group.Effects);
+            var over = GroupedHotAttribution.Overheals(replay, group.MissingHp);
+            var visible = replay.Select((a, i) => (a, i)).Where(x =>
+                GroupedHotAttribution.Visible(x.a, local != 0 && group.Target == local)).ToArray();
+            var input = group.GroupedTicks.Sum(t => (long)t.Amount);
+            if (!replay.SequenceEqual(group.Allocations) || input != replay.Sum(a => a.Amount)
+                || visible.Sum(x => x.a.Amount) != group.GroupedOutput.Value
+                || visible.Sum(x => over[x.i]) != group.GroupedOverhealOutput.Value)
+                throw new InvalidDataException("Grouped HoT replay failed conservation or emitted amount comparison.");
+            hotRaw += input;
+            hotOutput += group.GroupedOutput.Value;
+            hotOver += group.GroupedOverhealOutput.Value;
+        }
+        var hotCounts = Counts(items.Where(x => x.Mode == 4 && x.Stage is ObservationStage.Network or ObservationStage.Native or ObservationStage.Screen));
+        Console.WriteLine($"Mode-4 observations: network {hotCounts.Network}, native {hotCounts.Native}, eligible screen {hotCounts.Screen}, built legacy ticks {hotCounts.Built}.");
+        Console.WriteLine($"Grouped HoT windows: {hotGroups.Length}; raw: {hotRaw}; visible queued: {hotOutput}; estimated overheal: {hotOver}.");
         Console.WriteLine("Target | raw amount | network | native | eligible screen | built ticks");
         foreach (var group in dots.GroupBy(x => (x.Target, x.Amount)).OrderBy(g => g.Key.Target).ThenBy(g => g.Key.Amount))
         {

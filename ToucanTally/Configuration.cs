@@ -187,6 +187,7 @@ public class Configuration : IPluginConfiguration
     public bool ShowOutgoingHots { get; set; } = true;
     // Explicit opt-in; older configurations retain the legacy engine until selected.
     public bool UseGroupedDots { get; set; }
+    public bool UseGroupedHots { get; set; }
     public bool HideFullOverheals { get; set; } = true;
     public bool ShowOverhealAmount { get; set; }
     public bool ShortThrottleText { get; set; }

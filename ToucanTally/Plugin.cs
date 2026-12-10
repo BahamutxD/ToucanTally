@@ -123,6 +123,7 @@ public sealed class Plugin : IDalamudPlugin
         Actors.ClearOwnership();
         // Both event paths are installed before selecting a saved authority.
         PeriodicObserver.SetGrouped(Configuration.UseGroupedDots);
+        PeriodicObserver.SetGroupedHot(Configuration.UseGroupedHots);
         ClientState.TerritoryChanged += OnTerritoryChanged;
         ClientState.InstanceChanged += OnTerritoryChanged;
         ClientState.Login += ClearActorCorrelations;

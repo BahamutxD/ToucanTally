@@ -177,6 +177,23 @@ internal sealed class DebugWindow : Window
             }
         }
         ImGui.TextUnformatted(observer.GroupedState);
+        var groupedHot = plugin.Configuration.UseGroupedHots;
+        using (ImRaii.Disabled(observer.Enabled))
+        {
+            if (ImGui.Checkbox("Use grouped HoT engine (experimental)", ref groupedHot))
+            {
+                plugin.Configuration.UseGroupedHots = groupedHot;
+                observer.SetGroupedHot(groupedHot);
+                plugin.SaveConfiguration();
+            }
+            if (groupedHot && !observer.GroupedHotEnabled)
+            {
+                ImGui.TextUnformatted("Grouped HoT hook unavailable; legacy fallback active.");
+                if (ImGui.Button("Retry grouped HoT hook")) observer.SetGroupedHot(true);
+            }
+        }
+        ImGui.TextUnformatted(observer.GroupedHotState);
+        ImGui.TextDisabled("Grouped HoTs use estimated overheal from pre-tick HP. Named direct heals retain their existing path.");
         ImGui.TextDisabled("Saved across reloads and zones. Switch only outside combat. Combined amounts remain estimates.");
     }
 

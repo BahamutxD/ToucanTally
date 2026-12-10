@@ -12,10 +12,10 @@ internal sealed class GroupedDotWindow
     internal const int MaxTargets = 128;
     internal const int MaxEffects = 128;
     private const long RecentMs = 4500;
-    private sealed record Pending(long At, PeriodicEffectSnapshot[]? Effects, List<GroupedPeriodicTick> Ticks);
+    private sealed record Pending(long At, PeriodicEffectSnapshot[]? Effects, List<GroupedPeriodicTick> Ticks, uint? MissingHp);
     private sealed record Recent(long At, PeriodicEffectSnapshot[] Effects);
     internal sealed record Settled(long WindowId, uint Target, GroupedPeriodicTick[] Ticks,
-        PeriodicEffectSnapshot[]? Effects, PeriodicAllocation[] Allocations, bool Recovered);
+        PeriodicEffectSnapshot[]? Effects, PeriodicAllocation[] Allocations, bool Recovered, uint? MissingHp);
     private readonly Dictionary<uint, Pending> pending = new();
     private readonly Dictionary<uint, Recent> recent = new();
     private int count;
@@ -45,7 +45,7 @@ internal sealed class GroupedDotWindow
         count = 0;
     }
 
-    internal bool Add(uint target, long at, GroupedPeriodicTick tick, Func<PeriodicEffectSnapshot[]?> snapshot)
+    internal bool Add(uint target, long at, GroupedPeriodicTick tick, Func<PeriodicEffectSnapshot[]?> snapshot, uint? missingHp = null)
     {
         if (invalid || target == 0 || tick.Amount == 0 || count >= MaxTicks
             || (!pending.ContainsKey(target) && pending.Count >= MaxTargets))
@@ -63,7 +63,7 @@ internal sealed class GroupedDotWindow
                 Dropped++;
                 return false;
             }
-            group = new Pending(at, effects, new List<GroupedPeriodicTick>());
+            group = new Pending(at, effects, new List<GroupedPeriodicTick>(), missingHp);
             pending.Add(target, group);
         }
         group.Ticks.Add(tick);
@@ -73,7 +73,7 @@ internal sealed class GroupedDotWindow
 
     // Return fully resolved groups, then reset the current frame. No game object
     // pointers or mutable game status lists survive collection.
-    internal List<Settled> Drain()
+    internal List<Settled> Drain(bool healing = false)
     {
         var result = new List<Settled>(pending.Count);
         try
@@ -95,8 +95,9 @@ internal sealed class GroupedDotWindow
                     recent[target] = new Recent(group.At, observed);
                 }
                 var ticks = group.Ticks.ToArray();
-                var allocations = GroupedPeriodicAttribution.Resolve(ticks, effects).ToArray();
-                result.Add(new Settled(Id, target, ticks, effects, allocations, recovered));
+                var allocations = (healing ? GroupedHotAttribution.Resolve(ticks, effects)
+                    : GroupedPeriodicAttribution.Resolve(ticks, effects)).ToArray();
+                result.Add(new Settled(Id, target, ticks, effects, allocations, recovered, group.MissingHp));
             }
             return result;
         }

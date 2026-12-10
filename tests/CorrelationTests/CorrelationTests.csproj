@@ -19,6 +19,7 @@
     <Compile Include="../../ToucanTally/Events/PeriodicObservation.cs" Link="PeriodicObservation.cs" />
     <Compile Include="../../ToucanTally/Events/GroupedDotWindow.cs" Link="GroupedDotWindow.cs" />
     <Compile Include="../../ToucanTally/Events/GroupedPeriodicAttribution.cs" Link="GroupedPeriodicAttribution.cs" />
+    <Compile Include="../../ToucanTally/Events/GroupedHotAttribution.cs" Link="GroupedHotAttribution.cs" />
     <Compile Include="../../ToucanTally/Events/PeriodicIconAlias.cs" Link="PeriodicIconAlias.cs" />
     <Compile Include="../../ToucanTally/Events/AutoAttackIcons.cs" Link="AutoAttackIcons.cs" />
     <Compile Include="../../ToucanTally/Events/Aggregator.cs" Link="Aggregator.cs" />

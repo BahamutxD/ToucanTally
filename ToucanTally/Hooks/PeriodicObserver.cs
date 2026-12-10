@@ -13,12 +13,15 @@ internal sealed unsafe class PeriodicObserver : IDisposable
     private readonly Plugin plugin;
     private readonly object gate = new();
     private readonly GroupedDotWindow window = new();
+    private readonly GroupedDotWindow hotWindow = new();
     private Hook<StatusManager.Delegates.ProcessHotDot>? hook;
     private volatile bool groupedEnabled;
+    private volatile bool groupedHotEnabled;
     private bool recording;
     internal StructuredCaptureBuffer Buffer { get; } = new();
     internal bool Enabled => recording;
     internal bool GroupedEnabled => groupedEnabled;
+    internal bool GroupedHotEnabled => groupedHotEnabled;
     internal string State { get; private set; } = "Off (not installed)";
     internal string GroupedState
     {
@@ -27,7 +30,14 @@ internal sealed unsafe class PeriodicObserver : IDisposable
             lock (gate) return $"Grouped DoT authority: {(GroupedEnabled ? "on" : "off")}; dropped observations: {window.Dropped}; groups settled: {settled}; events emitted: {emitted}";
         }
     }
-    private long settled, emitted;
+    internal string GroupedHotState
+    {
+        get
+        {
+            lock (gate) return $"Grouped HoT authority: {(GroupedHotEnabled ? "on" : "off")}; dropped observations: {hotWindow.Dropped}; groups settled: {hotSettled}; events emitted: {hotEmitted}";
+        }
+    }
+    private long settled, emitted, hotSettled, hotEmitted;
 
     internal PeriodicObserver(Plugin plugin)
     {
@@ -70,6 +80,21 @@ internal sealed unsafe class PeriodicObserver : IDisposable
         ReleaseIdleHook();
     }
 
+    internal void SetGroupedHot(bool enabled)
+    {
+        if (enabled == GroupedHotEnabled) return;
+        if (enabled && !EnsureHook()) return;
+        lock (gate)
+        {
+            if (recording) Buffer.MarkIncomplete();
+            hotWindow.Clear();
+            plugin.EventBuilder.ClearGroupedHotCalibration();
+            groupedHotEnabled = enabled;
+            hotSettled = hotEmitted = 0;
+        }
+        ReleaseIdleHook();
+    }
+
     internal void Start()
     {
         if (recording || !EnsureHook()) return;
@@ -78,7 +103,7 @@ internal sealed unsafe class PeriodicObserver : IDisposable
             Buffer.Start();
             recording = true;
             Record(new PeriodicObservation { Stage = ObservationStage.Start, AtMs = Environment.TickCount64,
-                Source = Plugin.ObjectTable.LocalPlayer?.EntityId ?? 0, GroupedEnabled = GroupedEnabled });
+                Source = Plugin.ObjectTable.LocalPlayer?.EntityId ?? 0, GroupedEnabled = GroupedEnabled, GroupedHotEnabled = GroupedHotEnabled });
             State = "Observing ProcessHotDot";
         }
     }
@@ -99,7 +124,7 @@ internal sealed unsafe class PeriodicObserver : IDisposable
     {
         try
         {
-            if ((GroupedEnabled || Buffer.Active) && target != null && value > 0)
+            if ((GroupedEnabled || GroupedHotEnabled || Buffer.Active) && target != null && value > 0)
             {
                 lock (gate)
                 {
@@ -109,7 +134,7 @@ internal sealed unsafe class PeriodicObserver : IDisposable
                     var local = Plugin.ObjectTable.LocalPlayer?.EntityId ?? 0;
                     // Mode 3 carries repeating and one-shot delayed damage. Keep raw
                     // observations of both, but leave confirmed delayed impacts to
-                    // the named screen-damage path. Healing stays legacy.
+                    // the named screen-damage path. HoTs use a separate opt-in window.
                     if (GroupedEnabled && tickMode == 3 && local != 0 && id != local
                         && !PeriodicEvidence.IsDelayedDamage(statusId))
                     {
@@ -120,17 +145,29 @@ internal sealed unsafe class PeriodicObserver : IDisposable
                             groupId = window.Id;
                         else Buffer.MarkIncomplete();
                     }
+                    uint? missingHp = null;
+                    if (GroupedHotEnabled && tickMode == 4 && local != 0)
+                    {
+                        plugin.Names.ObservePeriodic(statusId, true);
+                        var source = PeriodicOwnership.NormalizeSource(sourceEntityId);
+                        if (Plugin.ObjectTable.SearchByEntityId(id) is Dalamud.Game.ClientState.Objects.Types.IBattleChara actor && actor.MaxHp > 0)
+                            missingHp = actor.MaxHp > actor.CurrentHp ? actor.MaxHp - actor.CurrentHp : 0u;
+                        if (hotWindow.Add(id, at, new GroupedPeriodicTick(source, statusId, value,
+                            EventBuilder.SourceOwner(source)), () => plugin.EventBuilder.SnapshotHots(id), missingHp))
+                            groupId = hotWindow.Id;
+                        else Buffer.MarkIncomplete();
+                    }
                     if (Buffer.Active)
                         Record(new PeriodicObservation { Stage = ObservationStage.Native, AtMs = at,
                             Target = id, Status = statusId, Mode = tickMode, Amount = value,
                             Source = sourceEntityId, DamageType = damageType, GroupedEnabled = GroupedEnabled,
-                            WindowId = groupId });
+                            WindowId = groupId, GroupedHotEnabled = GroupedHotEnabled, MissingHp = missingHp });
                 }
             }
         }
         catch (Exception ex)
         {
-            lock (gate) window.Invalidate();
+            lock (gate) { window.Invalidate(); hotWindow.Invalidate(); }
             Buffer.MarkIncomplete();
             Plugin.Log.Error(ex, "Periodic observer failed.");
         }
@@ -142,12 +179,13 @@ internal sealed unsafe class PeriodicObserver : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
-        if (!GroupedEnabled) return;
+        if (!GroupedEnabled && !GroupedHotEnabled) return;
         lock (gate)
         {
-            if (!GroupedEnabled) return;
+            if (!GroupedEnabled && !GroupedHotEnabled) return;
             try
             {
+                if (GroupedEnabled)
                 foreach (var group in window.Drain())
                 {
                     settled++;
@@ -184,12 +222,64 @@ internal sealed unsafe class PeriodicObserver : IDisposable
                 Buffer.MarkIncomplete();
                 Plugin.Log.Error(ex, "Grouped DoT update failed.");
             }
+            if (GroupedHotEnabled) DrainHots();
+        }
+    }
+
+    private void DrainHots()
+    {
+        try
+        {
+            var local = Plugin.ObjectTable.LocalPlayer?.EntityId ?? 0;
+            foreach (var group in hotWindow.Drain(healing: true))
+            {
+                hotSettled++;
+                var onLocal = local != 0 && group.Target == local;
+                var overheals = GroupedHotAttribution.Overheals(group.Allocations, group.MissingHp);
+                long output = 0, overOutput = 0;
+                for (var i = 0; i < group.Allocations.Length; i++)
+                {
+                    var allocation = group.Allocations[i];
+                    plugin.EventBuilder.LearnGroupedHot(group.Target, allocation, group.Ticks, group.Recovered);
+                    if (!GroupedHotAttribution.Visible(allocation, onLocal)) continue;
+                    var remaining = allocation.Amount;
+                    var remainingOver = overheals[i];
+                    while (remaining > 0)
+                    {
+                        var part = Math.Min(remaining, (long)uint.MaxValue);
+                        var over = Math.Min(part, remainingOver);
+                        var combat = plugin.EventBuilder.BuildGroupedHot(group.Target, allocation with { Amount = part },
+                            (uint)over, onLocal, !group.MissingHp.HasValue, group.Recovered);
+                        if (combat != null)
+                        {
+                            plugin.Overlay.Enqueue(combat);
+                            hotEmitted++;
+                            output += combat.Amount;
+                            overOutput += combat.Overheal;
+                        }
+                        remaining -= part;
+                        remainingOver -= over;
+                    }
+                }
+                if (Buffer.Active)
+                    Record(new PeriodicObservation { Stage = ObservationStage.Group, AtMs = Environment.TickCount64,
+                        Target = group.Target, Mode = 4, WindowId = group.WindowId, GroupedEnabled = GroupedEnabled,
+                        GroupedHotEnabled = true, GroupedTicks = group.Ticks, Effects = group.Effects,
+                        Allocations = group.Allocations, Recovered = group.Recovered, MissingHp = group.MissingHp,
+                        GroupedOutput = output, GroupedOverhealOutput = overOutput });
+            }
+        }
+        catch (Exception ex)
+        {
+            hotWindow.Invalidate();
+            Buffer.MarkIncomplete();
+            Plugin.Log.Error(ex, "Grouped HoT update failed.");
         }
     }
 
     private void ReleaseIdleHook()
     {
-        if (recording || GroupedEnabled) return;
+        if (recording || GroupedEnabled || GroupedHotEnabled) return;
         try { if (hook?.IsEnabled == true) hook.Disable(); }
         catch (Exception ex) { Plugin.Log.Error(ex, "Periodic observer disable failed."); State = "Observer disable failed"; }
     }
@@ -201,7 +291,7 @@ internal sealed unsafe class PeriodicObserver : IDisposable
             if (recording)
             {
                 Record(new PeriodicObservation { Stage = ObservationStage.End, AtMs = Environment.TickCount64,
-                    GroupedEnabled = GroupedEnabled });
+                    GroupedEnabled = GroupedEnabled, GroupedHotEnabled = GroupedHotEnabled });
                 Buffer.Stop();
                 recording = false;
                 State = "Stopped";
@@ -215,16 +305,18 @@ internal sealed unsafe class PeriodicObserver : IDisposable
         lock (gate)
         {
             if (Buffer.Active) Buffer.MarkIncomplete();
-            if (!keepAuthority) groupedEnabled = false;
+            if (!keepAuthority) { groupedEnabled = false; groupedHotEnabled = false; }
             window.Clear();
-            settled = emitted = 0;
+            hotWindow.Clear();
+            settled = emitted = hotSettled = hotEmitted = 0;
             plugin.EventBuilder.ClearGroupedCalibration();
+            plugin.EventBuilder.ClearGroupedHotCalibration();
             // End the capture under the same lock as collection. A zone change
             // clears evidence, not the selected native output authority.
             if (recording)
             {
                 Record(new PeriodicObservation { Stage = ObservationStage.End, AtMs = Environment.TickCount64,
-                    GroupedEnabled = GroupedEnabled });
+                    GroupedEnabled = GroupedEnabled, GroupedHotEnabled = GroupedHotEnabled });
                 Buffer.Stop();
                 recording = false;
                 State = "Stopped at lifecycle boundary";

@@ -23,6 +23,7 @@ internal sealed unsafe class EventBuilder
     private readonly TickMemory ticks;
     private readonly PeriodicCalibration calibration = new();
     private readonly PeriodicCalibration groupedCalibration = new();
+    private readonly PeriodicCalibration groupedHotCalibration = new();
      /// <summary>Optional debug output, set by the plugin so ticks that are dropped can be explained in the log.</summary>
     public System.Action<string>? Trace { get; set; }
 
@@ -39,6 +40,7 @@ internal sealed unsafe class EventBuilder
         Casts.Clear();
         calibration.Clear();
         groupedCalibration.Clear();
+        groupedHotCalibration.Clear();
     }
 
     public EventBuilder(Names names, StatusMemory statuses, HealMemory heals, HpTracker hp, TickMemory ticks)
@@ -60,7 +62,7 @@ internal sealed unsafe class EventBuilder
         int value3,
         BattleChara* source,
         BattleChara* target,
-        bool groupedDots = false)
+        bool groupedDots = false, bool groupedHots = false)
     {
         var sourceRelation = Actors.RelationOf(source);
         var targetRelation = Actors.RelationOf(target);
@@ -91,7 +93,7 @@ internal sealed unsafe class EventBuilder
 
             case FlyTextKind.Healing:
             case FlyTextKind.HealingCrit:
-                return Heal(kind, actionKind, actionId, value1, source, target, fromPlayer, onPlayer);
+                return Heal(kind, actionKind, actionId, value1, source, target, fromPlayer, onPlayer, groupedHots);
 
             case FlyTextKind.MpRegen:
             case FlyTextKind.NamedMp3:
@@ -337,7 +339,7 @@ internal sealed unsafe class EventBuilder
         return icon != 0 ? icon : names.StatusIcon(statusId);
     }
 
-    private CombatEvent? Heal(FlyTextKind kind, ActionType actionKind, uint actionId, int amount, BattleChara* source, BattleChara* target, bool fromPlayer, bool onPlayer)
+    private CombatEvent? Heal(FlyTextKind kind, ActionType actionKind, uint actionId, int amount, BattleChara* source, BattleChara* target, bool fromPlayer, bool onPlayer, bool groupedHots)
     {
         if (amount <= 0)
         {
@@ -360,6 +362,13 @@ internal sealed unsafe class EventBuilder
         if (!hasAction && ticks.HasMatch(TickKind.Hot, targetId, healed) && heals.HasMatch(EntityId(source), targetId, healed))
         {
             if (Tracing) Trace!($"Ambiguous unnamed heal {healed} on {Name(target)}: both direct and periodic candidates; attribution withheld");
+            // The native HoT path accounts for the periodic candidate. Do not
+            // also emit the legacy ambiguous generic incoming line.
+            if (groupedHots && LocalPlayerId() != 0)
+            {
+                ticks.TryTake(TickKind.Hot, targetId, healed, out _);
+                return null;
+            }
             return onPlayer ? new CombatEvent
             {
                 Category = EventCategory.IncomingHeal,
@@ -382,7 +391,7 @@ internal sealed unsafe class EventBuilder
 
         if (!hasAction)
         {
-            return HealTick(crit, healed, target, onPlayer);
+            return HealTick(crit, healed, target, onPlayer, groupedHots);
         }
 
         var modifier = overheal > 0 ? Modifier.Overheal : crit ? Modifier.Crit : (Modifier?)null;
@@ -436,13 +445,15 @@ internal sealed unsafe class EventBuilder
     /// A heal-over-time tick: the flying text has no action, only a number. It is named after a status that really
     /// is on the target. A tick that lands on someone already at full HP healed nothing, so it counts as full overheal.
     /// </summary>
-    private CombatEvent? HealTick(bool crit, uint amount, BattleChara* target, bool onPlayer)
+    private CombatEvent? HealTick(bool crit, uint amount, BattleChara* target, bool onPlayer, bool groupedHots)
     {
         var targetId = EntityId(target);
         var wasFull = hp.WasFull(targetId);
 
         // Who caused this tick, from the server's tick message, when one was seen (0 when not).
         var known = ticks.TryTake(TickKind.Hot, targetId, amount, out var tickSource, out var namedStatus, out var tickShare, out var missingHp, out var namedOwner, out var sourceOwner);
+        // Consume legacy correlations, but never emit a second periodic heal.
+        if (groupedHots && LocalPlayerId() != 0) return null;
         var overheal = missingHp.HasValue ? (amount > missingHp.Value ? amount - missingHp.Value : 0u) : wasFull ? amount : 0u;
         var modifier = overheal == amount ? Modifier.Overheal : crit ? Modifier.Crit : (Modifier?)null;
         if (known && namedStatus != 0 && tickSource != 0 && !crit && overheal == 0)
@@ -715,7 +726,53 @@ internal sealed unsafe class EventBuilder
         return effects.ToArray();
     }
 
+    internal PeriodicEffectSnapshot[]? SnapshotHots(uint targetId)
+    {
+        if (Plugin.ObjectTable.SearchByEntityId(targetId) is not IBattleChara target) return null;
+        var effects = new System.Collections.Generic.List<PeriodicEffectSnapshot>();
+        foreach (var status in target.StatusList)
+        {
+            if (status.StatusId == 0 || !names.IsPeriodic(status.StatusId, true)) continue;
+            var source = PeriodicOwnership.NormalizeSource(status.SourceId);
+            effects.Add(new PeriodicEffectSnapshot(source, status.StatusId, SourceOwner(source),
+                groupedHotCalibration.GroupedWeight(source, targetId, status.StatusId)));
+        }
+        return effects.ToArray();
+    }
+
     internal void ClearGroupedCalibration() => groupedCalibration.Clear();
+    internal void ClearGroupedHotCalibration() => groupedHotCalibration.Clear();
+
+    internal void LearnGroupedHot(uint targetId, PeriodicAllocation allocation,
+        System.Collections.Generic.IReadOnlyList<GroupedPeriodicTick> ticks, bool recovered)
+        => groupedHotCalibration.LearnGrouped(targetId, allocation, ticks, recovered);
+
+    internal CombatEvent? BuildGroupedHot(uint targetId, PeriodicAllocation allocation, uint overheal,
+        bool onLocalPlayer, bool estimatedHp, bool recovered)
+    {
+        if (!GroupedHotAttribution.Visible(allocation, onLocalPlayer)
+            || allocation.Amount <= 0 || allocation.Amount > uint.MaxValue || overheal > allocation.Amount)
+            return null;
+        var status = allocation.Status;
+        var estimated = recovered || estimatedHp || allocation.Evidence is (PeriodicAllocationEvidence.StatusEstimate
+            or PeriodicAllocationEvidence.AggregateEstimate or PeriodicAllocationEvidence.Unresolved);
+        var remembered = onLocalPlayer ? statuses.ActiveOnPlayer(targetId, allocation.Source)
+            : statuses.ActiveHot(targetId, allocation.Source);
+        var action = status != 0 && remembered.Status == status && allocation.Source != 0 ? remembered.Action : 0u;
+        var name = status == 0 ? names.Regen : names.StatusName(status);
+        var target = Plugin.ObjectTable.SearchByEntityId(targetId) as IBattleChara;
+        return new CombatEvent
+        {
+            Category = onLocalPlayer ? EventCategory.IncomingHeal : EventCategory.OutgoingHeal,
+            Label = (estimated ? "~ " : "") + name, Name = name, LabelIsSkill = status != 0,
+            Amount = (uint)allocation.Amount, Overheal = overheal,
+            SourceId = estimated ? 0u : allocation.Source, TargetId = targetId,
+            ActionId = action, IconId = TickIcon(action, status), IsTick = true,
+            Actor = onLocalPlayer ? string.Empty : target?.Name.TextValue ?? string.Empty,
+            ActorRole = !onLocalPlayer && target != null ? Actors.RoleOf((BattleChara*)target.Address) : Role.None,
+            Modifier = overheal == allocation.Amount ? Modifier.Overheal : null,
+        };
+    }
 
     internal void LearnGroupedDot(uint targetId, PeriodicAllocation allocation,
         System.Collections.Generic.IReadOnlyList<GroupedPeriodicTick> groupTicks, bool recovered)
