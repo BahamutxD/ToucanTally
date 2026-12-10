@@ -1,7 +1,7 @@
 # ToucanTally development roadmap
 
-Last reconciled: 2026-12-10. Published code checkpoint: `b036bce`, catalogue `bbd03fd`. Development version: 1.4.1.40 (Wildfire delayed-damage classification; pending build).
-Published version: 1.4.1.39 (catalogue `bbd03fd`; live v2 notification captures received).
+Last reconciled: 2026-12-10. Published code checkpoint: `67727bc`, catalogue `a8e0fa8`.
+Published version: 1.4.1.40 (Wildfire delayed-damage classification; live validation received).
 
 ## Goals and working rules
 
@@ -9,7 +9,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 
 ## Progress
 
-47 of 55 objectives implemented (85.5%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
+47 of 56 objectives implemented (83.9%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
 
 | ID | Objective | State |
 |---|---|---|
@@ -48,7 +48,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | S04 | Delayed periodic attribution | Implemented: preserve known source ownership at packet time |
 | S05 | Missing caster recovery in combat text | Implemented: unique named action impact recovery |
 | S06 | Special summons | Partial: zone-scoped ownership implemented; live Astrologian capture shows four Stellar Explosion damage events from non-local sources and associated heals, with routing conservation; basic Embrace and Whispering Dawn, Seraph/Consolation and fairy transitions, Summoner rotating summons, Automaton Queen and Living Shadow pass observed ownership/routing checks; independent source completeness and post-despawn edge cases remain pending |
-| S07 | Indirect damage | Partial: recover self-sourced named damage from unique packet candidates; Wildfire cross-path duplicate and false periodic candidate confirmed; targeted fix in 1.4.1.40 pending live retest; other indirect cases need captures |
+| S07 | Indirect damage | Partial: recover self-sourced named damage from unique packet candidates; Wildfire cross-path duplicate and false periodic candidate confirmed; targeted fix in 1.4.1.40 passes observed isolated grouped/legacy and mixed-party tests; other indirect cases need captures |
 | S08 | Duplicate prevention validation | Partial: packet-local killing notification safeguard; no identical records in 818-record Astrologian capture, and all 196 damage records matched one-for-one across stages; native-source completeness and other duplicate cases pending |
 | M01 | Correct damage impact counts | Implemented |
 | M02 | Separate incoming/outgoing heals | Implemented |
@@ -68,6 +68,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | T09 | ACT/IINACT comparison | Partial: normalized TSV comparison implemented; offline follow-up includes evidence-supported self-heals and reports unresolved incoming records; self-heal normalization regression passed in 1.4.1.30; synchronized reference data pending |
 | T10 | Stress testing | Partial: synthetic suites passed; sustained live sample covers 46,727 frames over 863.56 s, 510 dequeued events, zero capacity evictions; extreme burst density and native hook/GPU costs unverified |
 | T11 | In-game validation | Partial: 818-record Astrologian capture preserves all recorded damage, effective healing and estimated shield totals through routing; ten merged lines and thirty shield attribution groups checked; one expected-heal count discrepancy needs packet evidence; full scenario coverage pending |
+| U01 | Player and pet auto-attack icons | Pending: select suitable existing game icons and validate presentation |
 
 ## Recent checkpoints
 
@@ -117,6 +118,8 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 
 
 ## Next work and known limitations
+
+- U01: display a recognizable generic in-game icon for player auto-attacks and a distinct generic pet auto-attack icon where suitable. Inspect existing icon lookup, rendering and ownership/auto-attack classification; verify actual game icon IDs and availability before selecting them. Preserve named pet ability icons, existing icon visibility and auto-attack filters, event identity, aggregation and damage attribution. If an autonomous pet attack is not already classified as an auto-attack, investigate evidence separately rather than relabeling all pet damage. Validate player melee/ranged and genuine pet auto-attacks in game; no icon IDs selected or runtime changes yet.
 
 - A09: named positive periodic packets now teach status kind when the status row exists. English descriptions remain a fallback for statuses not observed yet; evidence is per plugin instance, not a complete status table.
 - A10: track competing friendly-target barrier observations even from foreign sources; distinguish duplicate status effects from separate action packets. Net gauge gain remains an estimate; barrier description recognition, unobserved barrier sources, packet timing and packet-wide heal classification still need in-game validation.
@@ -235,3 +238,7 @@ The planned Scholar, Summoner, Machinist and Dark Knight pet smoke tests are com
 In the 264-record isolated Machinist validation capture, the paired periodic diagnostics are complete (eight records, 165.750 s, grouped enabled). Two natural Wildfire expirations each appear once as named screen damage (action 2878) and once as native mode-3 damage (status 861), with identical source/target/amount. Network and native timestamps match; grouped emission follows by 47 ms and 15 ms respectively. Both copies route: 46,907 and 64,819 each counted twice, yielding 223,452 rather than 111,726. No other periodic damage observed in this isolated test. Previous party capture showed duplicate detonations plus six estimated Wildfire buildup ticks (9,241 total). Root cause: named mode-3 observations unconditionally teach repeating periodic classification, placing a delayed-only status in unnamed allocation snapshots; native grouped authority also emits the same detonation as the direct screen path.
 
 Use a narrow ID-based classification for the confirmed PvE delayed status 861. Do not teach it as a repeating damage effect, even if its description matches the periodic heuristic; exclude it from periodic snapshots. Retain raw network/native diagnostics and TickMemory correlation. Do not enqueue its named native message into the grouped window; suppress a matched named legacy periodic event after consuming its correlation. Keep named screen damage authoritative (including its original action ID and normal filtering). The production resolver and historical v1/v2 replay remain unchanged: historical captured duplicate allocations must still replay faithfully. Add classification/evidence fixtures and report the count of known delayed native observations without grouped window. No general amount/timing deduplication, and no other status IDs guessed. This design assumes the observed direct screen damage path is available; native-only delayed damage and other variants are unverified, and must be investigated if missing output is reported. Build and live retest pending: two natural expirations and manual detonation with grouped enabled, a legacy fallback check, mixed foreign periodic effects, genuine DoTs unchanged. No raw captures or actor IDs committed.
+
+### 1.4.1.40 Wildfire live validation
+
+Release workflow 48633153205 succeeded, including automated tests and build; version published. Isolated grouped test: three observed detonations (two natural, one manual in the supplied test sequence), 174,305 damage conserved, no duplicate, missing observed or estimated Wildfire events; all named native status-861 observations excluded from grouped windows. Legacy test: one natural detonation, 61,118 damage conserved, no duplicate or periodic output. Mixed-party grouped test: 2,676 periodic records spanning 504.406 s and 999 combat records. Three local manual detonations (650, 895, 1,179; total 2,724) each match a single built and routed action 2878, not a tick or estimated label. Six foreign status-861 detonations (9,295 total) produced no local Wildfire damage. All nine named network/native delayed observations match; no grouped window for any. Status 861 is absent from all 197 grouped snapshots and allocations, including seven groups on local Wildfire targets during its active interval. All groups conserve 115,819 input/allocated damage, no local grouped output and no eligible legacy screen ticks built. The 206 mode-3 and 927 mode-4 network/native observations match by source, target, status and amount; two mode-4 pairs differ by 15/16 ms. Fourteen native mode-11 records remain unclassified. Outgoing built/routed damage totals match (184,643, 395 underlying impacts; 331 routed events after aggregation), including per-source/action/execution totals. These tests validate observed PvE Wildfire behavior, not independent parser parity, foreign per-status accuracy, native-only delayed variants or actual rendering. No owned repeating DoT was exercised in this Machinist party capture; preserve earlier separate Scholar/Thunder evidence and retest genuine owned repeating DoTs as needed. S07/S08/T11 remain partial overall. No raw captures or actor IDs committed. No runtime or version change.
