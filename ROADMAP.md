@@ -1,8 +1,7 @@
 # ToucanTally development roadmap
 
-Last reconciled: 2026-12-11. Published code checkpoint: `4c6694d`, catalogue `3eb3d89`.
-Published version: 1.4.1.44 (optional direct AoE healing consolidation; installed, direct AoE live confirmation pending).
-Development version: 1.4.1.45 (owned standalone shield and grouped HoT wave display consolidation; build/live validation pending).
+Last reconciled: 2026-12-11. Published code checkpoint: `ef009aa`, catalogue `2252f6c`.
+Published version: 1.4.1.45 (AoE support consolidation; build passed and maintainer confirms grouping works).
 
 ## Goals and working rules
 
@@ -70,7 +69,7 @@ Scope decision (maintainer, 2026-12-11): retire A12 and T09 as mandatory objecti
 | T10 | Stress testing | Partial: synthetic suites passed; sustained live sample covers 46,727 frames over 863.56 s, 510 dequeued events, zero capacity evictions; extreme burst density and native hook/GPU costs unverified |
 | T11 | In-game validation | Partial: 818-record Astrologian capture preserves all recorded damage, effective healing and estimated shield totals through routing; ten merged lines and thirty shield attribution groups checked; one expected-heal count discrepancy needs packet evidence; full scenario coverage pending |
 | U01 | Player and pet auto-attack icons | Implemented: build passed; maintainer confirms player and actual pet auto-attack icons work in game |
-| U02 | Consolidated AoE healing and shields including self | Partial: direct cast, standalone shield and owned grouped HoT display paths implemented; .45 build/live validation pending |
+| U02 | Consolidated AoE healing and shields including self | Partial: .45 build passed and maintainer confirms grouping after reported standalone shield issue; direct cast and HoT-specific coverage not separately confirmed |
 
 ## Recent checkpoints
 
@@ -298,3 +297,7 @@ Maintainer screenshot on .44 showed six separate outgoing shield gains (1,232 / 
 Add separate MergeShields setting (default true), retain existing MergeHeals and opt-in IncludeSelfInAoeHeals setting (renamed in UI to include shields). A dedicated bounded display batcher runs only on already-filtered, unpaired owned shield gains and named grouped HoTs. Ownership and source/status metadata are carried explicitly from ShieldAttribution and grouped allocation; estimated HoT public SourceId stays zero. No raw healing/shield attribution, HP budget, pairing, direct cast counts, DoT or legacy HoT changes. Known owned standalone shield gains group by source/action/execution/pure-shield kind; fixed 1.8s collection window without fabricated impact count (gauge gain may never occur for some recipients). Grouped owned named HoTs use actual allocation source/status and 1s first-recipient window; no cross-cast ID invented, estimate marker retained if any member inferred. Same recipient repeated or time boundary flushes before next wave, distinct sources/statuses/executions stay separate. Self participation requires include-self and both relevant categories enabled; otherwise preserve directions. Foreign/unknown and generic ticks stay on prior routing path. A single visible recipient retains its original category, mixed visible party totals route outgoing. Capacity 256 batches, 128 recipients per batch, flush rather than drop on capacity/overflow. Both windows are presentation heuristics, not exact server tick synchronization; longer staggered arrivals may split, and different same-source/status applications cannot be independently identified. Added regression tests; not compiled/executed here. No raw captures retained. Progress 48/55 until U02 validated.
 
 Build attempt 48676528984: standalone regression suite passed, including new shield/HoT display aggregation scenarios, and synthetic stress and benchmarks completed. Plugin compilation stopped with one CS0103 error at EventBuilder.cs:777 (Environment namespace not imported), zero warnings. Qualify System.Environment.TickCount64; no behavior change. Version .45 remains unpublished; fresh build of corrected main required. No live validation claimed.
+
+### 1.4.1.45 live grouping confirmation
+
+Corrected build workflow 48676867921 completed successfully at ef009aa; release v1.4.1.45 and catalogue 2252f6c verified. Maintainer reports the previously unmerged support entries now group. This confirms the reported symptom improved, not exhaustive coverage of every direct heal, HoT, shield, opt-out, filter or exact recipient total; no new paired capture or screenshot was supplied. Keep U02 partial (48/55) until distinct paths are verified in normal use. Next targeted issue: Chain Stratagem outgoing debuff notification; use existing v2 validation recording with own-cast and notification settings enabled, capture one controlled application and expiry, inspect whether the expected cast/status was built and routed before deciding on a fix. Nascent Flash icon and remaining visible triggered-heal checks can follow. External-parser parity remains optional per maintainer decision. No runtime edits or version bump at this checkpoint.
