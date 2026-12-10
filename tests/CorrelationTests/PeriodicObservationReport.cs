@@ -30,6 +30,8 @@ internal static class PeriodicObservationReport
         Console.WriteLine($"Screen near misses: {dots.Count(x => x.Stage == ObservationStage.Screen && !x.Eligible)}; native modes other than 3/4: {items.Count(x => x.Stage == ObservationStage.Native && x.Mode != 3 && x.Mode != 4)}");
         var eligible = dots.Where(x => x.Stage == ObservationStage.Screen && x.Eligible).ToArray();
         Console.WriteLine($"Experimental setting on/off/unrecorded at eligible callbacks: {eligible.Count(x => x.CrowdedEstimateEnabled == true)}/{eligible.Count(x => x.CrowdedEstimateEnabled == false)}/{eligible.Count(x => !x.CrowdedEstimateEnabled.HasValue)}");
+        var delayed = dots.Where(x => x.Stage == ObservationStage.Native && PeriodicEvidence.IsDelayedDamage(x.Status)).ToArray();
+        Console.WriteLine($"Known delayed-damage native observations: {delayed.Length}; without grouped window: {delayed.Count(x => !x.WindowId.HasValue)} (includes legacy mode).");
         var groups = items.Where(x => x.Stage == ObservationStage.Group).ToArray();
         long raw = 0, allocated = 0, owned = 0, output = 0;
         foreach (var group in groups)

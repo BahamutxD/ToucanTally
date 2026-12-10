@@ -107,8 +107,11 @@ internal sealed unsafe class PeriodicObserver : IDisposable
                     var id = target->EntityId;
                     long? groupId = null;
                     var local = Plugin.ObjectTable.LocalPlayer?.EntityId ?? 0;
-                    // Mode 3 is the confirmed damage category. Healing and other modes stay legacy.
-                    if (GroupedEnabled && tickMode == 3 && local != 0 && id != local)
+                    // Mode 3 carries repeating and one-shot delayed damage. Keep raw
+                    // observations of both, but leave confirmed delayed impacts to
+                    // the named screen-damage path. Healing stays legacy.
+                    if (GroupedEnabled && tickMode == 3 && local != 0 && id != local
+                        && !PeriodicEvidence.IsDelayedDamage(statusId))
                     {
                         plugin.Names.ObservePeriodic(statusId, false);
                         var source = PeriodicOwnership.NormalizeSource(sourceEntityId);

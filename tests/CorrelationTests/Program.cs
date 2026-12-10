@@ -682,6 +682,18 @@ Check(!periodicEvidence.IsObserved(43, false), "Other statuses do not inherit ev
 var independentEvidence = new PeriodicEvidence();
 Check(!independentEvidence.IsObserved(42, false), "Evidence is scoped to the current plugin instance");
 
+// Isolated simultaneous screen/native capture: status 861 carries a single
+// Wildfire explosion, not a DoT. A named packet must not turn it into a
+// repeating snapshot candidate. The same predicate gates native collection
+// and matched legacy ticks; zero/unknown and ordinary statuses stay eligible.
+Check(PeriodicEvidence.IsDelayedDamage(861), "Wildfire delayed damage classification");
+Check(!PeriodicEvidence.IsDelayedDamage(0) && !PeriodicEvidence.IsDelayedDamage(1895)
+    && !PeriodicEvidence.IsDelayedDamage(3872), "Unnamed, Biolysis and Thunder inputs remain eligible");
+periodicEvidence.Observe(861, false);
+Check(!periodicEvidence.IsObserved(861, false), "Wildfire cannot train periodic damage evidence");
+periodicEvidence.Observe(1895, false);
+Check(periodicEvidence.IsObserved(1895, false), "Genuine named periodic evidence remains supported");
+
 Check(PeriodicOwnership.Classify(0, 0) == PeriodicOwner.NotYours, "Status not on the target is not yours");
 Check(PeriodicOwnership.Classify(0, 2) == PeriodicOwner.NotYours, "Foreign-only status is not yours");
 Check(PeriodicOwnership.Classify(1, 0) == PeriodicOwner.Yours, "Own-only status is yours");

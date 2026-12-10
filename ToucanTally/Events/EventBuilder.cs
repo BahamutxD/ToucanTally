@@ -164,6 +164,9 @@ internal sealed unsafe class EventBuilder
             // The grouped native path owns outgoing periodic output. Consume the old
             // correlation, but never emit a second event or train the same sample twice.
             if (GroupedDotWindow.SuppressLegacy(groupedDots, dotTick, onPlayer)) return null;
+            // Consume matched delayed damage evidence without emitting a duplicate.
+            // Unnamed shares also exclude these statuses via Names.IsPeriodic.
+            if (foundSource && PeriodicEvidence.IsDelayedDamage(namedStatus)) return null;
             if (foundSource && namedStatus != 0 && tickSource != 0 && modifier == null)
                 calibration.Observe(false, tickSource, enemyId, namedStatus, (uint)amount);
             var estimated = false;

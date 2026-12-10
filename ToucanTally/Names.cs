@@ -171,11 +171,11 @@ internal sealed class Names
 
     private readonly Events.PeriodicEvidence periodicEvidence = new();
 
-    // A named tick is direct evidence of its kind, even when the description never mentions periodic effects.
+    // A named tick is evidence of its kind, except for known one-shot delayed damage.
     // Validate the row first; unknown network values and combined ticks are not status evidence.
     public void ObservePeriodic(uint id, bool healing)
     {
-        if (id == 0 || periodicEvidence.IsObserved(id, healing)) return;
+        if (id == 0 || (!healing && Events.PeriodicEvidence.IsDelayedDamage(id)) || periodicEvidence.IsObserved(id, healing)) return;
         if (statuses?.GetRowOrDefault(id) is not null || periodicStatuses?.GetRowOrDefault(id) is not null)
             periodicEvidence.Observe(id, healing);
     }
@@ -183,6 +183,7 @@ internal sealed class Names
     private readonly Dictionary<(uint, bool), bool> periodicKinds = new();
     public bool IsPeriodic(uint id, bool healing)
     {
+        if (!healing && Events.PeriodicEvidence.IsDelayedDamage(id)) return false;
         if (periodicEvidence.IsObserved(id, healing)) return true;
         if (periodicKinds.TryGetValue((id, healing), out var cached)) return cached;
         var description = periodicStatuses?.GetRowOrDefault(id)?.Description.ExtractText() ?? string.Empty;
