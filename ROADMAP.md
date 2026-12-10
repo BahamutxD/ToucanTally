@@ -68,7 +68,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | T09 | ACT/IINACT comparison | Partial: normalized TSV comparison implemented; offline follow-up includes evidence-supported self-heals and reports unresolved incoming records; self-heal normalization regression passed in 1.4.1.30; synchronized reference data pending |
 | T10 | Stress testing | Partial: synthetic suites passed; sustained live sample covers 46,727 frames over 863.56 s, 510 dequeued events, zero capacity evictions; extreme burst density and native hook/GPU costs unverified |
 | T11 | In-game validation | Partial: 818-record Astrologian capture preserves all recorded damage, effective healing and estimated shield totals through routing; ten merged lines and thirty shield attribution groups checked; one expected-heal count discrepancy needs packet evidence; full scenario coverage pending |
-| U01 | Player and pet auto-attack icons | Pending: select suitable existing game icons and validate presentation |
+| U01 | Player and pet auto-attack icons | Pending: selected game icons 61510 (player) and 61534 (pet); implementation and live validation pending |
 
 ## Recent checkpoints
 
@@ -119,7 +119,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 
 ## Next work and known limitations
 
-- U01: display a recognizable generic in-game icon for player auto-attacks and a distinct generic pet auto-attack icon where suitable. Inspect existing icon lookup, rendering and ownership/auto-attack classification; verify actual game icon IDs and availability before selecting them. Preserve named pet ability icons, existing icon visibility and auto-attack filters, event identity, aggregation and damage attribution. If an autonomous pet attack is not already classified as an auto-attack, investigate evidence separately rather than relabeling all pet damage. Validate player melee/ranged and genuine pet auto-attacks in game; no icon IDs selected or runtime changes yet.
+- U01: use maintainer-selected In Duty icon 61510 for player auto-attacks and Using a Chocobo Porter icon 61534 for pet auto-attacks. Icon IDs verified against https://github.com/xivapi/ffxiv-datamining/blob/master/csv/en/OnlineStatus.csv (rows 43 and 16 respectively). Inspect existing icon lookup, rendering and ownership/auto-attack classification; verify installed texture availability and small-size appearance. Preserve named pet ability icons, existing icon visibility and auto-attack filters, event identity, aggregation and damage attribution. If an autonomous pet attack is not already classified as an auto-attack, investigate evidence separately rather than relabeling all pet damage. Validate player melee/ranged and genuine pet auto-attacks in game; no runtime changes yet.
 
 - A09: named positive periodic packets now teach status kind when the status row exists. English descriptions remain a fallback for statuses not observed yet; evidence is per plugin instance, not a complete status table.
 - A10: track competing friendly-target barrier observations even from foreign sources; distinguish duplicate status effects from separate action packets. Net gauge gain remains an estimate; barrier description recognition, unobserved barrier sources, packet timing and packet-wide heal classification still need in-game validation.
