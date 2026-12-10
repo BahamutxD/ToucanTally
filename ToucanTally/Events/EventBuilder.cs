@@ -126,6 +126,7 @@ internal sealed unsafe class EventBuilder
         {
             Category = EventCategory.OwnCast,
             Label = names.ActionName(ActionType.Action, actionId),
+            ActionId = actionId,
             IconId = names.ActionIcon(ActionType.Action, actionId),
         };
     }

@@ -161,14 +161,23 @@ internal sealed class DebugWindow : Window
         ImGui.TextUnformatted(observer.State);
         ImGui.TextUnformatted(observer.Buffer.Describe());
         ImGui.TextDisabled("Observation itself is read-only. Start in the encounter zone; stop after a short fight.");
-        var grouped = observer.GroupedEnabled;
+        var grouped = plugin.Configuration.UseGroupedDots;
         using (ImRaii.Disabled(observer.Enabled))
         {
-            if (ImGui.Checkbox("Use new grouped DoT engine (experimental)", ref grouped))
+            if (ImGui.Checkbox("Use grouped DoT engine (experimental)", ref grouped))
+            {
+                plugin.Configuration.UseGroupedDots = grouped;
                 observer.SetGrouped(grouped);
+                plugin.SaveConfiguration();
+            }
+            if (grouped && !observer.GroupedEnabled)
+            {
+                ImGui.TextUnformatted("Grouped hook unavailable; legacy fallback active.");
+                if (ImGui.Button("Retry grouped DoT hook")) observer.SetGrouped(true);
+            }
         }
         ImGui.TextUnformatted(observer.GroupedState);
-        ImGui.TextDisabled("Switch only outside combat. Off on reload or zone change. Combined amounts remain estimates.");
+        ImGui.TextDisabled("Saved across reloads and zones. Switch only outside combat. Combined amounts remain estimates.");
     }
 
     private void DrawLogging()

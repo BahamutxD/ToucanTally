@@ -207,15 +207,27 @@ internal sealed unsafe class PeriodicObserver : IDisposable
         ReleaseIdleHook();
     }
 
-    internal void Invalidate()
+    internal void Invalidate(bool keepAuthority = false)
     {
         lock (gate)
         {
             if (Buffer.Active) Buffer.MarkIncomplete();
-            groupedEnabled = false;
+            if (!keepAuthority) groupedEnabled = false;
             window.Clear();
+            settled = emitted = 0;
+            plugin.EventBuilder.ClearGroupedCalibration();
+            // End the capture under the same lock as collection. A zone change
+            // clears evidence, not the selected native output authority.
+            if (recording)
+            {
+                Record(new PeriodicObservation { Stage = ObservationStage.End, AtMs = Environment.TickCount64,
+                    GroupedEnabled = GroupedEnabled });
+                Buffer.Stop();
+                recording = false;
+                State = "Stopped at lifecycle boundary";
+            }
         }
-        Stop();
+        ReleaseIdleHook();
     }
 
     public void Dispose()

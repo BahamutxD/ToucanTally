@@ -69,6 +69,36 @@ internal static class CaptureReport
             throw new Exception("Unsupported capture version accepted");
         }
         catch (FormatException) { }
-        Console.WriteLine("Combat capture codec and report tests passed.");
+        var old = CombatCapture.DecodeLine(line.Replace("\"Version\":2", "\"Version\":1", StringComparison.Ordinal));
+        if (old == null || old.Version != 1 || old.Amount != 100)
+            throw new Exception("Historical v1 damage/healing recordings must remain readable.");
+        var notification = new CombatEvent
+        {
+            Category = EventCategory.OwnCast, Label = "Chain Stratagem", ActionId = 99,
+        };
+        var castLine = "[CombatCapture] " + CombatCapture.Encode(notification, false, 44);
+        var cast = CombatCapture.DecodeLine(castLine);
+        if (cast == null || cast.Category != EventCategory.OwnCast || cast.ActionId != 99
+            || cast.Skill != "Chain Stratagem" || cast.Amount != 0 || cast.Displayed)
+            throw new Exception("Zero-amount cast notification round-trip failed.");
+        var castReport = Read(new[] { castLine, "[CombatCapture] " + CombatCapture.Encode(notification, true, 45) });
+        if (castReport.Count != 2 || castReport[(false, EventCategory.OwnCast, "Chain Stratagem")].Hits != 1
+            || castReport[(true, EventCategory.OwnCast, "Chain Stratagem")].Hits != 1)
+            throw new Exception("Notification report must retain built and routed stages.");
+        foreach (var category in new[] { EventCategory.BuffGain, EventCategory.BuffFade,
+            EventCategory.DebuffGain, EventCategory.DebuffFade })
+        {
+            var status = CombatCapture.DecodeLine("[CombatCapture] " + CombatCapture.Encode(
+                new CombatEvent { Category = category, Label = "+ Status", Name = "Status" }, false, 46));
+            if (status == null || status.Category != category || status.Skill != "Status")
+                throw new Exception("Status notification capture failed.");
+        }
+        try
+        {
+            CombatCapture.DecodeLine(castLine.Replace("\"Version\":2", "\"Version\":1", StringComparison.Ordinal));
+            throw new Exception("Notification cannot claim the original v1 schema.");
+        }
+        catch (FormatException) { }
+        Console.WriteLine("Combat capture codec, notifications and report tests passed.");
     }
 }

@@ -121,6 +121,8 @@ public sealed class Plugin : IDalamudPlugin
         FlyTextHook = new FlyTextHook(this);
 
         Actors.ClearOwnership();
+        // Both event paths are installed before selecting a saved authority.
+        PeriodicObserver.SetGrouped(Configuration.UseGroupedDots);
         ClientState.TerritoryChanged += OnTerritoryChanged;
         ClientState.InstanceChanged += OnTerritoryChanged;
         ClientState.Login += ClearActorCorrelations;
@@ -189,7 +191,8 @@ public sealed class Plugin : IDalamudPlugin
     // Entity IDs and pending packet correlations must not carry over to another zone or character.
     private void ClearActorCorrelations()
     {
-        PeriodicObserver.Invalidate();
+        // Clear zone-specific state, but retain the already selected authority.
+        PeriodicObserver.Invalidate(keepAuthority: true);
         var startCapture = CorrelationCaptureArmed && EventLog.Enabled;
         StopCorrelationCapture();
         Actors.ClearOwnership();

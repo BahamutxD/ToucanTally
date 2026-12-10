@@ -185,6 +185,8 @@ public class Configuration : IPluginConfiguration
     public bool ShowNamesOnHeals { get; set; }
     public bool ShowNamesOnIncomingDamage { get; set; } = true;
     public bool ShowOutgoingHots { get; set; } = true;
+    // Explicit opt-in; older configurations retain the legacy engine until selected.
+    public bool UseGroupedDots { get; set; }
     public bool HideFullOverheals { get; set; } = true;
     public bool ShowOverhealAmount { get; set; }
     public bool ShortThrottleText { get; set; }

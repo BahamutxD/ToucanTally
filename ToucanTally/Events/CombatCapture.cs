@@ -13,12 +13,17 @@ internal sealed record CapturedCombat(
 internal static class CombatCapture
 {
     public const string LogCategory = "CombatCapture";
-    public const int Version = 1;
+    public const int Version = 2;
 
-    public static bool IsSupported(EventCategory category)
+    private static bool IsOriginalCategory(EventCategory category)
         => category is EventCategory.OutgoingDamage or EventCategory.IncomingDamage
             or EventCategory.OutgoingHeal or EventCategory.IncomingHeal
             or EventCategory.OutgoingShield or EventCategory.IncomingShield;
+
+    public static bool IsSupported(EventCategory category)
+        => IsOriginalCategory(category) || category is EventCategory.OwnCast
+            or EventCategory.BuffGain or EventCategory.BuffFade
+            or EventCategory.DebuffGain or EventCategory.DebuffFade;
 
     public static string Encode(CombatEvent combat, bool displayed, long atMs)
     {
@@ -40,7 +45,8 @@ internal static class CombatCapture
         if (index < 0) return null;
         var record = JsonSerializer.Deserialize<CapturedCombat>(line.AsSpan(index + marker.Length))
             ?? throw new FormatException("Null combat capture record");
-        if (record.Version != Version || !IsSupported(record.Category) || record.Skill == null
+        if (record.Version is not (1 or Version) || !IsSupported(record.Category)
+            || (record.Version == 1 && !IsOriginalCategory(record.Category)) || record.Skill == null
             || record.Hits < 1 || record.Overheal > record.Amount)
             throw new FormatException("Unsupported or invalid combat capture record");
         return record;
