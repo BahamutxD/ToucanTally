@@ -23,6 +23,7 @@
     <Compile Include="../../ToucanTally/Events/PeriodicIconAlias.cs" Link="PeriodicIconAlias.cs" />
     <Compile Include="../../ToucanTally/Events/AutoAttackIcons.cs" Link="AutoAttackIcons.cs" />
     <Compile Include="../../ToucanTally/Events/Aggregator.cs" Link="Aggregator.cs" />
+    <Compile Include="../../ToucanTally/Events/SupportAoeBatcher.cs" Link="SupportAoeBatcher.cs" />
     <Compile Include="../../ToucanTally/Events/CombatEvent.cs" Link="CombatEvent.cs" />
     <Compile Include="../../ToucanTally/Events/CombatCapture.cs" Link="CombatCapture.cs" />
     <Compile Include="../../ToucanTally/Events/StructuredCaptureBuffer.cs" Link="StructuredCaptureBuffer.cs" />

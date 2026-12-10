@@ -558,14 +558,21 @@ private void DrawGeneral()
             changed = true;
         }
 
+        var mergeShields = configuration.MergeShields;
+        if (ImGui.Checkbox("Merge standalone shields from the same cast", ref mergeShields))
+        {
+            configuration.MergeShields = mergeShields;
+            changed = true;
+        }
         var includeSelf = configuration.IncludeSelfInAoeHeals;
-        if (ImGui.Checkbox("Include self-healing in AoE cast totals", ref includeSelf))
+        if (ImGui.Checkbox("Include self in AoE healing and shield totals", ref includeSelf))
         {
             configuration.IncludeSelfInAoeHeals = includeSelf;
             changed = true;
         }
-        ImGui.TextDisabled("Requires automatic cast merging and both healing categories. Mixed casts use the outgoing area.");
+        ImGui.TextDisabled("Direct heals require automatic cast merging. Both relevant categories must be enabled. Mixed totals use outgoing.");
 
+        ImGui.TextDisabled("Owned grouped HoTs use a 1s recipient window; standalone shields use a 1.8s cast window.");
         var healWindow = configuration.HealMergeSeconds;
         if (ImGui.SliderFloat("Heal merge window (s)", ref healWindow, 0.1f, 2.0f, "%.1f"))
         {

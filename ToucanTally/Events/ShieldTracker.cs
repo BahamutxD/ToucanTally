@@ -95,6 +95,8 @@ internal sealed class ShieldTracker : IDisposable
                     ActionId = p.Attribution.Action,
                     ExecutionId = p.Attribution.ExecutionId,
                     PureShield = !p.Attribution.HasHeal,
+                    SupportMergeSource = p.Attribution.Owned ? p.Attribution.Source : 0u,
+                    SupportObservedAt = now,
                     Actor = id == local ? string.Empty : target.Name.TextValue,
                 });
             }

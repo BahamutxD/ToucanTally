@@ -579,6 +579,8 @@ aggregator.Add(CombinedHeal(707, true, 100, combined: 0), 0, output, true, combi
 Check(output.Count == 1 && output[0].Category == EventCategory.IncomingHeal, "Unproven mixed execution not consolidated");
 output.Clear(); aggregator.Clear();
 
+SupportAoeScenarios.Test();
+
 // Ownership cache capacity and timestamp boundaries.
 var ownershipCapacity = new OwnershipMemory();
 for (uint entity = 1; entity <= 256; entity++) ownershipCapacity.Remember(entity, 10, 100);

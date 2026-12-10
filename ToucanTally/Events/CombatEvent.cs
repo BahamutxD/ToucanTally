@@ -39,6 +39,11 @@ internal sealed class CombatEvent
     public int ExpectedHits { get; init; }
     // Positive only for a matched owned heal execution with self and other recipients.
     public int CombinedHealHits { get; init; }
+    // Presentation-only identity from an already-attributed owned shield or named grouped HoT.
+    // An estimated HoT keeps its public SourceId=0; this is not new packet source evidence.
+    internal uint SupportMergeSource { get; init; }
+    internal uint SupportMergeStatus { get; init; }
+    internal long SupportObservedAt { get; init; }
     public uint Amount { get; init; }
     public uint ShieldAmount { get; set; }
     public bool PureShield { get; init; }

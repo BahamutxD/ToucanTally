@@ -7,6 +7,7 @@ internal struct ShieldAttribution
     public readonly uint Action;
     public readonly long ExecutionId;
     private readonly bool own;
+    internal bool Owned => own && !Ambiguous;
     public bool HasHeal { get; private set; }
     public bool Ambiguous { get; private set; }
 

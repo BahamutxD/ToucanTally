@@ -33,6 +33,7 @@ internal sealed class Overlay : IDisposable
     private readonly Dictionary<Guid, ScrollAreaRuntime> runtimes = new();
     private readonly List<Guid> removedAreas = new();
     private readonly Aggregator aggregator = new();
+    private readonly SupportAoeBatcher supportAoe = new();
     private readonly List<(CombatEvent Event, long At)> shieldPairs = new();
     private readonly List<CombatEvent> routed = new();
     private readonly List<CombatEvent> ready = new();
@@ -86,6 +87,7 @@ internal sealed class Overlay : IDisposable
         queue.Clear();
         shieldPairs.Clear();
         aggregator.Clear();
+        supportAoe.Clear();
         routed.Clear();
         ready.Clear();
         grab = GrabState.None;
@@ -159,7 +161,7 @@ internal sealed class Overlay : IDisposable
                 deltaSeconds * 1000.0, Stopwatch.GetElapsedTime(routeStarted, routeEnded).TotalMilliseconds,
                 Stopwatch.GetElapsedTime(started, ended).TotalMilliseconds,
                 queuedBefore, queue.Count, counts.Drained, counts.Routed, counts.Dropped,
-                pending, active, aggregator.PendingCount, shieldPairs.Count));
+                pending, active, aggregator.PendingCount + supportAoe.PendingCount, shieldPairs.Count));
         }
     }
 
@@ -269,12 +271,26 @@ internal sealed class Overlay : IDisposable
                 window = MathF.Max(window, configuration.HealMergeSeconds);
             }
 
+            // Pair and filter each recipient before timed support consolidation.
+            var shield = combatEvent.Category is EventCategory.IncomingShield or EventCategory.OutgoingShield;
+            var hot = combatEvent.IsTick && combatEvent.Category is (EventCategory.IncomingHeal or EventCategory.OutgoingHeal);
+            if ((shield && configuration.MergeShields || hot && configuration.MergeHeals)
+                && SupportAoeBatcher.Eligible(combatEvent))
+            {
+                var incomingCategory = shield ? EventCategory.IncomingShield : EventCategory.IncomingHeal;
+                var outgoingCategory = shield ? EventCategory.OutgoingShield : EventCategory.OutgoingHeal;
+                var includeSelf = configuration.IncludeSelfInAoeHeals
+                    && configuration.Events.TryGetValue(incomingCategory, out var incomingSupport) && incomingSupport.Enabled
+                    && configuration.Events.TryGetValue(outgoingCategory, out var outgoingSupport) && outgoingSupport.Enabled;
+                if (supportAoe.Add(combatEvent, now, includeSelf, ready)) continue;
+            }
             var combinedHealing = CombinedHealing(combatEvent, configuration);
             aggregator.Add(combatEvent, window, ready, AutomaticMerge(combatEvent, configuration) || combinedHealing,
                 combinedHealing: combinedHealing);
         }
 
         aggregator.Tick(deltaSeconds, ready);
+        supportAoe.Tick(now, ready);
 
         foreach (var combatEvent in ready)
         {
