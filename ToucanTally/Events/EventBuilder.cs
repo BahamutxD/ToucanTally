@@ -774,7 +774,7 @@ internal sealed unsafe class EventBuilder
             ActionId = action, IconId = TickIcon(action, status), IsTick = true,
             SupportMergeSource = allocation.Owner == PeriodicOwner.Yours && status != 0 ? allocation.Source : 0u,
             SupportMergeStatus = status,
-            SupportObservedAt = Environment.TickCount64,
+            SupportObservedAt = System.Environment.TickCount64,
             Actor = onLocalPlayer ? string.Empty : target?.Name.TextValue ?? string.Empty,
             ActorRole = !onLocalPlayer && target != null ? Actors.RoleOf((BattleChara*)target.Address) : Role.None,
             Modifier = overheal == allocation.Amount ? Modifier.Overheal : null,
