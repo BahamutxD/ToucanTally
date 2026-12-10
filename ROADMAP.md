@@ -1,8 +1,7 @@
 # ToucanTally development roadmap
 
-Last reconciled: 2026-12-10. Published code checkpoint: `3ca9a8c`, catalogue `6905121`.
-Published version: 1.4.1.42 (experimental grouped HoT authority; partial live validation, delayed healing overlap identified).
-Development version: 1.4.1.43 (triggered-heal separation, named HoT remainder estimate, larger periodic diagnostic buffer; build/live validation pending).
+Last reconciled: 2026-12-11. Published code checkpoint: `73646a1`, catalogue `aaac642`.
+Published version: 1.4.1.43 (triggered-heal separation and named HoT remainder; partial paired live validation received).
 
 ## Goals and working rules
 
@@ -10,7 +9,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 
 ## Progress
 
-48 of 56 objectives implemented (85.7%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
+48 of 57 objectives implemented (84.2%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
 
 | ID | Objective | State |
 |---|---|---|
@@ -70,6 +69,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | T10 | Stress testing | Partial: synthetic suites passed; sustained live sample covers 46,727 frames over 863.56 s, 510 dequeued events, zero capacity evictions; extreme burst density and native hook/GPU costs unverified |
 | T11 | In-game validation | Partial: 818-record Astrologian capture preserves all recorded damage, effective healing and estimated shield totals through routing; ten merged lines and thirty shield attribution groups checked; one expected-heal count discrepancy needs packet evidence; full scenario coverage pending |
 | U01 | Player and pet auto-attack icons | Implemented: build passed; maintainer confirms player and actual pet auto-attack icons work in game |
+| U02 | Consolidated AoE healing including self | Pending: preserve per-impact attribution and optionally merge owned self/party healing into one display entry |
 
 ## Recent checkpoints
 
@@ -277,3 +277,9 @@ Reinspection of all 6,165 observed records isolates three unresolved mixed group
 Double only periodic diagnostic bounds to 32,768 records and 8,388,608 characters. No unbounded growth or silent rolling; existing incomplete marker and bounded buffer checks remain. Character budget is not exact allocated memory size. Recommend 60–90 s paired capture initially to isolate triggered heal and Whispering Dawn coverage; use longer recordings only after core validation. Added regression fixtures for known IDs, opposite-kind isolation, named remainder conservation and historical replay; not executed here. Version bumped to 1.4.1.43, catalogue remains published .42 until successful release. Progress unchanged at 48/56. No raw capture or actor IDs retained.
 
 Build attempt 48669908813 failed before plugin compilation: CS0136 in two new Program.cs regression-test loops, reusing an existing top-level `status` variable. Rename only the loop variables and their references. No runtime change; .43 was not published and remains the development version. A fresh workflow dispatch on corrected main is required; build and tests remain unverified until it succeeds.
+
+### 1.4.1.43 paired validation and AoE healing presentation request
+
+Maintainer reports .43 compiled and installed; published catalogue aaac642 verified. Complete v3 periodic observation: 5,582 records over 653.891 s (includes precombat), both grouped switches enabled throughout recorded native events; 1,735 combat records spanning 560.187 s. No incomplete marker. Network/native multisets match exactly including timestamp, source, target, status and amount: 159 mode-3 and 1,101 mode-4 each. All 159 damage groups and 1,058 healing groups conserve input; grouped DoTs total 540,278 raw / 141,712 owned output, and HoTs include 1,100 native inputs totaling 1,773,417 raw / 583,790 visible output / 473,637 visible estimated overheal. Independent integer HP-budget computation matches all 1,058 groups. No built legacy events on 159 eligible mode-3 and 1,100 eligible mode-4 callbacks. One named status 1220 Excogitation (8,823 raw) has no native group window, with same-time named action-7434 screen callback; callback produced no built event because it was foreign healing to another recipient. No 1219, 1220 or 2685 in grouped inputs, snapshots or allocations. Other two triggered heal IDs not seen; visible triggered healing still needs a targeted test. No independent proof of effective healing accuracy. 443 built HoT events total 583,790 raw / 473,637 estimated overheal, matching grouped diagnostic output. 62 routed HoT lines total 120,215 raw / 10,062 estimated overheal; full overheal filtering explains much of the reduction and other configured filters are not independently known. 250 built/routed outgoing damage impacts conserve 902,442. 211 owned Whispering Dawn allocations (19 source-covered, 192 aggregate-estimated); 134 unnamed sole-owned-status-315 groups observed. No full coverage claim for foreign or mixed allocation accuracy. Larger periodic capture completed; no raw captures or actor IDs retained.
+
+U02 maintainer request: combine AoE heals like AoE damage. Captured Indomitability execution 100: eight built impacts, self category IncomingHeal 5,579 and seven OutgoingHeal impacts totaling 46,108; routes as two lines rather than one. Desired combined raw total 51,687 (8 hits), no overheal in this example. Existing MergeHeals is enabled by default and aggregates within category, using automatic cast merging for outgoing only. Existing ActionEffect/CastMemory counts are direction-specific (self ExpectedHits=1, others=7), so do not simply relabel incoming heals or widen the merge window: this can flush the batch prematurely, merge foreign healing or override filters. Design a separate opt-in include-self AoE healing presentation setting respecting existing category enablement, filtering, area routing, heal/shield pairing, and self-only casts. Preserve raw per-recipient built records, owned-vs-foreign identity, raw/overheal/shield totals, estimated marker and distinct execution IDs. Use reliable execution identity and complete expected owned impact count for direct AoE heals; test both self-first and party-first, filtered impacts, consecutive/simultaneous casts, missing impacts and shield pairing. For AoE HoTs, observed Whispering Dawn recipient impacts spread across multiple framework windows over about 0.7 s in the shown wave; current short display merge splits waves and separates self. Investigate bounded same-owner/status wave aggregation with retained pre-estimate source/ownership metadata, never combine another healer's identical HoT or adjacent tick waves. Preserve separate incoming healing by others, no cast-count fiction for unnamed HoTs, and allow current behavior when feature disabled. Proposed next implementation milestone after review; no runtime changes in this checkpoint. Add U02 without marking it implemented (48/57); existing remaining objectives unchanged.
