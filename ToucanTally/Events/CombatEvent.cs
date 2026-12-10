@@ -37,6 +37,8 @@ internal sealed class CombatEvent
     public Role ActorRole { get; init; }
     public long ExecutionId { get; init; }
     public int ExpectedHits { get; init; }
+    // Positive only for a matched owned heal execution with self and other recipients.
+    public int CombinedHealHits { get; init; }
     public uint Amount { get; init; }
     public uint ShieldAmount { get; set; }
     public bool PureShield { get; init; }

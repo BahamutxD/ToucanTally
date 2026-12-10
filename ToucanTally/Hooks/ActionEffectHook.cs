@@ -158,6 +158,9 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                 }
             }
         }
+        // Preserve directional counts and attach a total only for owned casts hitting self and others.
+        var combinedHealHits = casterIsYours && incomingHealCount > 0 && outgoingHealCount > 0
+            ? incomingHealCount + outgoingHealCount : 0;
         for (var i = 0; i < targetCount; i++)
         {
             foreach (var effect in effects[i].Effects)
@@ -169,7 +172,7 @@ internal sealed unsafe class ActionEffectHook : IDisposable
                 if (amount == 0) continue;
                 // Keep foreign named action impacts as competing candidates for missing-source text.
                 if (!casterIsYours && recipient != localPlayerId && (!isAction || header->ActionId == 0 || localPlayerId == 0)) continue;
-                plugin.EventBuilder.Casts.Remember(castId, casterEntityId, recipient, header->ActionId, amount, healing, healing ? (recipient == localPlayerId ? incomingHealCount : outgoingHealCount) : damageCount, casterIsYours);
+                plugin.EventBuilder.Casts.Remember(castId, casterEntityId, recipient, header->ActionId, amount, healing, healing ? (recipient == localPlayerId ? incomingHealCount : outgoingHealCount) : damageCount, casterIsYours, healing ? combinedHealHits : 0);
             }
         }
 

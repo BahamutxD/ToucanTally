@@ -522,6 +522,63 @@ Check(output.Count == 1 && output[0].SourceId == 1 && output[0].TargetId == 0 &&
 Check(output[0].PureShield && output[0].ShieldAmount == 200, "Pure shield aggregation preserves type and amount");
 
 
+// Owned self/party AoE presentation: actual packet counts remain directional.
+var combinedCasts = new CastMemory(() => 1000);
+combinedCasts.Remember(700, 1, 1, 3583, 5579, true, 1, true, 8);
+combinedCasts.Remember(700, 1, 2, 3583, 5673, true, 7, true, 8);
+combinedCasts.Remember(701, 3, 1, 3583, 100, true, 1, false, 8);
+var selfMatch = combinedCasts.Take(1, 1, 3583, 5579, true, out var selfCombinedHits);
+var otherMatch = combinedCasts.TakeMissingSource(2, 3583, 5673, true, out var otherCombinedHits);
+combinedCasts.Take(3, 1, 3583, 100, true, out var foreignCombinedHits);
+Check(selfMatch.Count == 1 && otherMatch.Count == 7 && selfCombinedHits == 8
+    && otherCombinedHits == 8 && foreignCombinedHits == 0, "Combined count survives exact/recovered owned matches only");
+CombatEvent CombinedHeal(long execution, bool self, uint amount, uint over = 0, uint shield = 0, int combined = 3)
+    => new() { Category = self ? EventCategory.IncomingHeal : EventCategory.OutgoingHeal,
+        Label = "AoE heal", SourceId = 1, TargetId = self ? 1u : amount, ActionId = 3583,
+        ExecutionId = execution, ExpectedHits = self ? 1 : 2, CombinedHealHits = combined,
+        Amount = amount, Overheal = over, ShieldAmount = shield };
+foreach (var selfFirst in new[] { true, false })
+{
+    output.Clear(); aggregator.Clear();
+    var selfHeal = CombinedHeal(702, true, 100, 10, 25);
+    var partyA = CombinedHeal(702, false, 200, 30, 50);
+    var partyB = CombinedHeal(702, false, 300, 20, 75);
+    var sequence = selfFirst ? new[] { selfHeal, partyA, partyB } : new[] { partyA, partyB, selfHeal };
+    aggregator.Add(sequence[0], 0, output, true, combinedHealing: true);
+    aggregator.Add(sequence[1], 0, output, true, combinedHealing: true);
+    Check(output.Count == 0, "Mixed healing must wait for combined expected count");
+    aggregator.Add(sequence[2], 0, output, true, combinedHealing: true);
+    Check(output.Count == 1 && output[0].Category == EventCategory.OutgoingHeal && output[0].Hits == 3
+        && output[0].Amount == 600 && output[0].Overheal == 60 && output[0].ShieldAmount == 150
+        && output[0].ExecutionId == 702 && output[0].TargetId == 0 && output[0].SourceId == 1,
+        "Owned mixed cast totals and routing independent of recipient order");
+}
+output.Clear(); aggregator.Clear();
+aggregator.Add(CombinedHeal(703, true, 100), 0, output, true, combinedHealing: true);
+aggregator.Add(CombinedHeal(703, false, 200), 0, output, true, visible: false, combinedHealing: true);
+aggregator.Add(CombinedHeal(703, false, 300), 0, output, true, visible: false, combinedHealing: true);
+Check(output.Count == 1 && output[0].Category == EventCategory.IncomingHeal && output[0].Amount == 100
+    && output[0].Hits == 1, "Only visible self-heal stays incoming");
+output.Clear(); aggregator.Clear();
+aggregator.Add(CombinedHeal(704, true, 100), 0, output, true, visible: false, combinedHealing: true);
+aggregator.Add(CombinedHeal(704, false, 200), 0, output, true, combinedHealing: true);
+aggregator.Add(CombinedHeal(705, false, 300), 0, output, true, combinedHealing: true);
+aggregator.Add(CombinedHeal(704, false, 400), 0, output, true, combinedHealing: true);
+Check(output.Count == 1 && output[0].ExecutionId == 704 && output[0].Amount == 600 && output[0].Hits == 2,
+    "Filtered self advances only its own execution");
+aggregator.Tick(2f, output);
+Check(output.Count == 2 && output[1].ExecutionId == 705 && output[1].Amount == 300, "Incomplete cast times out independently");
+output.Clear(); aggregator.Clear();
+aggregator.Add(CombinedHeal(706, true, 100), 0, output, true);
+aggregator.Add(CombinedHeal(706, false, 200), 0, output, true);
+aggregator.Add(CombinedHeal(706, false, 300), 0, output, true);
+Check(output.Count == 2 && output[0].Category == EventCategory.IncomingHeal && output[1].Amount == 500,
+    "Disabled include-self retains directional counts");
+output.Clear(); aggregator.Clear();
+aggregator.Add(CombinedHeal(707, true, 100, combined: 0), 0, output, true, combinedHealing: true);
+Check(output.Count == 1 && output[0].Category == EventCategory.IncomingHeal, "Unproven mixed execution not consolidated");
+output.Clear(); aggregator.Clear();
+
 // Ownership cache capacity and timestamp boundaries.
 var ownershipCapacity = new OwnershipMemory();
 for (uint entity = 1; entity <= 256; entity++) ownershipCapacity.Remember(entity, 10, 100);

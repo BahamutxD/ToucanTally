@@ -558,6 +558,14 @@ private void DrawGeneral()
             changed = true;
         }
 
+        var includeSelf = configuration.IncludeSelfInAoeHeals;
+        if (ImGui.Checkbox("Include self-healing in AoE cast totals", ref includeSelf))
+        {
+            configuration.IncludeSelfInAoeHeals = includeSelf;
+            changed = true;
+        }
+        ImGui.TextDisabled("Requires automatic cast merging and both healing categories. Mixed casts use the outgoing area.");
+
         var healWindow = configuration.HealMergeSeconds;
         if (ImGui.SliderFloat("Heal merge window (s)", ref healWindow, 0.1f, 2.0f, "%.1f"))
         {

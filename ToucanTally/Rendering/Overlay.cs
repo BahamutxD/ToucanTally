@@ -269,7 +269,9 @@ internal sealed class Overlay : IDisposable
                 window = MathF.Max(window, configuration.HealMergeSeconds);
             }
 
-            aggregator.Add(combatEvent, window, ready, AutomaticMerge(combatEvent, configuration));
+            var combinedHealing = CombinedHealing(combatEvent, configuration);
+            aggregator.Add(combatEvent, window, ready, AutomaticMerge(combatEvent, configuration) || combinedHealing,
+                combinedHealing: combinedHealing);
         }
 
         aggregator.Tick(deltaSeconds, ready);
@@ -316,10 +318,21 @@ internal sealed class Overlay : IDisposable
             ((configuration.MergeAoe && combatEvent.Category == EventCategory.OutgoingDamage) ||
              (configuration.MergeHeals && combatEvent.Category == EventCategory.OutgoingHeal));
 
+    // Category filters and per-recipient shield pairing run before consolidation.
+    // A mixed cast routes to outgoing only if both categories are enabled; disabling
+    // either or automatic cast merging preserves the original directional behavior.
+    private static bool CombinedHealing(CombatEvent combatEvent, Configuration configuration)
+        => configuration.MergeHeals && configuration.AutomaticAoeMerging && configuration.IncludeSelfInAoeHeals
+            && combatEvent.ExecutionId != 0 && combatEvent.CombinedHealHits > 1 && !combatEvent.IsTick
+            && combatEvent.Category is (EventCategory.IncomingHeal or EventCategory.OutgoingHeal)
+            && configuration.Events.TryGetValue(EventCategory.IncomingHeal, out var incoming) && incoming.Enabled
+            && configuration.Events.TryGetValue(EventCategory.OutgoingHeal, out var outgoing) && outgoing.Enabled;
+
     private void CountFilteredImpact(CombatEvent combatEvent, Configuration configuration)
     {
-        if (combatEvent.ExecutionId != 0 && AutomaticMerge(combatEvent, configuration))
-            aggregator.Add(combatEvent, 0, ready, automatic: true, visible: false);
+        var combinedHealing = CombinedHealing(combatEvent, configuration);
+        if (combatEvent.ExecutionId != 0 && (AutomaticMerge(combatEvent, configuration) || combinedHealing))
+            aggregator.Add(combatEvent, 0, ready, automatic: true, visible: false, combinedHealing: combinedHealing);
     }
 
     private static bool Filtered(CombatEvent combatEvent, EventSetting setting, Configuration configuration)

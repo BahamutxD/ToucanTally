@@ -23,6 +23,7 @@ internal sealed class Aggregator
         public int Hits;
         public int Crits;
         public bool MixedActors;
+        public bool HasOutgoingHeal;
         public bool MixedSources;
         public bool MixedTargets;
         public bool MixedActions;
@@ -32,7 +33,7 @@ internal sealed class Aggregator
         public float IdleAge;
     }
 
-    private readonly record struct BatchKey(EventCategory Category, string Label, string FilterName, long Execution, bool IsTick, bool AutoAttack, bool LabelIsSkill, uint AutoAttackIcon);
+    private readonly record struct BatchKey(EventCategory Category, string Label, string FilterName, long Execution, bool IsTick, bool AutoAttack, bool LabelIsSkill, uint AutoAttackIcon, bool CombinedHealing);
     private readonly Dictionary<BatchKey, Batch> batches = new();
     private readonly List<(BatchKey Key, Batch Batch)> expired = new();
 
@@ -44,23 +45,27 @@ internal sealed class Aggregator
         expired.Clear();
     }
 
-    public void Add(CombatEvent combatEvent, float window, List<CombatEvent> output, bool automatic = false, bool visible = true)
+    public void Add(CombatEvent combatEvent, float window, List<CombatEvent> output, bool automatic = false, bool visible = true, bool combinedHealing = false)
     {
+        combinedHealing = combinedHealing && automatic && combatEvent.ExecutionId != 0
+            && combatEvent.CombinedHealHits > 1 && !combatEvent.IsTick
+            && combatEvent.Category is (EventCategory.IncomingHeal or EventCategory.OutgoingHeal);
         var execution = automatic ? combatEvent.ExecutionId : 0;
+        var expected = combinedHealing ? combatEvent.CombinedHealHits : combatEvent.ExpectedHits;
         // A hidden impact contributes only to completion of a known automatic execution.
         // It must never enter a manual aggregate or contribute any visible amount or metadata.
         if (!visible && execution == 0) return;
-        if (execution != 0) window = combatEvent.ExpectedHits > 1 ? AutomaticIdleSeconds : 0f;
+        if (execution != 0) window = expected > 1 ? AutomaticIdleSeconds : 0f;
         if (window <= 0)
         {
             if (visible) output.Add(combatEvent);
             return;
         }
 
-        var key = new BatchKey(combatEvent.Category, combatEvent.Label, combatEvent.Name ?? combatEvent.Label,
+        var key = new BatchKey(combinedHealing ? EventCategory.OutgoingHeal : combatEvent.Category, combatEvent.Label, combatEvent.Name ?? combatEvent.Label,
             execution, combatEvent.IsTick, combatEvent.IsAutoAttack, combatEvent.LabelIsSkill,
             // Do not merge a player and pet auto-attack into a single misleading icon.
-            combatEvent.Category == EventCategory.OutgoingDamage && combatEvent.IsAutoAttack ? combatEvent.IconId : 0u);
+            combatEvent.Category == EventCategory.OutgoingDamage && combatEvent.IsAutoAttack ? combatEvent.IconId : 0u, combinedHealing);
         Batch batch;
         {
             ref var slot = ref CollectionsMarshal.GetValueRefOrAddDefault(batches, key, out _);
@@ -73,6 +78,7 @@ internal sealed class Aggregator
         if (visible)
         {
             var first = batch.First ??= combatEvent;
+            batch.HasOutgoingHeal |= combatEvent.Category == EventCategory.OutgoingHeal;
             if (combatEvent.Actor != first.Actor)
                 batch.MixedActors = true;
 
@@ -89,7 +95,7 @@ internal sealed class Aggregator
                 batch.Crits++;
         }
 
-        if (execution != 0 && batch.Seen >= combatEvent.ExpectedHits)
+        if (execution != 0 && batch.Seen >= expected)
         {
             batches.Remove(key);
             if (batch.First != null) output.Add(Merge(batch));
@@ -131,13 +137,13 @@ internal sealed class Aggregator
         var modifier = batch.Crits == batch.Hits ? first.Modifier : batch.Crits > 0 ? Modifier.Crit : null;
         return new CombatEvent
         {
-            Category = first.Category,
+            Category = batch.HasOutgoingHeal ? EventCategory.OutgoingHeal : first.Category,
             Label = first.Label,
             LabelIsSkill = first.LabelIsSkill,
             IsAutoAttack = first.IsAutoAttack,
             Name = first.Name,
-            Actor = batch.MixedActors ? string.Empty : first.Actor,
-            ActorRole = batch.MixedActors ? Role.None : first.ActorRole,
+            Actor = batch.MixedActors || (batch.HasOutgoingHeal && batch.MixedTargets) ? string.Empty : first.Actor,
+            ActorRole = batch.MixedActors || (batch.HasOutgoingHeal && batch.MixedTargets) ? Role.None : first.ActorRole,
             Amount = batch.Amount,
             Overheal = batch.Overheal,
             ShieldAmount = batch.ShieldAmount,

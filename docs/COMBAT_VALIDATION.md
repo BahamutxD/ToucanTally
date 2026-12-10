@@ -55,7 +55,9 @@ dotnet run --project tests/CorrelationTests/CorrelationTests.csproj -c Release -
 
 The report groups by stage, event category and skill, preserving record counts, merged hits, raw amounts, overheal, attached shield amount and the count of estimate-marked labels. It does not recreate native packets or infer missing events. A separate normalized comparison command accepts aligned reference totals. A truncated capture may undercount totals; complete controlled encounters are needed.
 
-## Replay and normalized reference comparison
+## Replay and optional normalized reference comparison
+
+Scope update (2026-12-11): ACT/IINACT or other external-parser parity is not required for project completion. The existing comparison command is retained as an optional research tool; prioritize internal captures, conservation and targeted live behavior. Output replay still does not prove complete native event coverage.
 
 ```sh
 dotnet run --project tests/CorrelationTests/CorrelationTests.csproj -c Release -- --replay-capture capture.txt

@@ -8,7 +8,10 @@ internal sealed record CapturedCombat(
     int Version, long AtMs, bool Displayed, EventCategory Category, string Skill,
     uint SourceId, uint TargetId, uint ActionId, long ExecutionId, int ExpectedHits,
     uint Amount, uint Overheal, uint ShieldAmount, int Hits, bool IsTick, bool AutoAttack,
-    bool EstimatedLabel, Modifier? Modifier);
+    bool EstimatedLabel, Modifier? Modifier)
+{
+    public int CombinedHealHits { get; init; }
+}
 
 internal static class CombatCapture
 {
@@ -31,7 +34,8 @@ internal static class CombatCapture
         var record = new CapturedCombat(Version, atMs, displayed, combat.Category, combat.Name ?? combat.Label,
             combat.SourceId, combat.TargetId, combat.ActionId, combat.ExecutionId, combat.ExpectedHits,
             combat.Amount, combat.Overheal, combat.ShieldAmount, combat.Hits, combat.IsTick, combat.IsAutoAttack,
-            combat.Label.StartsWith("~", StringComparison.Ordinal), combat.Modifier);
+            combat.Label.StartsWith("~", StringComparison.Ordinal), combat.Modifier)
+        { CombinedHealHits = combat.CombinedHealHits };
         return JsonSerializer.Serialize(record);
     }
 

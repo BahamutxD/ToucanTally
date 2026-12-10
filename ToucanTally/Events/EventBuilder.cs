@@ -354,8 +354,9 @@ internal sealed unsafe class EventBuilder
         // it was for heals where the flying text does not say (delayed heals, such as ground effects).
         var hasAction = actionKind != ActionType.None || actionId != 0;
         var missingNamedSource = source == null && actionKind == ActionType.Action && actionId != 0;
+        var combinedHealHits = 0;
         var recovered = missingNamedSource && LocalPlayerId() != 0
-            ? Casts.TakeMissingSource(targetId, actionId, healed, true) : default;
+            ? Casts.TakeMissingSource(targetId, actionId, healed, true, out combinedHealHits) : default;
         var sourceId = recovered.Id != 0 ? recovered.Source : EntityId(source);
         if (missingNamedSource) fromPlayer = recovered.FromPlayer;
         var overheal = 0u;
@@ -396,7 +397,7 @@ internal sealed unsafe class EventBuilder
 
         var modifier = overheal > 0 ? Modifier.Overheal : crit ? Modifier.Crit : (Modifier?)null;
         var cast = missingNamedSource ? (Id: recovered.Id, Count: recovered.Count)
-            : Casts.Take(sourceId, targetId, actionId, healed, true);
+            : Casts.Take(sourceId, targetId, actionId, healed, true, out combinedHealHits);
 
         if (onPlayer)
         {
@@ -411,6 +412,7 @@ internal sealed unsafe class EventBuilder
                 ActionId = actionId,
                 ExecutionId = cast.Id,
                 ExpectedHits = cast.Count,
+                CombinedHealHits = fromPlayer ? combinedHealHits : 0,
                 Amount = healed,
                 Overheal = overheal,
                 IconId = names.ActionIcon(actionKind, actionId),
@@ -431,6 +433,7 @@ internal sealed unsafe class EventBuilder
                 ActionId = actionId,
                 ExecutionId = cast.Id,
                 ExpectedHits = cast.Count,
+                CombinedHealHits = fromPlayer ? combinedHealHits : 0,
                 Amount = healed,
                 Overheal = overheal,
                 IconId = names.ActionIcon(actionKind, actionId),

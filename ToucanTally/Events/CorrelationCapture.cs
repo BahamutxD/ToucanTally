@@ -23,6 +23,7 @@ internal readonly record struct CorrelationResult
     public bool Found { get; init; }
     public long Id { get; init; }
     public int Count { get; init; }
+    public int CombinedHealHits { get; init; }
     public uint Source { get; init; }
     public uint Action { get; init; }
     public uint Status { get; init; }
@@ -45,6 +46,7 @@ internal readonly record struct CorrelationStep
     public uint Amount { get; init; }
     public bool Heal { get; init; }
     public int Count { get; init; }
+    public int CombinedHealHits { get; init; }
     public bool FromPlayer { get; init; }
     public TickKind Kind { get; init; }
     public uint Status { get; init; }

@@ -44,16 +44,16 @@ internal static class CorrelationReplay
             switch (step.Operation)
             {
                 case CorrelationOperation.CastRemember:
-                    casts.Remember(step.Id, step.Source, step.Target, step.Action, step.Amount, step.Heal, step.Count, step.FromPlayer);
+                    casts.Remember(step.Id, step.Source, step.Target, step.Action, step.Amount, step.Heal, step.Count, step.FromPlayer, step.CombinedHealHits);
                     break;
                 case CorrelationOperation.CastTake:
-                    var cast = casts.Take(step.Source, step.Target, step.Action, step.Amount, step.Heal);
-                    actual = new() { Found = cast.Id != 0, Id = cast.Id, Count = cast.Count };
+                    var cast = casts.Take(step.Source, step.Target, step.Action, step.Amount, step.Heal, out var combinedHits);
+                    actual = new() { Found = cast.Id != 0, Id = cast.Id, Count = cast.Count, CombinedHealHits = combinedHits };
                     break;
                 case CorrelationOperation.CastRecover:
-                    var recovery = casts.TakeMissingSource(step.Target, step.Action, step.Amount, step.Heal);
+                    var recovery = casts.TakeMissingSource(step.Target, step.Action, step.Amount, step.Heal, out var recoveredCombinedHits);
                     actual = new() { Found = recovery.Id != 0, Id = recovery.Id, Count = recovery.Count,
-                        Source = recovery.Source, FromPlayer = recovery.FromPlayer };
+                        Source = recovery.Source, FromPlayer = recovery.FromPlayer, CombinedHealHits = recoveredCombinedHits };
                     break;
                 case CorrelationOperation.TickRemember:
                     ticks.Remember(step.Kind, step.Target, step.Amount, step.Source, step.Status, step.Share?.ToTuple(),
