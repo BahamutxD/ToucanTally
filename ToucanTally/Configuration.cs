@@ -213,7 +213,7 @@ public class Configuration : IPluginConfiguration
     public string DirectHitMark { get; set; } = "!!";
     public string CritDirectHitMark { get; set; } = "!!!";
 
-    /// <summary>How auto-attacks are shown. Their icon is the same for every weapon, so plain numbers read better.</summary>
+    /// <summary>How auto-attacks are shown. Normal shows generic player/pet icons; Plain shows numbers only.</summary>
     public AutoAttackDisplay AutoAttacks { get; set; } = AutoAttackDisplay.Normal;
     public bool AutomaticAoeMerging { get; set; } = true;
     public bool MergeAoe { get; set; } = true;

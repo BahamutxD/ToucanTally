@@ -32,7 +32,7 @@ internal sealed class Aggregator
         public float IdleAge;
     }
 
-    private readonly record struct BatchKey(EventCategory Category, string Label, string FilterName, long Execution, bool IsTick, bool AutoAttack, bool LabelIsSkill);
+    private readonly record struct BatchKey(EventCategory Category, string Label, string FilterName, long Execution, bool IsTick, bool AutoAttack, bool LabelIsSkill, uint AutoAttackIcon);
     private readonly Dictionary<BatchKey, Batch> batches = new();
     private readonly List<(BatchKey Key, Batch Batch)> expired = new();
 
@@ -58,7 +58,9 @@ internal sealed class Aggregator
         }
 
         var key = new BatchKey(combatEvent.Category, combatEvent.Label, combatEvent.Name ?? combatEvent.Label,
-            execution, combatEvent.IsTick, combatEvent.IsAutoAttack, combatEvent.LabelIsSkill);
+            execution, combatEvent.IsTick, combatEvent.IsAutoAttack, combatEvent.LabelIsSkill,
+            // Do not merge a player and pet auto-attack into a single misleading icon.
+            combatEvent.Category == EventCategory.OutgoingDamage && combatEvent.IsAutoAttack ? combatEvent.IconId : 0u);
         Batch batch;
         {
             ref var slot = ref CollectionsMarshal.GetValueRefOrAddDefault(batches, key, out _);

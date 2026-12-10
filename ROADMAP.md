@@ -2,6 +2,7 @@
 
 Last reconciled: 2026-12-10. Published code checkpoint: `67727bc`, catalogue `a8e0fa8`.
 Published version: 1.4.1.40 (Wildfire delayed-damage classification; live validation received).
+Development version: 1.4.1.41 (auto-attack icons; build and live validation pending).
 
 ## Goals and working rules
 
@@ -68,7 +69,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | T09 | ACT/IINACT comparison | Partial: normalized TSV comparison implemented; offline follow-up includes evidence-supported self-heals and reports unresolved incoming records; self-heal normalization regression passed in 1.4.1.30; synchronized reference data pending |
 | T10 | Stress testing | Partial: synthetic suites passed; sustained live sample covers 46,727 frames over 863.56 s, 510 dequeued events, zero capacity evictions; extreme burst density and native hook/GPU costs unverified |
 | T11 | In-game validation | Partial: 818-record Astrologian capture preserves all recorded damage, effective healing and estimated shield totals through routing; ten merged lines and thirty shield attribution groups checked; one expected-heal count discrepancy needs packet evidence; full scenario coverage pending |
-| U01 | Player and pet auto-attack icons | Pending: selected game icons 61510 (player) and 61534 (pet); implementation and live validation pending |
+| U01 | Player and pet auto-attack icons | Partial: presentation implemented for already-classified owned auto-attacks; build and actual pet/player validation pending |
 
 ## Recent checkpoints
 
@@ -119,7 +120,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 
 ## Next work and known limitations
 
-- U01: use maintainer-selected In Duty icon 61510 for player auto-attacks and Using a Chocobo Porter icon 61534 for pet auto-attacks. Icon IDs verified against https://github.com/xivapi/ffxiv-datamining/blob/master/csv/en/OnlineStatus.csv (rows 43 and 16 respectively). Inspect existing icon lookup, rendering and ownership/auto-attack classification; verify installed texture availability and small-size appearance. Preserve named pet ability icons, existing icon visibility and auto-attack filters, event identity, aggregation and damage attribution. If an autonomous pet attack is not already classified as an auto-attack, investigate evidence separately rather than relabeling all pet damage. Validate player melee/ranged and genuine pet auto-attacks in game; no runtime changes yet.
+- U01: use maintainer-selected In Duty icon 61510 for player auto-attacks and Using a Chocobo Porter icon 61534 for pet auto-attacks. Icon IDs verified against https://github.com/xivapi/ffxiv-datamining/blob/master/csv/en/OnlineStatus.csv (rows 43 and 16 respectively). Implemented for outgoing damage already marked IsAutoAttack by EventBuilder; choose the pet icon only for an already-owned, non-local, nonzero source with a known local ID. Preserve incoming damage, named abilities, periodic effects, existing icon visibility and filters, event identity and attribution. Distinguish outgoing auto-attack icons in manual aggregation keys so mixed player/pet attacks cannot inherit the wrong icon; same-icon attacks still merge. Preview includes synthetic examples. No reclassification of named autonomous pet abilities; if genuine pet auto-attacks do not reach this path, inspect captures before expanding classification. Standalone selection and merge regression fixtures added, not yet executed. Validate installed textures, melee/ranged and genuine pet auto-attacks, Normal/Plain/Hidden and global/area icon visibility. Version 1.4.1.41 pending build; catalogue remains published 1.4.1.40 until successful release.
 
 - A09: named positive periodic packets now teach status kind when the status row exists. English descriptions remain a fallback for statuses not observed yet; evidence is per plugin instance, not a complete status table.
 - A10: track competing friendly-target barrier observations even from foreign sources; distinguish duplicate status effects from separate action packets. Net gauge gain remains an estimate; barrier description recognition, unobserved barrier sources, packet timing and packet-wide heal classification still need in-game validation.

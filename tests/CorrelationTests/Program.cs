@@ -57,6 +57,22 @@ Check(PeriodicIconAlias.Find("Nascent Flash") == (16464u, "Nascent Flash"), "Sel
 Check(PeriodicIconAlias.Find("Doton") == (2270u, "Doton"), "Preserve Doton player-facing icon alias");
 Check(PeriodicIconAlias.Find("Bloodwhetting").ActionId == 0 && PeriodicIconAlias.Find("Stem the Tide").ActionId == 0
     && PeriodicIconAlias.Find(null).ActionId == 0, "Unrelated or missing statuses are not aliased");
+Check(AutoAttackIcons.Resolve(true, 1, 1, 0) == 61510u, "Player auto-attack uses In Duty icon");
+Check(AutoAttackIcons.Resolve(true, 1, 1, 405) == 61510u, "Player auto-attack replaces placeholder icon");
+Check(AutoAttackIcons.Resolve(true, 2, 1, 784) == 61534u, "Owned pet auto-attack uses Chocobo Porter icon");
+Check(AutoAttackIcons.Resolve(false, 2, 1, 123) == 123u, "Named pet ability retains its icon");
+Check(AutoAttackIcons.Resolve(false, 1, 1, 0) == 0u, "Ordinary damage keeps missing icon");
+Check(AutoAttackIcons.Resolve(true, 0, 1, 0) == 61510u && AutoAttackIcons.Resolve(true, 2, 0, 0) == 61510u,
+    "Unknown source or local actor is not classified as a pet for presentation");
+var autoIconAggregator = new Aggregator();
+var autoIconOutput = new List<CombatEvent>();
+autoIconAggregator.Add(new CombatEvent { Category = EventCategory.OutgoingDamage, Label = "Attack", IsAutoAttack = true, SourceId = 1, IconId = AutoAttackIcons.Player, Amount = 10 }, 1f, autoIconOutput);
+autoIconAggregator.Add(new CombatEvent { Category = EventCategory.OutgoingDamage, Label = "Attack", IsAutoAttack = true, SourceId = 2, IconId = AutoAttackIcons.Pet, Amount = 20 }, 1f, autoIconOutput);
+autoIconAggregator.Add(new CombatEvent { Category = EventCategory.OutgoingDamage, Label = "Attack", IsAutoAttack = true, SourceId = 1, IconId = AutoAttackIcons.Player, Amount = 30 }, 1f, autoIconOutput);
+autoIconAggregator.Tick(1f, autoIconOutput);
+Check(autoIconOutput.Count == 2 && autoIconOutput.Exists(e => e.IconId == AutoAttackIcons.Player && e.Amount == 40 && e.Hits == 2 && e.SourceId == 1)
+    && autoIconOutput.Exists(e => e.IconId == AutoAttackIcons.Pet && e.Amount == 20 && e.Hits == 1 && e.SourceId == 2),
+    "Player and pet auto-attacks stay separate, same-icon impacts still merge and damage is conserved");
 CaptureReport.Test();
 RecordedValidation.Test();
 CorrelationReplay.Test();

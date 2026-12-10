@@ -293,7 +293,7 @@ internal sealed unsafe class EventBuilder
                 Category = EventCategory.OutgoingDamage,
                 Label = names.ActionName(actionKind, actionId),
                 Amount = (uint)amount,
-                IconId = names.ActionIcon(actionKind, actionId),
+                IconId = AutoAttackIcons.Resolve(autoAttack, sourceId, autoAttack ? LocalPlayerId() : 0u, names.ActionIcon(actionKind, actionId)),
                 Modifier = modifier,
                 IsAutoAttack = autoAttack,
                 SourceId = sourceId,

@@ -16,6 +16,8 @@ internal sealed class Preview
     private static readonly CombatEvent[] Samples =
     [
         new() { Category = EventCategory.OutgoingDamage, Label = "Heavy Swing", Amount = 12345, IconId = SampleActionIcon },
+        new() { Category = EventCategory.OutgoingDamage, Label = "Attack", Amount = 2300, IsAutoAttack = true, IconId = AutoAttackIcons.Player },
+        new() { Category = EventCategory.OutgoingDamage, Label = "Pet Attack", Amount = 1400, IsAutoAttack = true, IconId = AutoAttackIcons.Pet },
         new() { Category = EventCategory.IncomingHeal, Label = "Cure II", Actor = "Healer Name", ActorRole = Role.Healer, Amount = 8210, IconId = SampleActionIcon },
         new() { Category = EventCategory.BuffGain, Label = "+ Sprint", IconId = SampleStatusIcon },
         new() { Category = EventCategory.OutgoingDamage, Label = "Overpower", Amount = 36186, IconId = SampleActionIcon, Modifier = Modifier.Crit },
