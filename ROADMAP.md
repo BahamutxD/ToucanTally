@@ -1,8 +1,7 @@
 # ToucanTally development roadmap
 
-Last reconciled: 2026-12-10. Published code checkpoint: `67727bc`, catalogue `a8e0fa8`.
-Published version: 1.4.1.40 (Wildfire delayed-damage classification; live validation received).
-Development version: 1.4.1.41 (auto-attack icons; build and live validation pending).
+Last reconciled: 2026-12-10. Published code checkpoint: `ee55249`, catalogue `266278b`.
+Published version: 1.4.1.41 (auto-attack icons; maintainer live confirmation received).
 
 ## Goals and working rules
 
@@ -10,7 +9,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 
 ## Progress
 
-47 of 56 objectives implemented (83.9%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
+48 of 56 objectives implemented (85.7%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
 
 | ID | Objective | State |
 |---|---|---|
@@ -69,7 +68,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 | T09 | ACT/IINACT comparison | Partial: normalized TSV comparison implemented; offline follow-up includes evidence-supported self-heals and reports unresolved incoming records; self-heal normalization regression passed in 1.4.1.30; synchronized reference data pending |
 | T10 | Stress testing | Partial: synthetic suites passed; sustained live sample covers 46,727 frames over 863.56 s, 510 dequeued events, zero capacity evictions; extreme burst density and native hook/GPU costs unverified |
 | T11 | In-game validation | Partial: 818-record Astrologian capture preserves all recorded damage, effective healing and estimated shield totals through routing; ten merged lines and thirty shield attribution groups checked; one expected-heal count discrepancy needs packet evidence; full scenario coverage pending |
-| U01 | Player and pet auto-attack icons | Partial: presentation implemented for already-classified owned auto-attacks; build and actual pet/player validation pending |
+| U01 | Player and pet auto-attack icons | Implemented: build passed; maintainer confirms player and actual pet auto-attack icons work in game |
 
 ## Recent checkpoints
 
@@ -120,7 +119,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 
 ## Next work and known limitations
 
-- U01: use maintainer-selected In Duty icon 61510 for player auto-attacks and Using a Chocobo Porter icon 61534 for pet auto-attacks. Icon IDs verified against https://github.com/xivapi/ffxiv-datamining/blob/master/csv/en/OnlineStatus.csv (rows 43 and 16 respectively). Implemented for outgoing damage already marked IsAutoAttack by EventBuilder; choose the pet icon only for an already-owned, non-local, nonzero source with a known local ID. Preserve incoming damage, named abilities, periodic effects, existing icon visibility and filters, event identity and attribution. Distinguish outgoing auto-attack icons in manual aggregation keys so mixed player/pet attacks cannot inherit the wrong icon; same-icon attacks still merge. Preview includes synthetic examples. No reclassification of named autonomous pet abilities; if genuine pet auto-attacks do not reach this path, inspect captures before expanding classification. Standalone selection and merge regression fixtures added, not yet executed. Validate installed textures, melee/ranged and genuine pet auto-attacks, Normal/Plain/Hidden and global/area icon visibility. Version 1.4.1.41 pending build; catalogue remains published 1.4.1.40 until successful release.
+- U01: use maintainer-selected In Duty icon 61510 for player auto-attacks and Using a Chocobo Porter icon 61534 for pet auto-attacks. Icon IDs verified against https://github.com/xivapi/ffxiv-datamining/blob/master/csv/en/OnlineStatus.csv (rows 43 and 16 respectively). Implemented for outgoing damage already marked IsAutoAttack by EventBuilder; choose the pet icon only for an already-owned, non-local, nonzero source with a known local ID. Preserve incoming damage, named abilities, periodic effects, existing icon visibility and filters, event identity and attribution. Distinguish outgoing auto-attack icons in manual aggregation keys so mixed player/pet attacks cannot inherit the wrong icon; same-icon attacks still merge. Preview includes synthetic examples. No reclassification of named autonomous pet abilities; if genuine pet auto-attacks do not reach this path, inspect captures before expanding classification. Standalone selection and merge regression fixtures included in successful workflow 48644365587. Version 1.4.1.41 published; maintainer reports icons working and confirms actual pet auto-attack icon. Specific jobs, all display-mode and icon-visibility combinations, and screenshots were not supplied; no claim of exhaustive live coverage. Keep the existing attribution logic unchanged.
 
 - A09: named positive periodic packets now teach status kind when the status row exists. English descriptions remain a fallback for statuses not observed yet; evidence is per plugin instance, not a complete status table.
 - A10: track competing friendly-target barrier observations even from foreign sources; distinguish duplicate status effects from separate action packets. Net gauge gain remains an estimate; barrier description recognition, unobserved barrier sources, packet timing and packet-wide heal classification still need in-game validation.
@@ -243,3 +242,7 @@ Use a narrow ID-based classification for the confirmed PvE delayed status 861. D
 ### 1.4.1.40 Wildfire live validation
 
 Release workflow 48633153205 succeeded, including automated tests and build; version published. Isolated grouped test: three observed detonations (two natural, one manual in the supplied test sequence), 174,305 damage conserved, no duplicate, missing observed or estimated Wildfire events; all named native status-861 observations excluded from grouped windows. Legacy test: one natural detonation, 61,118 damage conserved, no duplicate or periodic output. Mixed-party grouped test: 2,676 periodic records spanning 504.406 s and 999 combat records. Three local manual detonations (650, 895, 1,179; total 2,724) each match a single built and routed action 2878, not a tick or estimated label. Six foreign status-861 detonations (9,295 total) produced no local Wildfire damage. All nine named network/native delayed observations match; no grouped window for any. Status 861 is absent from all 197 grouped snapshots and allocations, including seven groups on local Wildfire targets during its active interval. All groups conserve 115,819 input/allocated damage, no local grouped output and no eligible legacy screen ticks built. The 206 mode-3 and 927 mode-4 network/native observations match by source, target, status and amount; two mode-4 pairs differ by 15/16 ms. Fourteen native mode-11 records remain unclassified. Outgoing built/routed damage totals match (184,643, 395 underlying impacts; 331 routed events after aggregation), including per-source/action/execution totals. These tests validate observed PvE Wildfire behavior, not independent parser parity, foreign per-status accuracy, native-only delayed variants or actual rendering. No owned repeating DoT was exercised in this Machinist party capture; preserve earlier separate Scholar/Thunder evidence and retest genuine owned repeating DoTs as needed. S07/S08/T11 remain partial overall. No raw captures or actor IDs committed. No runtime or version change.
+
+### 1.4.1.41 auto-attack icon validation
+
+Build and regression workflow 48644365587 completed successfully on code commit ee55249; release v1.4.1.41 and catalogue 266278b verified. Maintainer reports the icons working and confirms the Chocobo icon on actual pet auto-attacks. Close U01 as implemented. Specific tested jobs and settings combinations not recorded. Next diagnostic focus: generic Regen naming/attribution, with simultaneous raw periodic observation and structured combat output on Scholar before any behavioral changes. No runtime edits or version bump for this documentation checkpoint.
