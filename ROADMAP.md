@@ -11,7 +11,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 
 Scope decision (maintainer, 2026-12-11): retire A12 and T09 as mandatory objectives. ToucanTally is scrolling combat text, not an accuracy-certified combat meter. Retain the existing optional comparison tool and historical evidence, but do not require ACT/IINACT parity for completion. Continue internal captures, conservation checks, targeted ownership/duplicate tests and live validation. No claim of complete packet coverage or exact external-parser parity.
 
-49 of 55 objectives implemented (89.1%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
+50 of 55 objectives implemented (90.9%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
 
 | ID | Objective | State |
 |---|---|---|
@@ -31,7 +31,7 @@ Scope decision (maintainer, 2026-12-11): retire A12 and T09 as mandatory objecti
 | P14 | Selective ownership eviction | Implemented |
 | P15 | Disabled diagnostic overhead | Implemented |
 | P16 | Glyph and text allocations | Implemented |
-| P17 | Performance benchmark measurements | Implemented: measured formatter, text splitting and ownership cache trade-offs in workflow 47849429888; live profiling still pending |
+| P17 | Performance benchmark measurements | Implemented: component benchmarks and sustained live profiling completed; maintainer accepts current performance |
 | A01 | Combined DoT attribution | Implemented |
 | A02 | Combined HoT attribution | Implemented |
 | A03 | Historical periodic calibration | Implemented |
@@ -66,7 +66,7 @@ Scope decision (maintainer, 2026-12-11): retire A12 and T09 as mandatory objecti
 | T06 | Formatting parity | Implemented |
 | T07 | Benchmark harness | Implemented |
 | T08 | Recorded combat replay | Partial: 94- and 818-record live output captures inspected offline, including damage, effective healing, aggregation and shield conservation; production replay verified on synthetic fixtures only; real correlation journal/native decoding pending |
-| T10 | Stress testing | Partial: synthetic suites passed; sustained live sample covers 46,727 frames over 863.56 s, 510 dequeued events, zero capacity evictions; extreme burst density and native hook/GPU costs unverified |
+| T10 | Stress testing | Implemented: synthetic suites passed; sustained live sample covers 46,727 frames over 863.56 s, 510 dequeued events, zero capacity evictions; maintainer accepts stability and performance for release; extreme burst density and native hook/GPU costs not independently measured |
 | T11 | In-game validation | Partial: 818-record Astrologian capture preserves all recorded damage, effective healing and estimated shield totals through routing; ten merged lines and thirty shield attribution groups checked; one expected-heal count discrepancy needs packet evidence; full scenario coverage pending |
 | U01 | Player and pet auto-attack icons | Implemented: build passed; maintainer confirms player and actual pet auto-attack icons work in game |
 | U02 | Consolidated AoE healing and shields including self | Implemented: .45 build and regression suite passed; maintainer confirms direct healing, HoT and shield behavior in game |
@@ -317,3 +317,7 @@ Maintainer confirms Nascent Flash looks correct in the published 1.4.1.45 build.
 ### U02 and healing live checks — accepted
 
 Maintainer confirms the requested healing tests (Excogitation, Indomitability, Whispering Dawn and Sacred Soil, including the .45 grouping paths) have already been performed and are fine. Accept the reported live behavior and close U02; active progress is 49/55 (89.1%). Do not repeat these tests or require another paired recording absent a new symptom. This is maintainer confirmation, not a new independent capture analysis or an exact accuracy assertion; individual trigger variants such as Plenary Indulgence and Heart of Corundum remain opportunistic coverage rather than blockers. Remaining partial objectives are S06–S08, T08, T10 and T11. Prioritize a final code/validation review against the scrolling-text scope, including bounded caches, lifecycle cleanup, filters, duplicate paths and regression coverage. Avoid speculative attribution rewrites or mandatory reference-parser parity. No runtime edits or version bump.
+
+### Performance and stability scope accepted
+
+Maintainer reports the plugin is stable and performs very well after the earlier refinements, and explicitly requests skipping further performance/stability work. Existing component benchmarks, synthetic stress checks and sustained live profiling are sufficient for the scrolling-text release scope. Close T10 by acceptance of existing evidence, not by claiming new tests; update P17 to reflect completed live profiling. Active progress is 50/55 (90.9%). No further general performance audit, optimization rewrite or dedicated extreme-load testing required unless an actual symptom is reported. Retain the existing automated regression and stress checks in the normal build workflow. Remaining partial objectives are S06, S07, S08, T08 and T11; review them against practical user-visible behavior and existing evidence instead of pursuing exhaustive combat-meter accuracy. No repeat of accepted healing tests, mandatory external parser comparison, runtime edits or version bump. Unmeasured native/GPU costs and pathological loads remain limitations, not release blockers.
