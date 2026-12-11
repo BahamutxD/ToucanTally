@@ -44,6 +44,14 @@ jobs:
           if ($manifest.InternalName -ne 'ToucanTallyExtended' -or $manifest.DalamudApiLevel -ne 15 -or !$manifest.AssemblyVersion) { throw 'Unexpected packaged manifest' }
           if (!(Test-Path "$env:RUNNER_TEMP/verify/ToucanTallyExtended.dll")) { throw 'Missing plugin DLL' }
           Copy-Item LICENSE "$env:RUNNER_TEMP/verify/LICENSE"
+          Copy-Item AI_DISCLOSURE.md "$env:RUNNER_TEMP/verify/AI_DISCLOSURE.md"
+          @(
+            'ToucanTally Extended — maintained by BahamutxD; original Toucan Tally by Astraea.',
+            'License: GNU AGPL-3.0-or-later; see LICENSE.',
+            "Corresponding source: https://github.com/$env:GITHUB_REPOSITORY/tree/$env:GITHUB_SHA",
+            "Source archive: https://github.com/$env:GITHUB_REPOSITORY/archive/$env:GITHUB_SHA.zip",
+            'Original AI disclosure: docs/archive/AI_DISCLOSURE.md in corresponding source.'
+          ) | Set-Content "$env:RUNNER_TEMP/verify/SOURCE.txt" -Encoding utf8NoBOM
           if (!(Test-Path icon.png -PathType Leaf)) { throw 'Missing plugin icon' }
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/verify/images" | Out-Null
           Copy-Item icon.png "$env:RUNNER_TEMP/verify/images/icon.png" -Force
@@ -59,7 +67,12 @@ jobs:
           Expand-Archive release/latest.zip -DestinationPath "$env:RUNNER_TEMP/package-check" -Force
           $packaged = Get-Content "$env:RUNNER_TEMP/package-check/ToucanTallyExtended.json" -Raw | ConvertFrom-Json
           if ($packaged.IconUrl -ne $iconUrl -or $packaged.AssemblyVersion -ne $manifest.AssemblyVersion -or !(Test-Path "$env:RUNNER_TEMP/package-check/images/icon.png" -PathType Leaf)) { throw 'Packaged icon metadata or image missing' }
+          foreach ($required in @('ToucanTallyExtended.dll', 'LICENSE', 'AI_DISCLOSURE.md', 'SOURCE.txt')) {
+            if (!(Test-Path "$env:RUNNER_TEMP/package-check/$required" -PathType Leaf)) { throw "Missing packaged file: $required" }
+          }
           $version = $manifest.AssemblyVersion
+          [xml]$project = Get-Content ToucanTally/ToucanTally.csproj -Raw
+          if ([string]$project.Project.PropertyGroup.Version -ne $version) { throw 'Packaged version differs from project version' }
           $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$version/latest.zip"
           $manifest | Add-Member -Force NoteProperty DownloadLinkInstall $url
           $manifest | Add-Member -Force NoteProperty DownloadLinkUpdate $url
@@ -97,7 +110,13 @@ jobs:
             "already_published=true" >> $env:GITHUB_OUTPUT
             return
           }
-          gh release create $tag release/latest.zip --target "$env:GITHUB_SHA" --title "ToucanTally Extended $env:RELEASE_VERSION" --generate-notes
+          if ([version]$env:RELEASE_VERSION -le [version]$current[0].AssemblyVersion) { throw 'New release must advance the catalogue version' }
+          $notesFile = "docs/releases/$tag.md"
+          if (Test-Path $notesFile -PathType Leaf) {
+            gh release create $tag release/latest.zip --target "$env:GITHUB_SHA" --title "ToucanTally Extended $env:RELEASE_VERSION" --notes-file $notesFile
+          } else {
+            gh release create $tag release/latest.zip --target "$env:GITHUB_SHA" --title "ToucanTally Extended $env:RELEASE_VERSION" --generate-notes
+          }
           if ($LASTEXITCODE -ne 0) { throw 'Release creation failed' }
           Copy-Item release/repo.json repo.json -Force
           git config user.name "github-actions[bot]"

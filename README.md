@@ -1,86 +1,61 @@
 # ToucanTally Extended
 
-**A customizable scrolling combat text plugin for Final Fantasy XIV.**
+**Customizable scrolling combat text for Final Fantasy XIV.**
 
-ToucanTally Extended is an independently maintained fork of **[Toucan Tally by Astraea](https://github.com/astraeaffxiv/ToucanTally)**, extended and maintained by **[BahamutxD](https://github.com/BahamutxD/ToucanTally)**. The original project was requested by Nihal and was inspired by the World of Warcraft addon Parrot.
+ToucanTally Extended is an independently maintained plugin derived from [Toucan Tally by Astraea](https://github.com/astraeaffxiv/ToucanTally). Extended is maintained by [BahamutxD](https://github.com/BahamutxD/ToucanTally), with its own releases, configuration and support. It runs without the original plugin or an external combat parser.
 
-The fork expands the original with additional UI customization, experimental DoT/HoT attribution, shields, healing display improvements and automatic hit merging. The game’s own floating text can be hidden and replaced with scrolling text areas you arrange yourself.
+[Releases](https://github.com/BahamutxD/ToucanTally/releases) · [Report an issue](https://github.com/BahamutxD/ToucanTally/issues) · [Documentation](docs/README.md)
 
-> **Important:** Disable the original Toucan Tally before enabling ToucanTally Extended. The two plugins should not be active at the same time. For issues with this fork, use the [Extended repository](https://github.com/BahamutxD/ToucanTally), not the original author's issue tracker.
+## Installation
 
-## Install without compiling
+1. Open Dalamud settings with `/xlsettings`.
+2. Under **Experimental > Custom Plugin Repositories**, add and enable this URL:
 
-The plugin can be installed from a custom Dalamud plugin repository.
-
-1. In FFXIV, open Dalamud settings with `/xlsettings`.
-2. Under **Experimental > Custom Plugin Repositories**, add this repository URL:
    ```text
    https://raw.githubusercontent.com/BahamutxD/ToucanTally/main/repo.json
    ```
-3. Enable the repository and save the settings.
-4. Open the Dalamud plugin installer with `/xlplugins`, find **ToucanTally Extended**, and install it. If it does not appear immediately, reopen the installer or restart the game.
-5. Disable the original Toucan Tally if it is still installed.
 
-Updates are distributed through the same custom repository. **No local build is required** for normal installation. You can also find published builds under [Releases](https://github.com/BahamutxD/ToucanTally/releases).
+3. Save settings, open `/xlplugins`, and install **ToucanTally Extended**.
+4. Disable the original Toucan Tally before enabling Extended. Do not run both plugins together.
 
-On the first launch, Extended attempts to import the original Toucan Tally configuration and custom fonts. The original files are left untouched. You can choose the traditional Dalamud appearance or Extended's custom dark UI theme in the settings window.
+Normal updates use the same custom repository; no local compilation is needed. This is a third-party distribution, not an official Dalamud repository listing. On first launch, Extended attempts to import the original configuration and custom fonts without modifying the original files.
 
 ## Features
 
-- **Customizable combat text:** choose which outgoing and incoming damage, healing, buffs, debuffs and notifications appear.
-- **Scroll areas:** configure independent positions, fonts, colors, icons, text alignment and animation styles. Static vertical stacks begin at the opposite edge (bottom when growing up, top when growing down).
-- **Typography:** built-in game fonts or your own `.ttf` / `.otf` fonts; configurable outlines and sizing.
-- **Compact presentation:** hide ability icons or names, change number formats, customize critical/direct-hit markers, and adjust auto-attack visibility.
-- **Periodic effects:** improved tracking and naming of damage-over-time and heal-over-time events, including overlapping statuses.
-- **Heals and overheal:** outgoing HoT display, optional overheal amounts, and merge settings.
-- **Shields:** show estimated barrier gains as their own events; optionally combine healing and shields from the same action.
-- **Automatic multi-target merging:** group relevant AoE damage and healing events from one action.
-- **Filters:** hide specific abilities or status effects, or suppress low numbers.
-- **Debug diagnostics:** inspect received effects and shield gauge changes when troubleshooting.
+- Incoming and outgoing damage, healing, shields, misses, MP changes, local buff/debuff notifications, ability casts and killing blows.
+- Configurable scrolling areas, static stacks, animations, normal/sticky text, colors, fonts, number formats, icons and critical/direct-hit markers.
+- Player and pet auto-attack icons, owned pet/summon attribution and named periodic effects.
+- Automatic cast-based damage and direct healing aggregation, optional inclusion of self-healing, standalone shield merging and grouped HoT recipient-wave merging.
+- Optional overheal display, hiding full overheals, and combining healing with a corresponding shield gain.
+- Independent experimental grouped DoT and HoT engines, optional spell/status filters and minimum amounts.
+- Local opt-in diagnostics, structured recordings and development regression tools.
 
-**Accuracy note:** Shield amounts are estimated from changes in the game's shield-percentage gauge, not measured as a separate exact shield amount. Shield updates may be delayed or missed, and overlapping barriers are difficult to attribute. DoT/HoT attribution and splitting among overlapping statuses may also be approximate. AoE grouping and heal/shield pairing use timing and identity heuristics. These are convenience features rather than a combat parser.
+## Getting started
 
-## Commands
+| Command | Purpose |
+| --- | --- |
+| `/toucanex` | Open settings |
+| `/toucanex move` | Move and resize scroll areas; hold Shift to override snapping |
+| `/toucanex debug` | Open diagnostics and experimental periodic settings |
 
-| Command | Description |
-|---|---|
-| `/toucanex` | Open the configuration window |
-| `/toucanex move` | Move or resize scroll areas; snapping can be overridden with Shift |
-| `/toucanex debug` | Open diagnostics |
+Start with **General** to choose appearance and merging, **Scroll areas** to position text, and **Events** to select categories and destinations. Use the sample preview to adjust styling outside combat.
 
-## Settings
+For party-wide healing totals, enable heal merging, automatic cast-based merging and **Include self in AoE healing and shield totals**; enable both corresponding incoming/outgoing categories. **Merge standalone shields from the same cast** controls separate barrier lines. Named owned HoT waves use the experimental grouped HoT engine; the grouped engines are independently opt-in in the debug window. Change experimental settings outside combat.
 
-- **Home:** starting point with quick links to the main settings pages.
-- **General:** native text visibility, master fonts, number and icon options, healing, shields, merging and reset.
-- **Scroll areas:** area positions, dimensions, regular/sticky text styles, animation and icon settings.
-- **Events:** visibility, assigned area, color, merging, and minimum amounts by event type.
-- **Modifiers:** critical hit and other modifier styling.
-- **Filters:** skill and status visibility rules.
-- **About:** original creator, fork maintainer, license and links to both GitHub repositories.
+If an ability notification is missing, check **Events > Your ability casts**, its assigned area and the Filters page. Buff/debuff gain and fade notifications have their own settings.
 
-## Developer information
+## Scope and limitations
 
-The source is available in this repository. The plugin uses Dalamud and FFXIVClientStructs to observe combat text, action effects and periodic ticks.
+Extended is a presentation plugin, not a DPS meter or an accuracy-certified combat parser. It does not need ACT or IINACT. Overlapping periodic effects, shield gauge changes and some ownership/overheal decisions require estimates; a tilde marks estimated labels when names are shown. Some events may be missed, filtered, delayed, split or dropped to keep text readable. The grouped engines remain opt-in and experimental. Native hooks can require updates after game patches.
 
-To compile for development, you will need the appropriate .NET SDK, Dalamud development environment and FFXIVClientStructs dependencies:
+Diagnostics are disabled by default. Share only short, relevant, reviewed recordings when reporting an issue: raw debug logs may include character names and other identifiers. Structured captures contain numeric actor IDs. See [troubleshooting and validation](docs/COMBAT_VALIDATION.md).
 
-```powershell
-dotnet build ToucanTally/ToucanTally.csproj -c Debug
-```
+## Development and license
 
-Release builds are produced by the [GitHub Actions workflow](https://github.com/BahamutxD/ToucanTally/actions). This is separate from the public installation procedure above.
+Build and publication instructions: [release guide](docs/RELEASING.md). The [roadmap](ROADMAP.md) records the release scope and maintenance status. Source and modification history are public in this repository; release tags identify the corresponding source.
 
-## Credits and source projects
+Original creator: **Astraea**. Extended maintainer: **BahamutxD**. Original request: **Nihal**. Inspiration: **Parrot** for World of Warcraft.
 
-| Role | Credit |
-|---|---|
-| Original creator | **Astraea** — [Original Toucan Tally](https://github.com/astraeaffxiv/ToucanTally) |
-| Extended fork maintainer | **BahamutxD** — [ToucanTally Extended](https://github.com/BahamutxD/ToucanTally) |
-| Original request | **Nihal** |
-| Inspiration | **Parrot** for World of Warcraft |
+Extended is a derivative of the original project, not an official release by its creator. Original credits and history are retained. Licensed under [GNU AGPL-3.0-or-later](LICENSE), as specified by the project. See [AI assistance and provenance](AI_DISCLOSURE.md).
 
-This fork retains the original author attribution, repository history and license. It is not an official release of the original project.
-
-## License and AI disclosure
-
-Licensed under **GNU AGPL-3.0-or-later**. See [LICENSE](LICENSE) for the full terms and [AI_DISCLOSURE.md](AI_DISCLOSURE.md) for the project's AI disclosure.
+Final Fantasy XIV is a game by Square Enix. This project is unofficial and is not affiliated with Square Enix or the Dalamud team. Use of third-party tools is subject to the game's rules.

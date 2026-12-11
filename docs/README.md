@@ -1,0 +1,14 @@
+# Documentation
+
+## Current guides
+
+- [Installation, features and settings](../README.md)
+- [Troubleshooting and combat validation](COMBAT_VALIDATION.md)
+- [Build and release procedure](RELEASING.md)
+- [Release-readiness audit](RELEASE_AUDIT.md)
+- [Current maintenance roadmap](../ROADMAP.md)
+- [License](../LICENSE) and [AI assistance/provenance](../AI_DISCLOSURE.md)
+
+## Historical material
+
+The [archive](archive/README.md) contains the detailed development roadmap, prior validation records, reference-parser research and original AI disclosure. These are historical snapshots, not current installation instructions or open release requirements.

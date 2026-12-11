@@ -1,14 +1,15 @@
-# AI disclosure
+# AI assistance and provenance
 
-This plugin was built with AI assistance. Per the
-[Dalamud AI Usage Policy](https://dalamud.dev/plugin-publishing/ai-policy/), the level of involvement is:
+## ToucanTally Extended
 
-**Pair.** Human prompts as both human and AI both act on the task equally; Human understands internals clearly.
+The Extended development history includes substantial generative-AI assistance. ChatGPT has helped investigate game-event behavior, review source, implement changes, write regression fixtures, analyze diagnostic captures and prepare documentation. BahamutxD sets the project's goals, makes product decisions, runs builds and performs live gameplay tests. The repository history records the changes and the validation documents distinguish observed results from estimates and untested cases.
 
-Claude did most of the research for existing clientstructs, and wrote most of the animation code. 
-I set the scope, made every design decision, ran every in-game test session, and reviewed and tested all of the code line by
-line. I understand how it works and can explain the implementation choices.
+This is an editorial record of the development process, not a claim that the maintainer personally authored or line-by-line reviewed every change. It is not a maintainer-written declaration for an official Dalamud submission.
 
-No AI-generated assets are included. The icon was hand created.
+The existing icon and original attribution are retained; this release preparation does not introduce new audiovisual assets. The original author's statement about the original assets and development process is preserved separately.
 
-- Astraea (astraeaffxiv)
+For any future official Dalamud submission, the maintainer must write their own accurate disclosure, confirm the applicable code/asset classifications and meet the then-current [AI Usage Policy](https://dalamud.dev/plugin-publishing/ai-policy/). The custom-repository release does not imply official approval.
+
+## Original Toucan Tally
+
+Read [Astraea's original disclosure, preserved verbatim](docs/archive/AI_DISCLOSURE.md). It describes the upstream project's development, not the subsequent Extended changes.

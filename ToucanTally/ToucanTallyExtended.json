@@ -3,7 +3,7 @@
   "Name": "ToucanTally Extended",
   "InternalName": "ToucanTallyExtended",
   "Punchline": "Enhanced scrolling combat text",
-  "Description": "Extended fork of Astraea's Toucan Tally, with additional customization, periodic damage and healing tracking, and experimental shield and AoE tracking. /toucanex opens settings. Disable the original plugin before enabling Extended.",
+  "Description": "Independently maintained extension of Astraea's Toucan Tally. Customizable scrolling damage, healing, shields, periodic effects and multi-target totals. Estimates may be approximate; grouped DoT/HoT engines are opt-in. /toucanex opens settings. Disable the original plugin before enabling Extended.",
   "RepoUrl": "https://github.com/BahamutxD/ToucanTally",
   "ApplicableVersion": "any",
   "IconUrl": "https://raw.githubusercontent.com/BahamutxD/ToucanTally/8fff22c3539dcc56c4468a0596b9fa6c96df15ac/icon.png",
