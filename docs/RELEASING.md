@@ -16,7 +16,7 @@ Use the [Build and publish Extended workflow](https://github.com/BahamutxD/Touca
 ## Release checklist
 
 1. Review the current main commit, release notes, manifest, attribution and version in `ToucanTally/ToucanTally.csproj`. Do not hand-edit the published catalogue for an unpublished version.
-2. Run the workflow with **publish = false** for a package-only smoke build. Verify the build log, regression suite and artifact; check `latest.zip` contains the DLL, manifest, license, source pointer and icon. A new build of the prepared .46 source has not yet been run.
+2. Run the workflow with **publish = false** for a package-only smoke build. Verify the build log, regression suite and artifact; check `latest.zip` contains the DLL, manifest, license, source pointer and icon. The published .46 workflow has passed; apply this check to subsequent releases.
 3. When satisfied, dispatch a fresh workflow on main with **publish = true**. The workflow publishes a versioned release and then updates `repo.json`. Never rerun an old failed SHA after correcting main.
 4. Confirm the new release tag, asset and catalogue AssemblyVersion/download URLs agree. Check the plugin installer reports the new version without changing the installation identity.
 

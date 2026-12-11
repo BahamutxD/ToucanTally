@@ -2,8 +2,8 @@
 
 **Release scope complete: 55/55 active objectives (100%).** This denotes completion of the agreed scrolling-text feature and validation scope, not a proof of perfect combat-event capture or a formal certification.
 
-- Published baseline: **1.4.1.45**, code `ef009aa`, catalogue `2252f6c`, [successful workflow](https://github.com/BahamutxD/ToucanTally/actions/runs/48676867921).
-- Prepared release: **1.4.1.46**, documentation, manifest and release packaging updates; new package build/publication pending maintainer dispatch.
+- Published release: **1.4.1.46**, code `0f30aef`, catalogue `4a06d61`, [successful workflow](https://github.com/BahamutxD/ToucanTally/actions/runs/48680864728).
+- Runtime baseline: **1.4.1.45**, code `ef009aa`, [successful workflow](https://github.com/BahamutxD/ToucanTally/actions/runs/48676867921). No runtime/test source changes in .46. Maintenance phase.
 - Maintainer accepts current gameplay, summon support, healing/shield merging, performance and stability. Close the remaining technical milestones against their practical purpose and existing evidence. No additional tests are required merely to exhaust every theoretical case.
 - A12 and T09 (external reference-parser comparison) were retired from the active scope on 2026-12-11. Historical tools remain optional.
 - No change to combat processing, ownership, grouping policy, existing defaults or installation identity in the release preparation.

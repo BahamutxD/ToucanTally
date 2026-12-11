@@ -31,4 +31,6 @@ Reviewed baseline: `1876e17dc949261b126499711d0e0303144d1be9` (published .45 run
 - Official repository submission, security certification and detaching/renaming the fork are not part of this release. Original source and notices must remain available.
 - Maintainer accepts 55/55 agreed roadmap objectives for maintenance; completion is a scope decision, not a numerical accuracy score. Reopen specific issues if actual symptoms are reported.
 
-Publication is not performed by this audit. Follow [release guide](RELEASING.md).
+## Publication follow-up — 2026-12-11
+
+Maintainer dispatched [workflow 48680864728](https://github.com/BahamutxD/ToucanTally/actions/runs/48680864728), job 149631041936, at `0f30aef5f3ec5eba3ad981636f6f114b3e31c656`. All regression, stress, benchmark, compilation, package-validation and publication steps succeeded. Build: zero warnings and zero errors. Published tag v1.4.1.46 targets that commit; catalogue `4a06d6147d44fa325e3a725ac03115d8036fa055` advertises 1.4.1.46. Release asset latest.zip is 188,165 bytes; API-reported SHA-256 9f8b04531d6236197138651ca27cd25f421102603e4542da79cafa6effa90055. Package bytes were not independently downloaded/rehashed. This verifies build and distribution, not a new in-game installation test. Runtime and test code are unchanged from .45. Release preparation gates are complete; maintenance continues as needed.
