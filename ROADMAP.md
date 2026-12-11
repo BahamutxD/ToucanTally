@@ -11,7 +11,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 
 Scope decision (maintainer, 2026-12-11): retire A12 and T09 as mandatory objectives. ToucanTally is scrolling combat text, not an accuracy-certified combat meter. Retain the existing optional comparison tool and historical evidence, but do not require ACT/IINACT parity for completion. Continue internal captures, conservation checks, targeted ownership/duplicate tests and live validation. No claim of complete packet coverage or exact external-parser parity.
 
-50 of 55 objectives implemented (90.9%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
+51 of 55 objectives implemented (92.7%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
 
 | ID | Objective | State |
 |---|---|---|
@@ -48,7 +48,7 @@ Scope decision (maintainer, 2026-12-11): retire A12 and T09 as mandatory objecti
 | S03 | Missing caster recovery in action hooks | Implemented |
 | S04 | Delayed periodic attribution | Implemented: preserve known source ownership at packet time |
 | S05 | Missing caster recovery in combat text | Implemented: unique named action impact recovery |
-| S06 | Special summons | Partial: zone-scoped ownership implemented; live Astrologian capture shows four Stellar Explosion damage events from non-local sources and associated heals, with routing conservation; basic Embrace and Whispering Dawn, Seraph/Consolation and fairy transitions, Summoner rotating summons, Automaton Queen and Living Shadow pass observed ownership/routing checks; independent source completeness and post-despawn edge cases remain pending |
+| S06 | Special summons | Implemented: prior recorded ownership/routing checks for Astrologian, Scholar, Summoner, Machinist and Dark Knight; maintainer additionally confirms Beastmaster testing and accepts summon behavior |
 | S07 | Indirect damage | Partial: recover self-sourced named damage from unique packet candidates; Wildfire cross-path duplicate and false periodic candidate confirmed; targeted fix in 1.4.1.40 passes observed isolated grouped/legacy and mixed-party tests; other indirect cases need captures |
 | S08 | Duplicate prevention validation | Partial: packet-local killing notification safeguard; no identical records in 818-record Astrologian capture, and all 196 damage records matched one-for-one across stages; native-source completeness and other duplicate cases pending |
 | M01 | Correct damage impact counts | Implemented |
@@ -321,3 +321,7 @@ Maintainer confirms the requested healing tests (Excogitation, Indomitability, W
 ### Performance and stability scope accepted
 
 Maintainer reports the plugin is stable and performs very well after the earlier refinements, and explicitly requests skipping further performance/stability work. Existing component benchmarks, synthetic stress checks and sustained live profiling are sufficient for the scrolling-text release scope. Close T10 by acceptance of existing evidence, not by claiming new tests; update P17 to reflect completed live profiling. Active progress is 50/55 (90.9%). No further general performance audit, optimization rewrite or dedicated extreme-load testing required unless an actual symptom is reported. Retain the existing automated regression and stress checks in the normal build workflow. Remaining partial objectives are S06, S07, S08, T08 and T11; review them against practical user-visible behavior and existing evidence instead of pursuing exhaustive combat-meter accuracy. No repeat of accepted healing tests, mandatory external parser comparison, runtime edits or version bump. Unmeasured native/GPU costs and pathological loads remain limitations, not release blockers.
+
+### Special summon coverage accepted
+
+Maintainer confirms Summoner, Scholar, Dark Knight and Beastmaster have already been tested and questions why summons remain open. Prior recorded checks also cover Machinist Automaton Queen and Astrologian Stellar Explosion. Close S06 for the practical scrolling-text scope; Beastmaster coverage is maintainer-reported, not independently analyzed from a new capture. No known unresolved summon symptom requires another test. Rare post-despawn and future-job cases remain ordinary maintenance, not release blockers. Active progress is 51/55 (92.7%). Remaining partial objectives: S07 indirect damage (Wildfire fix already validated; no new known symptom), S08 duplicate prevention (existing targeted regression/live evidence), T08 recorded replay (tools implemented, live output analyzed; complete native decoding replay outside scope), T11 final acceptance. Review existing evidence and completion criteria rather than request repeated tests; no new runtime edits or version bump.
