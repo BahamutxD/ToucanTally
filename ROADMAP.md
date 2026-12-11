@@ -11,7 +11,7 @@ ToucanTally is a standalone Dalamud scrolling combat text plugin, licensed AGPL-
 
 Scope decision (maintainer, 2026-12-11): retire A12 and T09 as mandatory objectives. ToucanTally is scrolling combat text, not an accuracy-certified combat meter. Retain the existing optional comparison tool and historical evidence, but do not require ACT/IINACT parity for completion. Continue internal captures, conservation checks, targeted ownership/duplicate tests and live validation. No claim of complete packet coverage or exact external-parser parity.
 
-48 of 55 objectives implemented (87.3%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
+49 of 55 objectives implemented (89.1%); partial work is not counted. Implementation is not equivalent to in-game validation. IDs below are the planning IDs, not necessarily the historical commit-message numbering.
 
 | ID | Objective | State |
 |---|---|---|
@@ -69,7 +69,7 @@ Scope decision (maintainer, 2026-12-11): retire A12 and T09 as mandatory objecti
 | T10 | Stress testing | Partial: synthetic suites passed; sustained live sample covers 46,727 frames over 863.56 s, 510 dequeued events, zero capacity evictions; extreme burst density and native hook/GPU costs unverified |
 | T11 | In-game validation | Partial: 818-record Astrologian capture preserves all recorded damage, effective healing and estimated shield totals through routing; ten merged lines and thirty shield attribution groups checked; one expected-heal count discrepancy needs packet evidence; full scenario coverage pending |
 | U01 | Player and pet auto-attack icons | Implemented: build passed; maintainer confirms player and actual pet auto-attack icons work in game |
-| U02 | Consolidated AoE healing and shields including self | Partial: .45 build passed and maintainer confirms grouping after reported standalone shield issue; direct cast and HoT-specific coverage not separately confirmed |
+| U02 | Consolidated AoE healing and shields including self | Implemented: .45 build and regression suite passed; maintainer confirms direct healing, HoT and shield behavior in game |
 
 ## Recent checkpoints
 
@@ -313,3 +313,7 @@ Maintainer confirmed Events > Your ability casts was disabled in the initial cap
 ### Nascent Flash icon follow-up — resolved
 
 Maintainer confirms Nascent Flash looks correct in the published 1.4.1.45 build. Close the reported icon issue; no additional alias or runtime change justified. Specific trigger variants and screenshots were not supplied, so this is confirmation of the reported symptom, not exhaustive icon coverage. Chain Stratagem cast notification also resolved by configuration. Next focused live validation: owned direct AoE healing including self, owned grouped HoT waves, and visible triggered Excogitation (1220); collect paired combat and periodic observations during a short Scholar party encounter with both grouped authorities and include-self support merging enabled. Additional Plenary Indulgence and Heart of Corundum tests can be opportunistic. No external-parser parity requirement. U02 remains partial and active objective count unchanged (48/55). No version bump.
+
+### U02 and healing live checks — accepted
+
+Maintainer confirms the requested healing tests (Excogitation, Indomitability, Whispering Dawn and Sacred Soil, including the .45 grouping paths) have already been performed and are fine. Accept the reported live behavior and close U02; active progress is 49/55 (89.1%). Do not repeat these tests or require another paired recording absent a new symptom. This is maintainer confirmation, not a new independent capture analysis or an exact accuracy assertion; individual trigger variants such as Plenary Indulgence and Heart of Corundum remain opportunistic coverage rather than blockers. Remaining partial objectives are S06–S08, T08, T10 and T11. Prioritize a final code/validation review against the scrolling-text scope, including bounded caches, lifecycle cleanup, filters, duplicate paths and regression coverage. Avoid speculative attribution rewrites or mandatory reference-parser parity. No runtime edits or version bump.
