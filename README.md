@@ -50,6 +50,16 @@ Extended is a presentation plugin, not a DPS meter or an accuracy-certified comb
 
 Diagnostics are disabled by default. Share only short, relevant, reviewed recordings when reporting an issue: raw debug logs may include character names and other identifiers. Structured captures contain numeric actor IDs. See [troubleshooting and validation](docs/COMBAT_VALIDATION.md).
 
+## Support development
+
+ToucanTally Extended is free and open source. Community feedback helps improve the plugin and keep it maintained.
+
+- [Report bugs or suggest features](https://github.com/BahamutxD/ToucanTally/issues).
+- [Contribute code or documentation](https://github.com/BahamutxD/ToucanTally/pulls).
+- Help validate changes by sharing reproducible test results and reviewed diagnostic logs when requested.
+
+Thank you to everyone who contributes feedback, testing and improvements, and to the original Toucan Tally contributors.
+
 ## Development and license
 
 Build and publication instructions: [release guide](docs/RELEASING.md). The [roadmap](ROADMAP.md) records the release scope and maintenance status. Source and modification history are public in this repository; release tags identify the corresponding source.
