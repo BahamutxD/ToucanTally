@@ -70,4 +70,4 @@ Extended is a derivative of the original project, not an official release by its
 
 Final Fantasy XIV is a game by Square Enix. This project is unofficial and is not affiliated with Square Enix or the Dalamud team. Use of third-party tools is subject to the game's rules.
 
-Support me on Ko-Fi https://ko-fi.com/bahamutxd/gallery
+Support me on Ko-Fi https://ko-fi.com/bahamutxd
