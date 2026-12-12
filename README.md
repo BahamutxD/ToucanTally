@@ -69,3 +69,5 @@ Original creator: **Astraea**. Extended maintainer: **BahamutxD**. Original requ
 Extended is a derivative of the original project, not an official release by its creator. Original credits and history are retained. Licensed under [GNU AGPL-3.0-or-later](LICENSE), as specified by the project. See [AI assistance and provenance](AI_DISCLOSURE.md).
 
 Final Fantasy XIV is a game by Square Enix. This project is unofficial and is not affiliated with Square Enix or the Dalamud team. Use of third-party tools is subject to the game's rules.
+
+Support me on Ko-Fi https://ko-fi.com/bahamutxd/gallery
