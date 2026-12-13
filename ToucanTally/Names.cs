@@ -119,6 +119,47 @@ internal sealed class Names
         [18990] = 36923,
     };
 
+    // Internal elemental summon attacks can borrow their corresponding hotbar icon.
+    private readonly Dictionary<uint, uint> summonAttackIcons = new();
+
+    private uint SummonAttackIcon(uint id)
+    {
+        var pair = id switch
+        {
+            0x64F3u => ("Glittering Ruby", "Summon Ruby"),
+            0x64F4u => ("Glittering Topaz", "Summon Topaz"),
+            0x64F5u => ("Glittering Emerald", "Summon Emerald"),
+            0x64F6u => ("Burning Strike", "Summon Ifrit"),
+            0x64F7u => ("Rock Buster", "Summon Titan"),
+            0x64F8u => ("Aerial Slash", "Summon Garuda"),
+            0x64F9u => ("Inferno", "Summon Ifrit"),
+            0x64FAu => ("Earthen Fury", "Summon Titan"),
+            0x64FBu => ("Aerial Blast", "Summon Garuda"),
+            0x64FCu => ("Inferno II", "Summon Ifrit II"),
+            0x64FDu => ("Earthen Fury II", "Summon Titan II"),
+            0x64FEu => ("Aerial Blast II", "Summon Garuda II"),
+            _ => (string.Empty, string.Empty),
+        };
+        if (pair.Item1.Length == 0) return 0;
+        if (summonAttackIcons.TryGetValue(id, out var cached)) return cached;
+        var sheet = Plugin.DataManager.GetExcelSheet<Action>(ClientLanguage.English);
+        if (sheet == null || sheet.GetRowOrDefault(id) is not { } attack || attack.IsPvP ||
+            !string.Equals(attack.Name.ExtractText(), pair.Item1, System.StringComparison.OrdinalIgnoreCase))
+            return summonAttackIcons[id] = 0;
+        var icons = new HashSet<uint>();
+        foreach (var action in sheet)
+        {
+            if (action.IsPvP || action.ClassJob.RowId == 0 || action.ClassJobLevel == 0 ||
+                !string.Equals(action.Name.ExtractText(), pair.Item2, System.StringComparison.OrdinalIgnoreCase))
+                continue;
+            uint icon = action.Icon;
+            if (icon != 0 && !PlaceholderIcons.Contains(icon)) icons.Add(icon);
+        }
+        uint result = 0;
+        if (icons.Count == 1) foreach (var icon in icons) result = icon;
+        return summonAttackIcons[id] = result;
+    }
+
     /// <summary>
     /// The icon of an action or item, or 0 when there is no real one, so that no icon is drawn at all. Placeholder
     /// icons count as unknown (unless the action is one of the aliases above, which borrow the icon of the action
@@ -141,7 +182,7 @@ internal sealed class Names
                     return PlaceholderIcons.Contains(aliasIcon) ? 0u : aliasIcon;
                 }
 
-                return 0;
+                return kind == ActionType.Action ? SummonAttackIcon(id) : 0;
 
             case ActionType.Item:
                 return (uint)(items?.GetRowOrDefault(id)?.Icon ?? 0);
