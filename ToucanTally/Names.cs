@@ -135,9 +135,9 @@ internal sealed class Names
             0x64F9u => ("Inferno", "Summon Ifrit"),
             0x64FAu => ("Earthen Fury", "Summon Titan"),
             0x64FBu => ("Aerial Blast", "Summon Garuda"),
-            0x64FCu => ("Inferno II", "Summon Ifrit II"),
-            0x64FDu => ("Earthen Fury II", "Summon Titan II"),
-            0x64FEu => ("Aerial Blast II", "Summon Garuda II"),
+            0x64FCu => ("Inferno", "Summon Ifrit II"),
+            0x64FDu => ("Earthen Fury", "Summon Titan II"),
+            0x64FEu => ("Aerial Blast", "Summon Garuda II"),
             _ => (string.Empty, string.Empty),
         };
         if (pair.Item1.Length == 0) return 0;
