@@ -15,6 +15,7 @@
     <Compile Include="../../ToucanTally/Events/OwnershipMemory.cs" Link="OwnershipMemory.cs" />
     <Compile Include="../../ToucanTally/Events/CasterOwnership.cs" Link="CasterOwnership.cs" />
     <Compile Include="../../ToucanTally/Events/PeriodicOwnership.cs" Link="PeriodicOwnership.cs" />
+    <Compile Include="../../ToucanTally/Events/GameDataRules.cs" Link="GameDataRules.cs" />
     <Compile Include="../../ToucanTally/Events/PeriodicEvidence.cs" Link="PeriodicEvidence.cs" />
     <Compile Include="../../ToucanTally/Events/PeriodicObservation.cs" Link="PeriodicObservation.cs" />
     <Compile Include="../../ToucanTally/Events/GroupedDotWindow.cs" Link="GroupedDotWindow.cs" />

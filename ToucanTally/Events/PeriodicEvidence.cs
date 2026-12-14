@@ -11,12 +11,12 @@ internal sealed class PeriodicEvidence
     // confirmed to produce the same impact in named screen damage (action 2878).
     // Keep that established direct path authoritative; never learn this status
     // as a repeating effect or allocate unrelated unnamed ticks to it.
-    internal static bool IsDelayedDamage(uint status) => status == 861;
+    internal static bool IsDelayedDamage(uint status) => GameDataRules.IsDelayedDamage(status);
 
     // Confirmed .42 mode-4/screen overlaps: Plenary Indulgence, Excogitation,
     // Heart of Corundum. These triggered heals retain named screen authority.
     // Named repeating ground heals must remain eligible.
-    internal static bool IsTriggeredHeal(uint status) => status is 1219 or 1220 or 2685;
+    internal static bool IsTriggeredHeal(uint status) => GameDataRules.IsTriggeredHeal(status);
 
     internal static bool IsNonRepeating(uint status, bool healing)
         => healing ? IsTriggeredHeal(status) : IsDelayedDamage(status);

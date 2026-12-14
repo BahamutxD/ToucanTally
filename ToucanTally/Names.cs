@@ -108,38 +108,12 @@ internal sealed class Names
     /// Triggered or delayed effects whose own row has no icon, mapped to the action the player knows them by.
     /// Earthly Star's burst arrives as Stellar Burst / Stellar Explosion, and the Warrior's counter-attack as Retaliation.
     /// </summary>
-    private static readonly Dictionary<uint, uint> IconAliases = new()
-    {
-        [7440] = 7439,
-        [7441] = 7439,
-        [8324] = 7439,
-        [44402] = 7439,
-        [44403] = 7439,
-        [44404] = 7439,
-        [18990] = 36923,
-    };
-
     // Internal elemental summon attacks can borrow their corresponding hotbar icon.
     private readonly Dictionary<uint, uint> summonAttackIcons = new();
 
     private uint SummonAttackIcon(uint id)
     {
-        var pair = id switch
-        {
-            0x64F3u => ("Glittering Ruby", "Summon Ruby"),
-            0x64F4u => ("Glittering Topaz", "Summon Topaz"),
-            0x64F5u => ("Glittering Emerald", "Summon Emerald"),
-            0x64F6u => ("Burning Strike", "Summon Ifrit"),
-            0x64F7u => ("Rock Buster", "Summon Titan"),
-            0x64F8u => ("Aerial Slash", "Summon Garuda"),
-            0x64F9u => ("Inferno", "Summon Ifrit"),
-            0x64FAu => ("Earthen Fury", "Summon Titan"),
-            0x64FBu => ("Aerial Blast", "Summon Garuda"),
-            0x64FCu => ("Inferno", "Summon Ifrit II"),
-            0x64FDu => ("Earthen Fury", "Summon Titan II"),
-            0x64FEu => ("Aerial Blast", "Summon Garuda II"),
-            _ => (string.Empty, string.Empty),
-        };
+        var pair = Events.GameDataRules.SummonAttack(id);
         if (pair.Item1.Length == 0) return 0;
         if (summonAttackIcons.TryGetValue(id, out var cached)) return cached;
         var sheet = Plugin.DataManager.GetExcelSheet<Action>(ClientLanguage.English);
@@ -176,7 +150,7 @@ internal sealed class Names
                     return icon;
                 }
 
-                if (IconAliases.TryGetValue(id, out var aliasId))
+                if (Events.GameDataRules.IconAliases.TryGetValue(id, out var aliasId))
                 {
                     uint aliasIcon = actions?.GetRowOrDefault(aliasId)?.Icon ?? 0;
                     return PlaceholderIcons.Contains(aliasIcon) ? 0u : aliasIcon;
@@ -302,28 +276,13 @@ internal sealed class Names
                         return procIcons[statusId] = (uint)trait.Icon;
         }
         // Follow-up actions can have no job level in the sheet. Use known action rows first.
-        var explicitAction = name switch
-        {
-            "Wrathful" => 36924u,
-            "Primal Ruination Ready" => 36925u,
-            _ => 0u,
-        };
+        var explicitAction = Events.GameDataRules.ProcAction(name);
         if (explicitAction != 0)
         {
             var direct = ActionIcon(ActionType.Action, explicitAction);
             if (direct != 0) return procIcons[statusId] = direct;
         }
-        var actionName = name switch
-        {
-            "Firestarter" => "Fire III",
-            "Thunderhead" => "Thunder",
-            "Wrathful" => "Primal Wrath",
-            "Dive Ready" => "Mirage Dive",
-            "Silken Symmetry" => "Reverse Cascade",
-            "Silken Flow" => "Fountainfall",
-            _ => name.EndsWith(" Ready", System.StringComparison.OrdinalIgnoreCase)
-                ? name[..^6] : string.Empty,
-        };
+        var actionName = Events.GameDataRules.ProcName(name);
         var icons = new HashSet<uint>();
         var sheet = Plugin.DataManager.GetExcelSheet<Action>(ClientLanguage.English);
         if (actionName.Length != 0 && sheet != null)

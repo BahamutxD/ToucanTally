@@ -1,0 +1,29 @@
+# Patch compatibility
+
+This checklist records assumptions, not guarantees of future compatibility.
+
+## Native interfaces (highest priority)
+- Check Dalamud SDK/API and FFXIVClientStructs compatibility before loading. Verify ActorControl, ActionEffect, ScreenLog and ProcessHotDot hook signatures and availability. A resolved address alone does not establish a correct signature.
+- ActorControl categories 0x604/0x605 and argument layout, periodic modes 3/4, effect flags and extended amounts in Hooks/Effects.cs are observed protocol assumptions. Validate against fresh captures.
+- Check ownership and pet entity resolution, including despawn and zone boundaries.
+
+## Game-specific rules
+- Events/GameDataRules.cs: action icon aliases (Earthly Star, retaliation), elemental summon attack IDs and expected English names, proc aliases, Wildfire 861 and triggered heals 1219/1220/2685. The latter affect event authority, not just appearance. Review before enabling grouped periodic output after a major patch.
+- Events/PeriodicIconAlias.cs: Nascent Flash/Glint and Doton; Names.cs validates the destination action name. Summon mappings likewise validate source names and unique destination icons. Legacy numeric icon aliases and explicit proc action IDs are not yet name-validated.
+- Events/AutoAttackIcons.cs: fixed presentation icons. Names.cs: placeholder icons, Addon row IDs, action categories, Dualcast trait lookup.
+- Names.cs and Events/BarrierDescription.cs: English description heuristics. Review new status wording and native named observations. Do not treat descriptions as authoritative mechanical metadata.
+
+## Correlation assumptions
+- GroupedDotWindow uses framework update boundaries, not server tick identifiers. Verify source coverage, missing sources, recovery and no duplicate output. Combined owned DoT notifications preserve estimated owned totals, not exact individual amounts.
+- PeriodicCalibration uses recent empirical samples; unknown weights can still yield equal allocation internally. Never interpret estimates as exact combat accounting.
+- ShieldTracker estimates net shield gauge increases, not individual barrier strength. Overlay shield pairing uses execution identity and a 3500 ms window. Check mixed overheal, self/party, pure shields and existing barriers.
+- CastMemory, HealMemory, SupportAoeBatcher and Aggregator use bounded correlation windows. Verify delayed impacts, repeated equal amounts and cast completion after patch.
+
+## Release gate
+1. Run correlation regression tests, stress tests and benchmarks via the build workflow.
+2. Verify native hooks on the supported client; disable unverified grouped authorities rather than assume compatibility.
+3. Capture representative direct damage/heals, pet attacks, periodic damage/heals, delayed/triggered effects, and barriers in solo and party contexts.
+4. Review icon aliases against current sheets, check unknown effects and duplicate/missing notifications.
+5. Check settings migration, rendering and clean unload. Publish only after review.
+
+Synthetic tests cannot establish native ABI compatibility or prove complete server-side attribution. Keep captures and documented exceptions current.
