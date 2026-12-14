@@ -11,7 +11,7 @@ This checklist records assumptions, not guarantees of future compatibility.
 - Events/GameDataRules.cs: action icon aliases (Earthly Star, retaliation), elemental summon attack IDs and expected English names, proc aliases, Wildfire 861 and triggered heals 1219/1220/2685. The latter affect event authority, not just appearance. Review before enabling grouped periodic output after a major patch.
 - Events/PeriodicIconAlias.cs: Nascent Flash/Glint and Doton; Names.cs validates the destination action name. Summon mappings likewise validate source names and unique destination icons. Legacy numeric icon alias destinations and explicit proc action IDs now require matching English PvE action names. Legacy alias source IDs still require manual review; mismatched destinations fall back to no alias.
 - Events/AutoAttackIcons.cs: fixed presentation icons. Names.cs: placeholder icons, Addon row IDs, action categories, Dualcast trait lookup.
-- Names.cs and Events/BarrierDescription.cs: English description heuristics. Review new status wording and native named observations. Do not treat descriptions as authoritative mechanical metadata.
+- Events/GameDataRules.cs: centralized English periodic and barrier description heuristics, called by Names.cs and Events/BarrierDescription.cs. Review new status wording and native named observations. Do not treat descriptions as authoritative mechanical metadata.
 
 ## Correlation assumptions
 - GroupedDotWindow uses framework update boundaries, not server tick identifiers. Verify source coverage, missing sources, recovery and no duplicate output. Combined owned DoT notifications preserve estimated owned totals, not exact individual amounts.

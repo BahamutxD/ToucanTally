@@ -70,6 +70,24 @@ internal static class GameDataRules
                 ? name[..^6] : string.Empty,
         };
 
+    // English sheet descriptions are heuristic evidence, not mechanical metadata.
+    internal static bool MatchesPeriodicDescription(string description, bool healing)
+    {
+        var text = description.ToLowerInvariant();
+        return healing
+            ? text.Contains("regenerating hp") || text.Contains("restoring hp over time") || text.Contains("hp is gradually restored") || text.Contains("healing over time")
+            : text.Contains("damage over time") || text.Contains("sustained damage") || (text.Contains("sustained") && text.Contains("damage"));
+    }
+
+    internal static bool MatchesBarrierDescription(string description)
+    {
+        var text = description.ToLowerInvariant();
+        return text.Contains("absorbs damage") || text.Contains("absorbing damage")
+            || text.Contains("damage absorption")
+            || (text.Contains("barrier") && (text.Contains("damage") || text.Contains("absorb")))
+            || text.Contains("nullifies damage up to") || text.Contains("nullifying damage up to");
+    }
+
     // Native periodic modes also carry these confirmed non-repeating effects.
     internal static bool IsDelayedDamage(uint status) => status == 861; // Wildfire
     internal static bool IsTriggeredHeal(uint status) => status is 1219 or 1220 or 2685;

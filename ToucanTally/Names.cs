@@ -217,10 +217,7 @@ internal sealed class Names
         if (periodicEvidence.IsObserved(id, healing)) return true;
         if (periodicKinds.TryGetValue((id, healing), out var cached)) return cached;
         var description = periodicStatuses?.GetRowOrDefault(id)?.Description.ExtractText() ?? string.Empty;
-        var text = description.ToLowerInvariant();
-        return periodicKinds[(id, healing)] = healing
-            ? text.Contains("regenerating hp") || text.Contains("restoring hp over time") || text.Contains("hp is gradually restored") || text.Contains("healing over time")
-            : text.Contains("damage over time") || text.Contains("sustained damage") || (text.Contains("sustained") && text.Contains("damage"));
+        return periodicKinds[(id, healing)] = Events.GameDataRules.MatchesPeriodicDescription(description, healing);
     }
 
     private readonly Dictionary<uint, bool> barrierKinds = new();

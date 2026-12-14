@@ -25,6 +25,14 @@ internal static class GroupedPeriodicScenarios
 
     internal static void Test()
     {
+        if (!GameDataRules.MatchesPeriodicDescription("Deals DAMAGE OVER TIME.", false)
+            || !GameDataRules.MatchesPeriodicDescription("HP is gradually restored.", true)
+            || GameDataRules.MatchesPeriodicDescription("Damage over time", true)
+            || GameDataRules.MatchesPeriodicDescription("Increases attack power.", false)
+            || GameDataRules.MatchesPeriodicDescription("", false)
+            || !GameDataRules.MatchesBarrierDescription("Creates a barrier that absorbs damage.")
+            || GameDataRules.MatchesBarrierDescription("Increases healing received."))
+            throw new Exception("Status description classification regression.");
         if (!GameDataRules.MatchesAction("Primal Wrath", "Primal Wrath", false)
             || GameDataRules.MatchesAction("Unrelated action", "Primal Wrath", false)
             || GameDataRules.MatchesAction("Primal Wrath", "Primal Wrath", true)
