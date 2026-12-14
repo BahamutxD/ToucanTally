@@ -118,6 +118,20 @@ internal static class GroupedPeriodicScenarios
         if (cal.GroupedWeight(1, 6, 3871) != 200) throw new Exception("Named sample should refresh prior.");
         cal.Clear();
         if (cal.GroupedWeight(1, 6, 3871) != 0) throw new Exception("Grouped calibration clear failed.");
+        var isolated = new[] { Effect(1, 10, Yours) };
+        cal.LearnIsolatedDot(5, isolated, new[] { Tick(0, 60) }, false);
+        cal.LearnIsolatedDot(6, new[] { Effect(1, 11, Yours) }, new[] { Tick(0, 120) }, false);
+        cal.LearnIsolatedDot(5, isolated, new[] { Tick(0, 900) }, true);
+        cal.LearnIsolatedDot(5, isolated, new[] { Tick(2, 900, owner: Foreign) }, false);
+        cal.LearnIsolatedDot(5, new[] { Effect(1, 10, Yours), Effect(1, 11, Yours) },
+            new[] { Tick(0, 900) }, false);
+        cal.LearnIsolatedDot(5, isolated, new[] { Tick(0, 900), Tick(0, 900) }, false);
+        var weighted = Check(new[] { Tick(0, 180) }, new[] {
+            Effect(1, 10, Yours, cal.GroupedWeight(1, 7, 10)),
+            Effect(1, 11, Yours, cal.GroupedWeight(1, 7, 11)) }, 180, 0);
+        if (weighted.Single(x => x.Status == 10).Amount != 60
+            || weighted.Single(x => x.Status == 11).Amount != 120)
+            throw new Exception("Isolated source-less calibration regression.");
         Console.WriteLine("Grouped periodic attribution candidate tests passed.");
     }
 }

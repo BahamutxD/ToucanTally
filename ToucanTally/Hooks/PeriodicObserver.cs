@@ -192,6 +192,7 @@ internal sealed unsafe class PeriodicObserver : IDisposable
                 foreach (var group in window.Drain())
                 {
                     settled++;
+                    plugin.EventBuilder.LearnIsolatedDot(group.Target, group.Effects, group.Ticks, group.Recovered);
                     long ownOutput = 0;
                     foreach (var allocation in group.Allocations)
                     {

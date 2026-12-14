@@ -781,6 +781,10 @@ internal sealed unsafe class EventBuilder
         };
     }
 
+    internal void LearnIsolatedDot(uint targetId, PeriodicEffectSnapshot[]? effects,
+        System.Collections.Generic.IReadOnlyList<GroupedPeriodicTick> ticks, bool recovered)
+        => groupedCalibration.LearnIsolatedDot(targetId, effects, ticks, recovered);
+
     internal void LearnGroupedDot(uint targetId, PeriodicAllocation allocation,
         System.Collections.Generic.IReadOnlyList<GroupedPeriodicTick> groupTicks, bool recovered)
         => groupedCalibration.LearnGrouped(targetId, allocation, groupTicks, recovered);

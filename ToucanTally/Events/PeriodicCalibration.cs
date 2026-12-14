@@ -72,6 +72,22 @@ internal sealed class PeriodicCalibration
         return specific > 0 ? specific : ReadWeight(false, source, 0, status, 1);
     }
 
+    // Conditional sample: one visible own effect and one raw source-less tick.
+    // Never train from a multi-effect split or recovered snapshot.
+    internal void LearnIsolatedDot(uint target, PeriodicEffectSnapshot[]? effects,
+        IReadOnlyList<GroupedPeriodicTick> ticks, bool recovered)
+    {
+        if (recovered || target == 0 || effects is not { Length: 1 } || ticks.Count != 1) return;
+        var effect = effects[0];
+        var tick = ticks[0];
+        if (effect.Source == 0 || effect.Status == 0 || effect.Owner != PeriodicOwner.Yours
+            || PeriodicOwnership.NormalizeSource(tick.Source) != 0
+            || (tick.Status != 0 && tick.Status != effect.Status)
+            || (tick.Owner.HasValue && tick.Owner != effect.Owner)) return;
+        ObserveSample(false, effect.Source, target, effect.Status, tick.Amount);
+        ObserveSample(false, effect.Source, 0, effect.Status, tick.Amount);
+    }
+
     internal void LearnGrouped(uint target, PeriodicAllocation allocation,
         IReadOnlyList<GroupedPeriodicTick> ticks, bool recovered)
     {
