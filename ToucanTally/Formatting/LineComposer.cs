@@ -89,7 +89,7 @@ internal static class LineComposer
             segments.Add(new Segment(" Shield", shieldGreen));
 
         var plainAuto = combatEvent.IsAutoAttack && configuration.AutoAttacks == AutoAttackDisplay.Plain;
-        var hideLabel = (configuration.HideSkillNames || plainAuto) && combatEvent.Amount > 0 && combatEvent.LabelIsSkill;
+        var hideLabel = (configuration.HideSkillNames || plainAuto) && (combatEvent.Amount > 0 || combatEvent.ShieldAmount > 0) && combatEvent.LabelIsSkill;
         if (combatEvent.Label.Length > 0 && !hideLabel)
         {
             segments.Add(new Segment(Lead(segments) + combatEvent.Label, color));

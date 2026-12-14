@@ -189,7 +189,7 @@ internal sealed class Overlay : IDisposable
         {
             var pair = shieldPairs[i];
             if (!configuration.Events.TryGetValue(pair.Event.Category, out var setting) || !setting.Enabled) continue;
-            if (Filtered(pair.Event, setting, configuration))
+            if (Filtered(pair.Event, setting, configuration) && !KeepHiddenHealForPairing(pair.Event, setting, configuration))
             {
                 CountFilteredImpact(pair.Event, configuration);
                 continue;
@@ -207,7 +207,7 @@ internal sealed class Overlay : IDisposable
                 continue;
             }
 
-            if (Filtered(combatEvent, setting, configuration))
+            if (Filtered(combatEvent, setting, configuration) && !KeepHiddenHealForPairing(combatEvent, setting, configuration))
             {
                 CountFilteredImpact(combatEvent, configuration);
                 continue;
@@ -246,7 +246,8 @@ internal sealed class Overlay : IDisposable
                 shieldPairs.RemoveAt(match);
                 var healing = firstHeal ? first : other;
                 healing.ShieldAmount = firstHeal ? other.Amount : first.Amount;
-                routed.Add(healing);
+                routed.Add(KeepHiddenHealForPairing(healing, configuration.Events[healing.Category], configuration)
+                    ? ShieldPairing.ShieldOnlyContribution(healing) : healing);
                 if (match < i) i--;
             }
             else routed.Add(first);
@@ -354,7 +355,12 @@ internal sealed class Overlay : IDisposable
             aggregator.Add(combatEvent, 0, ready, automatic: true, visible: false, combinedHealing: combinedHealing);
     }
 
-    private static bool Filtered(CombatEvent combatEvent, EventSetting setting, Configuration configuration)
+    private static bool KeepHiddenHealForPairing(CombatEvent e, EventSetting setting, Configuration c)
+        => c.CombineHealingAndShields && CombinedHealing(e, c) && !e.PureShield && e.SourceId != 0 && e.TargetId != 0 && e.ActionId != 0
+            && c.HideFullOverheals && !c.ShowOverhealAmount && e.Overheal > 0 && e.Overheal >= e.Amount
+            && !Filtered(e, setting, c, ignoreFullOverheal: true);
+
+    private static bool Filtered(CombatEvent combatEvent, EventSetting setting, Configuration configuration, bool ignoreFullOverheal = false)
     {
         if (combatEvent.IsAutoAttack && configuration.AutoAttacks == AutoAttackDisplay.Hidden)
         {
@@ -371,7 +377,7 @@ internal sealed class Overlay : IDisposable
             return true;
         }
 
-        if (configuration.HideFullOverheals && !configuration.ShowOverhealAmount && combatEvent.Overheal > 0 && combatEvent.Overheal >= combatEvent.Amount)
+        if (!ignoreFullOverheal && configuration.HideFullOverheals && !configuration.ShowOverhealAmount && combatEvent.Overheal > 0 && combatEvent.Overheal >= combatEvent.Amount)
         {
             return true;
         }
