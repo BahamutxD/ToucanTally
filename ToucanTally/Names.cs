@@ -111,6 +111,21 @@ internal sealed class Names
     // Internal elemental summon attacks can borrow their corresponding hotbar icon.
     private readonly Dictionary<uint, uint> summonAttackIcons = new();
 
+    private readonly Dictionary<uint, uint> validatedAliasIcons = new();
+
+    private uint ValidatedActionIcon(uint id, string expected)
+    {
+        var sheet = Plugin.DataManager.GetExcelSheet<Action>(ClientLanguage.English);
+        if (sheet?.GetRowOrDefault(id) is not { } row ||
+            !Events.GameDataRules.MatchesAction(row.Name.ExtractText(), expected, row.IsPvP))
+        {
+            Plugin.Log.Verbose($"Icon alias destination {id} no longer matches {expected}.");
+            return 0;
+        }
+        uint icon = row.Icon;
+        return PlaceholderIcons.Contains(icon) ? 0u : icon;
+    }
+
     private uint SummonAttackIcon(uint id)
     {
         var pair = Events.GameDataRules.SummonAttack(id);
@@ -150,10 +165,10 @@ internal sealed class Names
                     return icon;
                 }
 
-                if (Events.GameDataRules.IconAliases.TryGetValue(id, out var aliasId))
+                if (kind == ActionType.Action && Events.GameDataRules.IconAliases.TryGetValue(id, out var aliasId))
                 {
-                    uint aliasIcon = actions?.GetRowOrDefault(aliasId)?.Icon ?? 0;
-                    return PlaceholderIcons.Contains(aliasIcon) ? 0u : aliasIcon;
+                    if (validatedAliasIcons.TryGetValue(id, out var cachedAlias)) return cachedAlias;
+                    return validatedAliasIcons[id] = ValidatedActionIcon(aliasId, Events.GameDataRules.AliasDestinationName(aliasId));
                 }
 
                 return kind == ActionType.Action ? SummonAttackIcon(id) : 0;
@@ -279,7 +294,7 @@ internal sealed class Names
         var explicitAction = Events.GameDataRules.ProcAction(name);
         if (explicitAction != 0)
         {
-            var direct = ActionIcon(ActionType.Action, explicitAction);
+            var direct = ValidatedActionIcon(explicitAction, Events.GameDataRules.ProcActionName(name));
             if (direct != 0) return procIcons[statusId] = direct;
         }
         var actionName = Events.GameDataRules.ProcName(name);

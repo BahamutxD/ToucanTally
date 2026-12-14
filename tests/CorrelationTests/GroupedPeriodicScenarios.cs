@@ -25,6 +25,12 @@ internal static class GroupedPeriodicScenarios
 
     internal static void Test()
     {
+        if (!GameDataRules.MatchesAction("Primal Wrath", "Primal Wrath", false)
+            || GameDataRules.MatchesAction("Unrelated action", "Primal Wrath", false)
+            || GameDataRules.MatchesAction("Primal Wrath", "Primal Wrath", true)
+            || GameDataRules.MatchesAction(null, "Primal Wrath", false)
+            || GameDataRules.MatchesAction("", "", false))
+            throw new Exception("Game data alias validation failed.");
         var sharedThunder = new[] { Effect(1, 3871, Yours), Effect(2, 3871, Foreign) };
         // Same status, distinct sources: separate ticks retain the reported values.
         var separate = Check(new[] { Tick(1, 70, owner: Yours), Tick(2, 50, owner: Foreign) }, sharedThunder, 70, 0);

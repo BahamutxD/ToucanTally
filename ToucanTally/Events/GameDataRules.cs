@@ -33,12 +33,30 @@ internal static class GameDataRules
         _ => (string.Empty, string.Empty),
     };
 
+    internal static string AliasDestinationName(uint id) => id switch
+    {
+        7439 => "Earthly Star",
+        36923 => "Damnation",
+        _ => string.Empty,
+    };
+
+    internal static bool MatchesAction(string? actual, string expected, bool isPvP)
+        => !isPvP && !string.IsNullOrEmpty(expected)
+            && string.Equals(actual, expected, System.StringComparison.OrdinalIgnoreCase);
+
     internal static uint ProcAction(string name) => name switch
         {
             "Wrathful" => 36924u,
             "Primal Ruination Ready" => 36925u,
             _ => 0u,
         };
+
+    internal static string ProcActionName(string name) => name switch
+    {
+        "Wrathful" => "Primal Wrath",
+        "Primal Ruination Ready" => "Primal Ruination",
+        _ => string.Empty,
+    };
 
     internal static string ProcName(string name) => name switch
         {
