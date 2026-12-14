@@ -107,7 +107,10 @@ internal static class GroupedPeriodicScenarios
         cal.LearnGrouped(5, sample, new[] { Tick(1, 160, owner: Yours) }, true);
         if (cal.GroupedWeight(1, 6, 3871) != 80)
             throw new Exception("Estimated or recovered samples must not train calibration.");
-        clock = 62000;
+        clock = 181000;
+        if (cal.GroupedWeight(1, 6, 3871) != 80)
+            throw new Exception("Cross-target prior must survive a two-minute cooldown.");
+        clock = 302000;
         if (cal.GroupedWeight(1, 6, 3871) != 0)
             throw new Exception("Cross-target prior must expire.");
         cal.LearnGrouped(5, sample with { Amount = 200, Evidence = PeriodicAllocationEvidence.NamedSource },

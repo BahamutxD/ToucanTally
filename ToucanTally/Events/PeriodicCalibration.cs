@@ -9,7 +9,8 @@ namespace ToucanTally.Events;
 internal sealed class PeriodicCalibration
 {
     private const int Capacity = 1024;
-    private const long Lifetime = 60000;
+    // Retain measured weights across two-minute ability cooldowns.
+    private const long Lifetime = 300000;
     private readonly Dictionary<(bool Healing, uint Source, uint Target, uint Status), (double Mean, int Count, long At)> samples = new();
 
     private readonly Func<long> clock;
