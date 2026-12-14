@@ -40,6 +40,9 @@ internal sealed class Overlay : IDisposable
     private readonly Preview preview = new();
 
     private const float SnapReachPixels = 8f;
+    // Shield gauge observations can precede staggered screen-log heals by over two seconds.
+    // Pair only identical executions and recipients, even within this longer window.
+    private const long ShieldPairWindowMs = 3500;
 
     private enum GrabState
     {
@@ -229,12 +232,12 @@ internal sealed class Overlay : IDisposable
             {
                 if (j == i) continue;
                 var (other, otherAt) = shieldPairs[j];
-                if (other.Category != opposite || !ShieldPairing.SameExecution(first, other) || Math.Abs(otherAt - at) > 1500) continue;
+                if (other.Category != opposite || !ShieldPairing.SameExecution(first, other) || Math.Abs(otherAt - at) > ShieldPairWindowMs) continue;
                 if (configuration.Events[first.Category].AreaId != configuration.Events[other.Category].AreaId) continue;
                 if (match >= 0) { match = -1; break; }
                 match = j;
             }
-            if (match < 0 && configuration.CombineHealingAndShields && now - at < 1500) { i++; continue; }
+            if (match < 0 && configuration.CombineHealingAndShields && now - at < ShieldPairWindowMs) { i++; continue; }
             shieldPairs.RemoveAt(i);
             if (match >= 0)
             {
