@@ -14,7 +14,7 @@ internal sealed class PeriodicEvidence
     internal static bool IsDelayedDamage(uint status) => GameDataRules.IsDelayedDamage(status);
 
     // Confirmed .42 mode-4/screen overlaps: Plenary Indulgence, Excogitation,
-    // Heart of Corundum. These triggered heals retain named screen authority.
+    // Heart of Corundum, and Kardia (2604, action 24285; confirmed normal and critical duplicates). These triggered heals retain named screen authority.
     // Named repeating ground heals must remain eligible.
     internal static bool IsTriggeredHeal(uint status) => GameDataRules.IsTriggeredHeal(status);
 

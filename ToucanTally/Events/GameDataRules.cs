@@ -90,5 +90,5 @@ internal static class GameDataRules
 
     // Native periodic modes also carry these confirmed non-repeating effects.
     internal static bool IsDelayedDamage(uint status) => status == 861; // Wildfire
-    internal static bool IsTriggeredHeal(uint status) => status is 1219 or 1220 or 2685;
+    internal static bool IsTriggeredHeal(uint status) => status is 1219 or 1220 or 2685 or 2604; // Includes Kardia (2604).
 }

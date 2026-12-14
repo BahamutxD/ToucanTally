@@ -27,3 +27,7 @@ This checklist records assumptions, not guarantees of future compatibility.
 5. Check settings migration, rendering and clean unload. Publish only after review.
 
 Synthetic tests cannot establish native ABI compatibility or prove complete server-side attribution. Keep captures and documented exceptions current.
+
+### Kardia maintenance (1.4.2.1)
+
+Status 2604 overlaps named healing action 24285. Live capture showed normal and critical heals emitted twice through screen and periodic paths. Retain named screen authority using the existing triggered-heal rule; verify self and party Kardia after patches.

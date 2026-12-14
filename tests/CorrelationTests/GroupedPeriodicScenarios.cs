@@ -39,6 +39,10 @@ internal static class GroupedPeriodicScenarios
             || GameDataRules.MatchesAction(null, "Primal Wrath", false)
             || GameDataRules.MatchesAction("", "", false))
             throw new Exception("Game data alias validation failed.");
+        var kardiaEvidence = new PeriodicEvidence();
+        kardiaEvidence.Observe(2604, true);
+        if (!PeriodicEvidence.IsTriggeredHeal(2604) || kardiaEvidence.IsObserved(2604, true))
+            throw new Exception("Kardia must retain named healing authority, not train periodic attribution.");
         var sharedThunder = new[] { Effect(1, 3871, Yours), Effect(2, 3871, Foreign) };
         // Same status, distinct sources: separate ticks retain the reported values.
         var separate = Check(new[] { Tick(1, 70, owner: Yours), Tick(2, 50, owner: Foreign) }, sharedThunder, 70, 0);
