@@ -27,7 +27,7 @@ Normal updates use the same custom repository; no local compilation is needed. T
 - Player and pet auto-attack icons, owned pet/summon attribution and named periodic effects.
 - Automatic cast-based damage and direct healing aggregation, optional inclusion of self-healing, standalone shield merging and grouped HoT recipient-wave merging.
 - Optional overheal display, hiding full overheals, and combining healing with a corresponding shield gain.
-- Independent experimental grouped DoT and HoT engines, optional spell/status filters and minimum amounts.
+- Independent experimental grouped DoT and HoT engines; ambiguous overlapping owned DoTs can share one multi-icon damage notification. Optional spell/status filters and minimum amounts.
 - Local opt-in diagnostics, structured recordings and development regression tools.
 
 ## Getting started
@@ -62,7 +62,7 @@ Thank you to everyone who contributes feedback, testing and improvements, and to
 
 ## Development and license
 
-Build and publication instructions: [release guide](docs/RELEASING.md). The [roadmap](ROADMAP.md) records the release scope and maintenance status. Source and modification history are public in this repository; release tags identify the corresponding source.
+Build and publication instructions: [release guide](docs/RELEASING.md). The [roadmap](ROADMAP.md) records the release scope and maintenance status. See [patch compatibility](PATCH_COMPATIBILITY.md) for game-dependent assumptions and expansion checks. Source and modification history are public in this repository; release tags identify the corresponding source.
 
 Original creator: **Astraea**. Extended maintainer: **BahamutxD**. Original request: **Nihal**. Inspiration: **Parrot** for World of Warcraft.
 

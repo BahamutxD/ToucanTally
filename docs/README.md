@@ -6,6 +6,7 @@
 - [Troubleshooting and combat validation](COMBAT_VALIDATION.md)
 - [Build and release procedure](RELEASING.md)
 - [Release-readiness audit](RELEASE_AUDIT.md)
+- [Patch and expansion compatibility](../PATCH_COMPATIBILITY.md)
 - [Current maintenance roadmap](../ROADMAP.md)
 - [License](../LICENSE) and [AI assistance/provenance](../AI_DISCLOSURE.md)
 

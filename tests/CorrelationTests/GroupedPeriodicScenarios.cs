@@ -105,6 +105,20 @@ internal static class GroupedPeriodicScenarios
             || GroupedPeriodicAttribution.CombinedCandidates(combined).Length != 0)
             throw new Exception("Combined DoT presentation must conserve owned damage and preserve exact ticks.");
 
+        // Mixed ownership: only ambiguous owned amounts enter the combined line.
+        var ownedParts = GroupedPeriodicAttribution.CombinedCandidates(multi);
+        if (ownedParts.Length != 2 || ownedParts.Sum(a => a.Amount) != 100
+            || ownedParts.Any(a => a.Owner != Yours))
+            throw new Exception("Combined presentation must exclude foreign damage.");
+        var namedAndEstimated = combinedCandidates.Concat(new[] {
+            new PeriodicAllocation(1, 12, 50, Yours, PeriodicAllocationEvidence.NamedSource)
+        }).ToArray();
+        if (GroupedPeriodicAttribution.CombinedCandidates(namedAndEstimated).Sum(a => a.Amount) != 180)
+            throw new Exception("Named damage must remain separate.");
+        var tooLarge = combinedCandidates.Select(a => a with { Amount = uint.MaxValue }).ToArray();
+        if (GroupedPeriodicAttribution.CombinedCandidates(tooLarge).Length != 0)
+            throw new Exception("Combined presentation must not overflow.");
+
         // Random integer conservation, missing weights and extreme finite weights.
         var random = new Random(173);
         for (var i = 0; i < 2000; i++)
