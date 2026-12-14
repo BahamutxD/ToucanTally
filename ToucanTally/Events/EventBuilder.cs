@@ -789,6 +789,31 @@ internal sealed unsafe class EventBuilder
         System.Collections.Generic.IReadOnlyList<GroupedPeriodicTick> groupTicks, bool recovered)
         => groupedCalibration.LearnGrouped(targetId, allocation, groupTicks, recovered);
 
+    internal CombatEvent BuildCombinedGroupedDot(uint targetId, PeriodicAllocation[] parts)
+    {
+        var labels = new System.Collections.Generic.List<string>();
+        var icons = new System.Collections.Generic.List<uint>();
+        var seen = new System.Collections.Generic.HashSet<uint>();
+        long total = 0;
+        foreach (var part in parts)
+        {
+            total += part.Amount;
+            if (!seen.Add(part.Status)) continue;
+            var action = statuses.DotAction(targetId, part.Status);
+            labels.Add(names.StatusName(part.Status));
+            var icon = TickIcon(action, part.Status);
+            if (icon != 0 && !icons.Contains(icon)) icons.Add(icon);
+        }
+        var label = string.Join(" + ", labels);
+        return new CombatEvent
+        {
+            Category = EventCategory.OutgoingDamage, IsTick = true,
+            Label = "~ " + label, Name = label, LabelIsSkill = true,
+            Amount = (uint)total, TargetId = targetId,
+            IconId = icons.Count > 0 ? icons[0] : 0, PeriodicIcons = icons.ToArray(),
+        };
+    }
+
     internal CombatEvent? BuildGroupedDot(uint targetId, PeriodicAllocation allocation, bool recovered)
     {
         if (allocation.Owner != PeriodicOwner.Yours || allocation.Amount <= 0 || allocation.Amount > uint.MaxValue)

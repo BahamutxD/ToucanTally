@@ -83,6 +83,14 @@ internal static class GroupedPeriodicScenarios
             || multi.First(x => x.Status == 11).Amount != 75)
             throw new Exception("Multi-status source split failed.");
 
+        var combinedCandidates = GroupedPeriodicAttribution.CombinedCandidates(
+            GroupedPeriodicAttribution.Resolve(new[] { Tick(0, 180) },
+                new[] { Effect(1, 10, Yours), Effect(1, 11, Yours) }));
+        if (combinedCandidates.Length != 2 || combinedCandidates.Sum(a => a.Amount) != 180
+            || GroupedPeriodicAttribution.CombinedCandidates(separate).Length != 0
+            || GroupedPeriodicAttribution.CombinedCandidates(combined).Length != 0)
+            throw new Exception("Combined DoT presentation must conserve owned damage and preserve exact ticks.");
+
         // Random integer conservation, missing weights and extreme finite weights.
         var random = new Random(173);
         for (var i = 0; i < 2000; i++)

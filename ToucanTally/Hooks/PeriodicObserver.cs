@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Dalamud.Hooking;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
@@ -194,11 +195,19 @@ internal sealed unsafe class PeriodicObserver : IDisposable
                     settled++;
                     plugin.EventBuilder.LearnIsolatedDot(group.Target, group.Effects, group.Ticks, group.Recovered);
                     long ownOutput = 0;
+                    var combined = GroupedPeriodicAttribution.CombinedCandidates(group.Allocations);
+                    if (combined.Length > 0)
+                    {
+                        var combat = plugin.EventBuilder.BuildCombinedGroupedDot(group.Target, combined);
+                        plugin.Overlay.Enqueue(combat);
+                        emitted++;
+                        ownOutput += combat.Amount;
+                    }
                     foreach (var allocation in group.Allocations)
                     {
                         plugin.EventBuilder.LearnGroupedDot(group.Target, allocation, group.Ticks, group.Recovered);
                         // Preserve unusually large grouped totals without overflowing CombatEvent.Amount.
-                        if (allocation.Owner != PeriodicOwner.Yours) continue;
+                        if (allocation.Owner != PeriodicOwner.Yours || combined.Contains(allocation)) continue;
                         var remaining = allocation.Amount;
                         while (remaining > 0)
                         {

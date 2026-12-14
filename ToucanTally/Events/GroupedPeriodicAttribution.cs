@@ -122,6 +122,16 @@ internal static class GroupedPeriodicAttribution
         return result;
     }
 
+    // Presentation only: keep named and individually covered ticks separate.
+    internal static PeriodicAllocation[] CombinedCandidates(IReadOnlyList<PeriodicAllocation> allocations)
+    {
+        var candidates = allocations.Where(a => a.Owner == PeriodicOwner.Yours && a.Status != 0
+            && a.Amount > 0 && a.Evidence is (PeriodicAllocationEvidence.StatusEstimate
+                or PeriodicAllocationEvidence.AggregateEstimate)).ToArray();
+        return candidates.Select(a => a.Status).Distinct().Count() >= 2
+            && candidates.Sum(a => a.Amount) <= uint.MaxValue ? candidates : Array.Empty<PeriodicAllocation>();
+    }
+
     private static bool Known(PeriodicOwner? owner) => owner is PeriodicOwner.Yours or PeriodicOwner.NotYours;
 
     private static void Add(List<PeriodicAllocation> result, uint source, uint status, long amount,
