@@ -374,6 +374,7 @@ internal sealed unsafe class EventBuilder
             {
                 Category = EventCategory.IncomingHeal,
                 Label = names.Regen,
+                LabelIsSkill = false,
                 Amount = healed,
             } : null;
         }

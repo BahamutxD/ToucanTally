@@ -35,6 +35,22 @@ internal readonly struct TextFonts
         return false;
     }
 
+    /// <summary>Visible numeral bounds relative to the same origin used by AddText.
+    /// Custom symbols align to the digit ink, not the font's em box or baseline.</summary>
+    public unsafe (float Center, float Height) DigitBounds(float size)
+    {
+        var useFallback = UsesFallback('0');
+        var font = useFallback ? fallback : primary;
+        var glyph = font.FindGlyphNoFallback('0');
+        if (glyph == null || font.FontSize <= 0f || glyph->Y1 <= glyph->Y0)
+            return (size * 0.5f, size * 0.7f);
+
+        var scale = size / font.FontSize;
+        var shift = useFallback ? BaselineShift(size) : 0f;
+        return ((glyph->Y0 + glyph->Y1) * 0.5f * scale + shift,
+            (glyph->Y1 - glyph->Y0) * scale);
+    }
+
     /// <summary>Expects the primary font to be pushed, like the rest of DrawLine.</summary>
     public float Width(string text, float size)
     {

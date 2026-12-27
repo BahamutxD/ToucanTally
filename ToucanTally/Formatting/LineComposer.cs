@@ -4,7 +4,14 @@ using ToucanTally.Events;
 
 namespace ToucanTally.Formatting;
 
-internal readonly record struct Segment(string Text, Vector4 Color);
+internal enum SegmentSymbol
+{
+    None,
+    Estimate,
+    Regen,
+}
+
+internal readonly record struct Segment(string Text, Vector4 Color, SegmentSymbol Symbol = SegmentSymbol.None);
 
 /// <summary>
 /// This is the actual "UI element" that scrolls the screen and appears, icon, textsize and segments of text.
@@ -92,7 +99,36 @@ internal static class LineComposer
         var hideLabel = (configuration.HideSkillNames || plainAuto) && (combatEvent.Amount > 0 || combatEvent.ShieldAmount > 0) && combatEvent.LabelIsSkill;
         if (combatEvent.Label.Length > 0 && !hideLabel)
         {
-            segments.Add(new Segment(Lead(segments) + combatEvent.Label, color));
+            // Only the presentation changes: the original label remains intact for filters,
+            // attribution, capture and logs. A leading "~" is the existing estimate convention.
+            var label = combatEvent.Label;
+            var genericRegen = isHeal && !combatEvent.LabelIsSkill;
+            var estimated = label[0] == '~';
+            if (!estimated && !genericRegen)
+            {
+                segments.Add(new Segment(Lead(segments) + label, color));
+            }
+            else
+            {
+                var lead = Lead(segments);
+                if (lead.Length > 0) segments.Add(new Segment(lead, color));
+                if (estimated)
+                {
+                    segments.Add(new Segment(string.Empty, color, SegmentSymbol.Estimate));
+                    label = label[1..];
+                }
+
+                if (genericRegen)
+                {
+                    if (estimated && label.StartsWith(' '))
+                        segments.Add(new Segment(" ", color));
+                    segments.Add(new Segment(string.Empty, color, SegmentSymbol.Regen));
+                }
+                else if (label.Length > 0)
+                {
+                    segments.Add(new Segment(label, color));
+                }
+            }
         }
 
         var overhealShownAsAmount = combatEvent.Modifier == Modifier.Overheal && configuration.ShowOverhealAmount;

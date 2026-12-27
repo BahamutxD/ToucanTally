@@ -419,7 +419,10 @@ internal sealed class ScrollAreaRuntime
         var textWidth = 0f;
         for (var i = 0; i < segmentCount; i++)
         {
-            widths[i] = text.Width(content.Segments[i].Text, drawSize);
+            var segment = content.Segments[i];
+            widths[i] = segment.Symbol == SegmentSymbol.None
+                ? text.Width(segment.Text, drawSize)
+                : SymbolWidth(drawSize);
             textWidth += widths[i];
         }
 
@@ -542,7 +545,58 @@ internal sealed class ScrollAreaRuntime
     private static void DrawSegment(ImDrawListPtr drawList, TextFonts text, float size, Vector2 position, Segment segment, float alpha, ReadOnlySpan<Vector2> offsets, uint outlineColor)
     {
         var color = segment.Color with { W = segment.Color.W * alpha };
-        text.Draw(drawList, segment.Text, size, position, ImGui.ColorConvertFloat4ToU32(color), offsets, outlineColor);
+        var packed = ImGui.ColorConvertFloat4ToU32(color);
+        if (segment.Symbol == SegmentSymbol.None)
+        {
+            text.Draw(drawList, segment.Text, size, position, packed, offsets, outlineColor);
+            return;
+        }
+
+        // Draw the two presentation symbols as geometry so custom fonts cannot move
+        // them above the digits, substitute a missing glyph, or change their spacing.
+        var (center, height) = text.DigitBounds(size);
+        var width = SymbolWidth(size);
+        var thickness = MathF.Max(1f, size * 0.07f);
+        Span<Vector2> points = stackalloc Vector2[13];
+        int pointCount;
+        if (segment.Symbol == SegmentSymbol.Estimate)
+        {
+            pointCount = points.Length;
+            for (var i = 0; i < pointCount; i++)
+            {
+                var t = i / (float)(pointCount - 1);
+                points[i] = new Vector2(width * (0.12f + 0.76f * t),
+                    center - MathF.Sin(t * 2f * MathF.PI) * height * 0.12f);
+            }
+        }
+        else
+        {
+            pointCount = 6;
+            // Two upward chevrons, vertically stacked and centered as one symbol.
+            for (var row = 0; row < 2; row++)
+            {
+                var middle = center + (row == 0 ? -0.18f : 0.18f) * height;
+                points[row * 3] = new Vector2(width * 0.2f, middle + height * 0.13f);
+                points[row * 3 + 1] = new Vector2(width * 0.5f, middle - height * 0.13f);
+                points[row * 3 + 2] = new Vector2(width * 0.8f, middle + height * 0.13f);
+            }
+        }
+
+        foreach (var offset in offsets)
+            DrawSymbolStroke(drawList, points[..pointCount], segment.Symbol, position + offset, outlineColor, thickness);
+        DrawSymbolStroke(drawList, points[..pointCount], segment.Symbol, position, packed, thickness);
+    }
+
+    private static float SymbolWidth(float size) => size * 0.65f;
+
+    private static void DrawSymbolStroke(ImDrawListPtr drawList, ReadOnlySpan<Vector2> points,
+        SegmentSymbol symbol, Vector2 position, uint color, float thickness)
+    {
+        for (var i = 1; i < points.Length; i++)
+        {
+            if (symbol == SegmentSymbol.Regen && i == 3) continue; // Separate the two chevrons.
+            drawList.AddLine(position + points[i - 1], position + points[i], color, thickness);
+        }
     }
 
     private static readonly Vector2[] OutlineOffsets =
