@@ -117,7 +117,7 @@ internal sealed class Overlay : IDisposable
 
         if (PreviewMode)
         {
-            preview.Tick(deltaSeconds, queue);
+            preview.Tick(deltaSeconds, queue, plugin.Names, configuration.BuffIcons);
         }
 
         var routeStarted = measuring ? Stopwatch.GetTimestamp() : 0;

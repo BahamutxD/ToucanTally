@@ -55,6 +55,7 @@ if (correlationReplayArg >= 0)
 Check(PeriodicIconAlias.Find("Nascent Glint") == (16464u, "Nascent Flash"), "Recipient status uses Nascent Flash action icon");
 Check(PeriodicIconAlias.Find("Nascent Flash") == (16464u, "Nascent Flash"), "Self status uses Nascent Flash action icon");
 Check(PeriodicIconAlias.Find("Doton") == (2270u, "Doton"), "Preserve Doton player-facing icon alias");
+Check(PeriodicIconAlias.Find("Sprint") == (3u, "Sprint"), "Sprint notifications use the general action icon when requested");
 Check(PeriodicIconAlias.Find("Bloodwhetting").ActionId == 0 && PeriodicIconAlias.Find("Stem the Tide").ActionId == 0
     && PeriodicIconAlias.Find(null).ActionId == 0, "Unrelated or missing statuses are not aliased");
 Check(AutoAttackIcons.Resolve(true, 1, 1, 0) == 61510u, "Player auto-attack uses In Duty icon");

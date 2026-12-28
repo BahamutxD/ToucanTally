@@ -42,7 +42,7 @@ internal sealed class Preview
     private float clock;
     private int index;
 
-    public void Tick(float deltaSeconds, ConcurrentQueue<CombatEvent> queue)
+    public void Tick(float deltaSeconds, ConcurrentQueue<CombatEvent> queue, Names names, BuffIconPreference buffIcons)
     {
         clock += deltaSeconds;
         if (clock < Interval)
@@ -51,7 +51,23 @@ internal sealed class Preview
         }
 
         clock = 0;
-        queue.Enqueue(Samples[index]);
+        var sample = Samples[index];
+        // The Sprint samples should follow the same action/status preference as live notifications.
+        if (sample.Label is "+ Sprint" or "- Sprint")
+        {
+            var alias = PeriodicIconAlias.Find("Sprint");
+            var icon = buffIcons == BuffIconPreference.OriginalStatus ? 0u
+                : names.ValidatedActionIcon(alias.ActionId, alias.ActionName);
+            if (icon == 0) icon = names.StatusIcon(50); // Sprint status; preview only.
+            sample = new CombatEvent
+            {
+                Category = sample.Category,
+                Label = sample.Label,
+                IconId = icon != 0 ? icon : sample.IconId,
+            };
+        }
+
+        queue.Enqueue(sample);
         index = (index + 1) % Samples.Length;
     }
 }

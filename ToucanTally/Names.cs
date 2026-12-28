@@ -113,7 +113,7 @@ internal sealed class Names
 
     private readonly Dictionary<uint, uint> validatedAliasIcons = new();
 
-    private uint ValidatedActionIcon(uint id, string expected)
+    internal uint ValidatedActionIcon(uint id, string expected)
     {
         var sheet = Plugin.DataManager.GetExcelSheet<Action>(ClientLanguage.English);
         if (sheet?.GetRowOrDefault(id) is not { } row ||

@@ -7,6 +7,7 @@ internal static class PeriodicIconAlias
     {
         "Nascent Flash" or "Nascent Glint" => (16464u, "Nascent Flash"),
         "Doton" => (2270u, "Doton"),
+        "Sprint" => (3u, "Sprint"), // General action; same-name NPC/PvP actions can make lookup ambiguous.
         _ => (0u, string.Empty),
     };
 }
