@@ -393,7 +393,14 @@ internal sealed class ScrollAreaRuntime
 
         var iconCount = area.ShowIcons && !content.HideIcon ? (content.PeriodicIcons?.Length ?? (content.IconId != 0 ? 1 : 0)) : 0;
         var iconSize = iconCount > 0 ? drawSize : 0f;
-        var iconSpace = iconCount * (iconSize + IconGap);
+        // Status notifications use their actual texture proportions, including
+        // their width in the line layout. Action/grouped icons remain square.
+        var isStatus = iconCount == 1 && content.IconIsStatus && content.PeriodicIcons == null;
+        var statusWrap = isStatus ? Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(content.IconId)).GetWrapOrDefault() : null;
+        var iconDimensions = statusWrap != null
+            ? StatusIconLayout.Size(statusWrap.Width, statusWrap.Height, iconSize)
+            : new Vector2(iconSize);
+        var iconSpace = iconCount * (iconDimensions.X + IconGap);
         var totalWidth = textWidth + iconSpace;
 
         float x;
@@ -422,47 +429,31 @@ internal sealed class ScrollAreaRuntime
         for (var i = 0; i < iconCount; i++)
         {
             var iconId = content.PeriodicIcons != null ? content.PeriodicIcons[i] : content.IconId;
-            var wrap = Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(iconId)).GetWrapOrDefault();
+            var wrap = isStatus ? statusWrap : Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(iconId)).GetWrapOrDefault();
             if (wrap != null)
             {
-                var iconMin = new Vector2(iconX + i * (iconSize + IconGap), top);
-                var iconMax = iconMin + new Vector2(iconSize, iconSize);
+                var iconMin = new Vector2(iconX + i * (iconDimensions.X + IconGap), top + (iconSize - iconDimensions.Y) / 2f);
+                var iconMax = iconMin + iconDimensions;
                 var iconAlpha = Math.Clamp(alpha * area.IconAlpha, 0f, 1f);
                 var tint = ImGui.ColorConvertFloat4ToU32(new Vector4(1, 1, 1, iconAlpha));
-                // Provenance is carried from the resolver, never guessed from icon ID ranges.
-                var isStatus = content.IconIsStatus && content.PeriodicIcons == null;
-                var backplate = configuration.StatusIconBackplate && isStatus;
-                var rounding = MathF.Min(3f, iconSize * 0.08f);
-                if (backplate)
-                {
-                    var background = ImGui.ColorConvertFloat4ToU32(new Vector4(0.09f, 0.11f, 0.14f, iconAlpha * 0.95f));
-                    drawList.AddRectFilled(iconMin, iconMax, background, rounding);
-                }
-
-                if (isStatus)
-                {
-                    var region = StatusIconLayout.Get(wrap.Width, wrap.Height, backplate, content.IconIsDebuff);
-                    drawList.AddImage(wrap.Handle, iconMin + region.Min * iconSize, iconMin + region.Max * iconSize,
-                        region.UvMin, region.UvMax, tint);
-                }
-                else
-                {
-                    drawList.AddImage(wrap.Handle, iconMin, iconMax, Vector2.Zero, Vector2.One, tint);
-                }
+                // Always sample the complete original texture. Status icons need
+                // no backplate, crop, or additional frame; their shape is intentional.
+                drawList.AddImage(wrap.Handle, iconMin, iconMax, Vector2.Zero, Vector2.One, tint);
+                if (isStatus) continue;
 
                 var border = configuration.IconBorder switch
                 {
                     IconBorderStyle.Neutral => new Vector4(0.68f, 0.72f, 0.77f, 0.92f),
                     IconBorderStyle.EventColor => content.IconColor,
                     IconBorderStyle.Custom => configuration.IconBorderColor,
-                    _ => backplate ? new Vector4(0.37f, 0.42f, 0.48f, 0.82f) : Vector4.Zero,
+                    _ => Vector4.Zero,
                 };
                 if (border.W > 0f)
                 {
                     border.W *= iconAlpha;
                     var packedBorder = ImGui.ColorConvertFloat4ToU32(border);
                     var half = new Vector2(0.5f);
-                    drawList.AddRect(iconMin + half, iconMax - half, packedBorder, backplate ? rounding : 0f);
+                    drawList.AddRect(iconMin + half, iconMax - half, packedBorder, 0f);
                 }
             }
         }

@@ -558,18 +558,9 @@ internal sealed class ConfigWindow : Window
         if (!configuration.HideIcons)
         {
             Heading("Icon appearance");
-            var backplate = configuration.StatusIconBackplate;
-            if (ImGui.Checkbox("Square status icons", ref backplate))
-            {
-                configuration.StatusIconBackplate = backplate;
-                changed = true;
-            }
-            if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Crop the pointed top of tall buff icons or the pointed bottom of tall debuff icons to obtain a square without stretching.\nTurn off to see the full original icon in its native aspect ratio.");
-
             changed |= EnumCombo("Icon border", configuration.IconBorder, value => configuration.IconBorder = value);
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("None leaves regular icons unframed. Neutral uses a subtle border; EventColor follows the event's configured colour.");
+                ImGui.SetTooltip("None leaves ability icons unframed. Neutral uses a subtle border; EventColor follows the event's configured colour. Original status icons retain their native shape without added borders.");
             if (configuration.IconBorder == IconBorderStyle.Custom)
                 changed |= Color("Border colour", configuration.IconBorderColor, c => configuration.IconBorderColor = c);
 

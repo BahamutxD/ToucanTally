@@ -181,7 +181,6 @@ public class Configuration : IPluginConfiguration
     public int Version { get; set; } = 2;
 
     public BuffIconPreference BuffIcons { get; set; } = BuffIconPreference.Smart;
-    public bool StatusIconBackplate { get; set; } = true;
     public IconBorderStyle IconBorder { get; set; } = IconBorderStyle.None;
     public Vector4 IconBorderColor { get; set; } = new(0.7f, 0.75f, 0.8f, 1f);
     public bool HideNative { get; set; } = true;

@@ -25,7 +25,6 @@ internal sealed class ComposedLine
 
     public uint IconId { get; init; }
     public bool IconIsStatus { get; init; }
-    public bool IconIsDebuff { get; init; }
     public Vector4 IconColor { get; init; } = Vector4.One;
     public uint[]? PeriodicIcons { get; init; }
 
@@ -167,7 +166,6 @@ internal static class LineComposer
             SubLine = subLine,
             IconId = combatEvent.IconId,
             IconIsStatus = combatEvent.IconIsStatus,
-            IconIsDebuff = combatEvent.Category is EventCategory.DebuffGain or EventCategory.DebuffFade,
             IconColor = setting.Color,
             PeriodicIcons = combatEvent.PeriodicIcons,
             HideIcon = configuration.HideIcons || plainAuto,
