@@ -301,7 +301,7 @@ internal sealed class Names
                 var actionId = general.Action.RowId;
                 if (actionId == 0 || actionSheet.GetRowOrDefault(actionId) is not { } action ||
                     !Events.GameDataRules.MatchesAction(action.Name.ExtractText(), name, action.IsPvP)) continue;
-                index.AddGeneralAction(name, actionId, general.Icon);
+                if (general.Icon > 0) index.AddGeneralAction(name, actionId, (uint)general.Icon);
             }
         }
         return index;
