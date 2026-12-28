@@ -23,7 +23,7 @@ Normal updates use the same custom repository; no local compilation is needed. T
 ## Features
 
 - Incoming and outgoing damage, healing, shields, misses, MP changes, local buff/debuff notifications, ability casts and killing blows.
-- Configurable scrolling areas, static stacks, animations, normal/sticky text, colors, fonts, number formats, icons and critical/direct-hit markers. General > Icons includes optional square status backplates and icon borders; Scroll areas includes moving-text entrance effects and optional soft or arrival glow.
+- Configurable scrolling areas, static stacks, animations, normal/sticky text, colors, fonts, number formats, icons and critical/direct-hit markers. General > Icons includes optional square status backplates and icon borders; Scroll areas includes moving-text entrance effects and optional soft or arrival glow. All six game font families are selectable (numeric fonts use Axis for missing characters), and Shadow is available alongside the normal outlines.
 - Player and pet auto-attack icons, owned pet/summon attribution and named periodic effects.
 - Automatic cast-based damage and direct healing aggregation, optional inclusion of self-healing, standalone shield merging and grouped HoT recipient-wave merging.
 - Optional overheal display, hiding full overheals, and combining healing with a corresponding shield gain.

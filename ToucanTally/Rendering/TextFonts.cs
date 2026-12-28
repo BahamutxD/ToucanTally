@@ -5,9 +5,9 @@ using Dalamud.Bindings.ImGui;
 namespace ToucanTally.Rendering;
 
 /// <summary>
-/// Draws text in the chosen game font and uses Axis for characters that font does not have. Jupiter, MiedingerMid
-/// and TrumpGothic only contain Latin characters, so Greek letters in skill names ("Fate Projection β") and all
-/// Japanese text would show as "?". Axis contains every character the game uses.
+/// Draws text in the chosen game font and uses Axis for missing characters. Numeric Jupiter and Meidinger
+/// use their digit glyphs while text missing from those fonts is rendered in Axis. Latin-only fonts likewise
+/// borrow unsupported characters such as Japanese or Greek letters when the fallback has them.
 /// </summary>
 internal readonly struct TextFonts
 {

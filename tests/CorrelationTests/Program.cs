@@ -789,6 +789,12 @@ static List<(string Text, bool IsFallback, float X)> OriginalSplit(string text, 
     Check(TextRunSplitter.Split("abc", mixed, glyphs) == 1 && mixed[0] is { Start: 0, Length: 3, IsFallback: false, X: 0f }, "Primary-only text is one run");
     Check(TextRunSplitter.Split("\u03b2\u03b3", mixed, glyphs) == 1 && mixed[0].IsFallback, "Fallback-only text is one run");
     Check(TextRunSplitter.Split("a\u03b2a", mixed, glyphs) == 3 && mixed[1] is { Start: 1, Length: 1, IsFallback: true } && mixed[1].X == glyphs.Advance(false, 'a') && mixed[2].X == glyphs.Advance(false, 'a') + glyphs.Advance(true, '\u03b2'), "Alternating text offsets accumulate advances");
+    var numeric = new NumericGlyphs();
+    Check(TextRunSplitter.Split("+123 Cure", mixed, numeric) == 3
+        && mixed[0] is { Start: 0, Length: 1, IsFallback: true, X: 0f }
+        && mixed[1] is { Start: 1, Length: 3, IsFallback: false, X: 1.5f }
+        && mixed[2] is { Start: 4, Length: 5, IsFallback: true, X: 7.5f },
+        "Numeric font keeps digits in the primary font and lays out missing labels in the fallback");
     var worst = new TextRun[6];
     Check(TextRunSplitter.Split("a\u03b2a\u03b2a\u03b2", worst, glyphs) == 6, "Worst case needs one run per character");
 }
@@ -998,6 +1004,13 @@ readonly struct FakeGlyphs : IGlyphSource
 {
     public bool UsesFallback(char c) => c > 0x2FF;
     public float Advance(bool fallback, char c) => fallback ? 1.5f + c % 7 * 0.25f : 0.5f + c % 5 * 0.125f;
+}
+
+// Numeric font stand-in, with letters, spaces and signs borrowed from the fallback.
+readonly struct NumericGlyphs : IGlyphSource
+{
+    public bool UsesFallback(char c) => c is < '0' or > '9';
+    public float Advance(bool fallback, char c) => fallback ? 1.5f : 2f;
 }
 
 // The previous ownership cache, kept only so the benchmark can compare it with the selective eviction.

@@ -15,11 +15,13 @@ namespace ToucanTally.Windows;
 
 internal sealed class ConfigWindow : Window
 {
-    // No Meidinger: it only has digits and a few symbols, so all other text shows as "?".
+    // Numeric game fonts are selectable too; TextFonts uses Axis for missing letters and symbols.
     private static readonly GameFontFamily[] Fonts =
     [
         GameFontFamily.Axis,
         GameFontFamily.Jupiter,
+        GameFontFamily.JupiterNumeric,
+        GameFontFamily.Meidinger,
         GameFontFamily.MiedingerMid,
         GameFontFamily.TrumpGothic,
     ];
@@ -1241,17 +1243,24 @@ internal sealed class ConfigWindow : Window
     /// Font picker: the game's own fonts first, then the fonts installed on this PC (type in the box to narrow the
     /// list), and a box for the path of any .ttf or .otf file.
     /// </summary>
+    private static string GameFontLabel(GameFontFamily family) => family switch
+    {
+        GameFontFamily.JupiterNumeric => "Jupiter Numeric (digits + fallback)",
+        GameFontFamily.Meidinger => "Meidinger (digits + fallback)",
+        _ => family.ToString(),
+    };
+
     private static bool FontCombo<T>(string label, T owner) where T : IFontChoice
     {
         var changed = false;
-        var current = owner.CustomFont.Length > 0 ? Path.GetFileName(owner.CustomFont) : owner.Font.ToString();
+        var current = owner.CustomFont.Length > 0 ? Path.GetFileName(owner.CustomFont) : GameFontLabel(owner.Font);
         using (var combo = ImRaii.Combo(label, current))
         {
             if (combo)
             {
                 foreach (var font in Fonts)
                 {
-                    if (ImGui.Selectable(font.ToString(), owner.CustomFont.Length == 0 && font == owner.Font))
+                    if (ImGui.Selectable(GameFontLabel(font), owner.CustomFont.Length == 0 && font == owner.Font))
                     {
                         owner.Font = font;
                         owner.CustomFont = string.Empty;
@@ -1321,7 +1330,10 @@ internal sealed class ConfigWindow : Window
 
     private static bool OutlineCombo(string label, Outline current, Action<Outline> set)
     {
-        return EnumCombo(label, current, set);
+        var changed = EnumCombo(label, current, set);
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("Thin and Thick surround the glyph. Shadow draws a dark copy below and to the right, with no outline on the other sides.");
+        return changed;
     }
 
     private static bool EnumCombo<T>(string label, T current, Action<T> set)

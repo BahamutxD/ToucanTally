@@ -25,7 +25,7 @@ This checklist records assumptions, not guarantees of future compatibility.
 2. Verify native hooks on the supported client; disable unverified grouped authorities rather than assume compatibility.
 3. Capture representative direct damage/heals, pet attacks, periodic damage/heals, delayed/triggered effects, and barriers in solo and party contexts.
 4. Review icon aliases against current sheets, check unknown effects and duplicate/missing notifications.
-5. Check settings migration, rendering and clean unload. Verify square status backplates, optional icon borders, moving-text entrance effects and glow at different sizes/opacity. These effects change rendering only; old text style defaults remain neutral. Publish only after review.
+5. Check settings migration, rendering and clean unload. Verify square status backplates, optional icon borders, moving-text entrance effects, directional shadow, numeric-font fallback and glow at different sizes/opacity. These effects change rendering only; old text style defaults remain neutral. Publish only after review.
 
 Synthetic tests cannot establish native ABI compatibility or prove complete server-side attribution. Keep captures and documented exceptions current.
 

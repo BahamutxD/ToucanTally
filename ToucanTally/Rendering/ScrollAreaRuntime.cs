@@ -474,23 +474,16 @@ internal sealed class ScrollAreaRuntime
                 var iconAlpha = Math.Clamp(alpha * area.IconAlpha, 0f, 1f);
                 var tint = ImGui.ColorConvertFloat4ToU32(new Vector4(1, 1, 1, iconAlpha));
                 // Provenance is carried from the resolver, never guessed from icon ID ranges.
-                // Keep the square footprint unchanged and fit the native status artwork inside it.
+                // Use the entire square for the original artwork, just like regular action icons.
+                // The backplate fills only the transparent parts of the texture.
                 var backplate = configuration.StatusIconBackplate && content.IconIsStatus && content.PeriodicIcons == null;
                 var rounding = MathF.Min(3f, iconSize * 0.08f);
-                var imageMin = iconMin;
-                var imageMax = iconMax;
                 if (backplate)
                 {
                     var background = ImGui.ColorConvertFloat4ToU32(new Vector4(0.09f, 0.11f, 0.14f, iconAlpha * 0.95f));
                     drawList.AddRectFilled(iconMin, iconMax, background, rounding);
-                    var inset = MathF.Max(1f, iconSize * 0.09f);
-                    var inner = MathF.Max(1f, iconSize - inset * 2f);
-                    var scale = inner / MathF.Max(1f, MathF.Max(wrap.Width, wrap.Height));
-                    var imageSize = new Vector2(wrap.Width, wrap.Height) * scale;
-                    imageMin = iconMin + (new Vector2(iconSize) - imageSize) / 2f;
-                    imageMax = imageMin + imageSize;
                 }
-                drawList.AddImage(wrap.Handle, imageMin, imageMax, Vector2.Zero, Vector2.One, tint);
+                drawList.AddImage(wrap.Handle, iconMin, iconMax, Vector2.Zero, Vector2.One, tint);
 
                 var border = configuration.IconBorder switch
                 {
@@ -514,12 +507,13 @@ internal sealed class ScrollAreaRuntime
         {
             Outline.Thin => MathF.Max(1f, drawSize / 20f),
             Outline.Thick => MathF.Max(2f, drawSize / 10f),
+            Outline.Shadow => MathF.Max(2f, drawSize / 12f),
             _ => 0f,
         };
-        var outlineColor = ImGui.ColorConvertFloat4ToU32(new Vector4(0, 0, 0, alpha));
+        var outlineColor = ImGui.ColorConvertFloat4ToU32(new Vector4(0, 0, 0, alpha * (outline == Outline.Shadow ? 0.85f : 1f)));
 
         Span<Vector2> offsets = stackalloc Vector2[OutlineOffsets.Length];
-        var count = FillOutlineOffsets(offsets, outlineOffset);
+        var count = FillOutlineOffsets(offsets, outline, outlineOffset);
         // Only four extra coloured strokes per segment, and only when a glow is enabled.
         // Draw the glow outside the normal outline so the foreground stays readable.
         Span<Vector2> glowOffsets = stackalloc Vector2[4];
@@ -548,7 +542,7 @@ internal sealed class ScrollAreaRuntime
         if (content.SubLine is { } subLine)
         {
             var subSize = drawSize * SubLineScale;
-            count = FillOutlineOffsets(offsets, outlineOffset * SubLineScale);
+            count = FillOutlineOffsets(offsets, outline, outlineOffset * SubLineScale);
             DrawSegment(drawList, text, subSize, new Vector2(textX, top + drawSize), subLine, alpha, offsets[..count], outlineColor);
         }
 
@@ -587,11 +581,17 @@ internal sealed class ScrollAreaRuntime
     }
 
     /// <summary>
-    /// Draws one coloured piece of text. The black outline is the same text drawn eight times underneath, each
-    /// copy shifted a little in a different direction.
+    /// Thick and thin outlines use eight surrounding copies; Shadow uses only one
+    /// dark copy displaced down and right. Neither changes text measurement.
     /// </summary>
-    private static int FillOutlineOffsets(Span<Vector2> offsets, float outlineOffset)
+    private static int FillOutlineOffsets(Span<Vector2> offsets, Outline outline, float outlineOffset)
     {
+        if (outline == Outline.Shadow && outlineOffset > 0f)
+        {
+            offsets[0] = new Vector2(outlineOffset, outlineOffset);
+            return 1;
+        }
+
         var count = 0;
         if (outlineOffset > 0)
         {
