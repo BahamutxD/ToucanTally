@@ -186,8 +186,17 @@ internal sealed class ScrollAreaRuntime
 
                 y -= (drawSize - restSize) / 2f;
             }
+            else if (style.Entrance != EntranceEffect.None)
+            {
+                var (scale, entranceAlpha) = CosmeticEffects.Entrance(style.Entrance, line.Progress * style.TravelSeconds);
+                drawSize = restSize * scale;
+                atlasSize = restSize * CosmeticEffects.AtlasScale(style.Entrance);
+                alpha *= entranceAlpha;
+                y -= (drawSize - restSize) / 2f;
+            }
 
-            var width = DrawLine(line.Content, area, font, customFont, atlasSize, drawSize, outline, fonts, drawList, origin, x, placement.Sideways, y, alpha);
+            var glow = CosmeticEffects.Glow(style.Glow, line.Progress * style.TravelSeconds);
+            var width = DrawLine(line.Content, area, configuration, font, customFont, atlasSize, drawSize, outline, fonts, drawList, origin, x, placement.Sideways, y, alpha, glow);
             line.Width = drawSize > 0 ? width * restSize / drawSize : width;
         }
     }
@@ -407,7 +416,7 @@ internal sealed class ScrollAreaRuntime
     /// The horizontal position comes from the animation, or from the box's alignment setting when the text moves
     /// straight up or down.
     /// </summary>
-    private static float DrawLine(ComposedLine content, ScrollAreaConfig area, GameFontFamily family, string customFont, float atlasSize, float drawSize, Outline outline, FontService fonts, ImDrawListPtr drawList, Vector2 origin, float? centerX, float sideways, float y, float alpha)
+    private static float DrawLine(ComposedLine content, ScrollAreaConfig area, Configuration configuration, GameFontFamily family, string customFont, float atlasSize, float drawSize, Outline outline, FontService fonts, ImDrawListPtr drawList, Vector2 origin, float? centerX, float sideways, float y, float alpha, float glow)
     {
         var handle = fonts.Get(family, customFont, atlasSize);
         using var pushed = handle?.Push();
@@ -461,8 +470,42 @@ internal sealed class ScrollAreaRuntime
             if (wrap != null)
             {
                 var iconMin = new Vector2(iconX + i * (iconSize + IconGap), top);
-                var tint = ImGui.ColorConvertFloat4ToU32(new Vector4(1, 1, 1, alpha * area.IconAlpha));
-                drawList.AddImage(wrap.Handle, iconMin, iconMin + new Vector2(iconSize, iconSize), Vector2.Zero, Vector2.One, tint);
+                var iconMax = iconMin + new Vector2(iconSize, iconSize);
+                var iconAlpha = Math.Clamp(alpha * area.IconAlpha, 0f, 1f);
+                var tint = ImGui.ColorConvertFloat4ToU32(new Vector4(1, 1, 1, iconAlpha));
+                // Provenance is carried from the resolver, never guessed from icon ID ranges.
+                // Keep the square footprint unchanged and fit the native status artwork inside it.
+                var backplate = configuration.StatusIconBackplate && content.IconIsStatus && content.PeriodicIcons == null;
+                var rounding = MathF.Min(3f, iconSize * 0.08f);
+                var imageMin = iconMin;
+                var imageMax = iconMax;
+                if (backplate)
+                {
+                    var background = ImGui.ColorConvertFloat4ToU32(new Vector4(0.09f, 0.11f, 0.14f, iconAlpha * 0.95f));
+                    drawList.AddRectFilled(iconMin, iconMax, background, rounding);
+                    var inset = MathF.Max(1f, iconSize * 0.09f);
+                    var inner = MathF.Max(1f, iconSize - inset * 2f);
+                    var scale = inner / MathF.Max(1f, MathF.Max(wrap.Width, wrap.Height));
+                    var imageSize = new Vector2(wrap.Width, wrap.Height) * scale;
+                    imageMin = iconMin + (new Vector2(iconSize) - imageSize) / 2f;
+                    imageMax = imageMin + imageSize;
+                }
+                drawList.AddImage(wrap.Handle, imageMin, imageMax, Vector2.Zero, Vector2.One, tint);
+
+                var border = configuration.IconBorder switch
+                {
+                    IconBorderStyle.Neutral => new Vector4(0.68f, 0.72f, 0.77f, 0.92f),
+                    IconBorderStyle.EventColor => content.IconColor,
+                    IconBorderStyle.Custom => configuration.IconBorderColor,
+                    _ => backplate ? new Vector4(0.37f, 0.42f, 0.48f, 0.82f) : Vector4.Zero,
+                };
+                if (border.W > 0f)
+                {
+                    border.W *= iconAlpha;
+                    var packedBorder = ImGui.ColorConvertFloat4ToU32(border);
+                    var half = new Vector2(0.5f);
+                    drawList.AddRect(iconMin + half, iconMax - half, packedBorder, backplate ? rounding : 0f);
+                }
             }
         }
 
@@ -477,9 +520,28 @@ internal sealed class ScrollAreaRuntime
 
         Span<Vector2> offsets = stackalloc Vector2[OutlineOffsets.Length];
         var count = FillOutlineOffsets(offsets, outlineOffset);
+        // Only four extra coloured strokes per segment, and only when a glow is enabled.
+        // Draw the glow outside the normal outline so the foreground stays readable.
+        Span<Vector2> glowOffsets = stackalloc Vector2[4];
+        if (glow > 0f)
+        {
+            var radius = MathF.Max(1.5f, outlineOffset + drawSize * 0.07f);
+            glowOffsets[0] = new Vector2(-radius, 0);
+            glowOffsets[1] = new Vector2(radius, 0);
+            glowOffsets[2] = new Vector2(0, -radius);
+            glowOffsets[3] = new Vector2(0, radius);
+        }
         for (var i = 0; i < segmentCount; i++)
         {
-            DrawSegment(drawList, text, drawSize, new Vector2(cursor, top), content.Segments[i], alpha, offsets[..count], outlineColor);
+            var segment = content.Segments[i];
+            var position = new Vector2(cursor, top);
+            if (glow > 0f)
+            {
+                var glowAlpha = alpha * glow;
+                var glowColor = ImGui.ColorConvertFloat4ToU32(segment.Color with { W = segment.Color.W * glowAlpha });
+                DrawSegment(drawList, text, drawSize, position, segment, glowAlpha, glowOffsets, glowColor);
+            }
+            DrawSegment(drawList, text, drawSize, position, segment, alpha, offsets[..count], outlineColor);
             cursor += widths[i];
         }
 

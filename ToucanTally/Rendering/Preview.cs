@@ -26,7 +26,7 @@ internal sealed class Preview
         new() { Category = EventCategory.OutgoingHeal, Label = "Clemency", Actor = "Tank Name", ActorRole = Role.Tank, Amount = 5412, Overheal = 1200, IconId = SampleActionIcon },
         new() { Category = EventCategory.OutgoingDamage, Label = "Fell Cleave", Amount = 60210, IconId = SampleActionIcon, Modifier = Modifier.CritDirectHit },
         new() { Category = EventCategory.OutgoingMiss, Label = "Miss Tomahawk", IconId = SampleActionIcon },
-        new() { Category = EventCategory.DebuffGain, Label = "+ Vulnerability Up", IconId = SampleStatusIcon },
+        new() { Category = EventCategory.DebuffGain, Label = "+ Vulnerability Up", IconId = SampleStatusIcon, IconIsStatus = true },
         new() { Category = EventCategory.OutgoingDamage, Label = "Overpower", Amount = 9325, IconId = SampleActionIcon, Hits = 5 },
         new() { Category = EventCategory.KillingBlow, Label = "Killing blow", Actor = "Skydeep Horror", IconId = SampleActionIcon },
         new() { Category = EventCategory.OutgoingDamage, Label = "~ Combust III", Amount = 8420, IsTick = true, IconId = SampleActionIcon },
@@ -57,12 +57,14 @@ internal sealed class Preview
         {
             var icon = buffIcons == BuffIconPreference.OriginalStatus ? 0u
                 : names.NotificationActionIcon(50).Icon;
-            if (icon == 0) icon = names.StatusIcon(50); // Sprint status; preview only.
+            var isStatusIcon = icon == 0;
+            if (isStatusIcon) icon = names.StatusIcon(50); // Sprint status; preview only.
             sample = new CombatEvent
             {
                 Category = sample.Category,
                 Label = sample.Label,
                 IconId = icon != 0 ? icon : sample.IconId,
+                IconIsStatus = isStatusIcon,
             };
         }
 

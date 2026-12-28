@@ -634,7 +634,7 @@ internal sealed unsafe class EventBuilder
         var grantingAction = fading ? statuses.NotificationActions.Fade(statusId)
             : statuses.NotificationActions.Gain(statusId, directAction, sourceId, System.Environment.TickCount64);
         var preference = Plugin.ObjectTable.LocalPlayer != null ? BuffIcons() : BuffIconPreference.OriginalStatus;
-        var (icon, origin) = names.NotificationIcon(statusId, grantingAction, beneficial, preference);
+        var (icon, origin, isStatusIcon) = names.NotificationIcon(statusId, grantingAction, beneficial, preference);
         if (Tracing) Trace!($"Status icon {name}#{statusId} ({category}): action={grantingAction}, icon={icon}, {origin}");
         return new CombatEvent
         {
@@ -642,6 +642,7 @@ internal sealed unsafe class EventBuilder
             Label = $"{sign} {name}",
             Name = name,
             IconId = icon,
+            IconIsStatus = isStatusIcon,
         };
     }
 

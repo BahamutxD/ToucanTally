@@ -9,6 +9,7 @@ using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Dalamud.Utility;
 using ToucanTally.Events;
+using ToucanTally.Rendering;
 
 namespace ToucanTally.Windows;
 
@@ -56,7 +57,7 @@ internal sealed class ConfigWindow : Window
     private static readonly string[] Descriptions =
     [
         "Everything you need to make combat text your own.",
-        "Customize text, fonts, healing, shields and merging.",
+        "Display, text, icons, healing and merging.",
         "Position your text and choose how it animates.",
         "Decide what appears, where it appears and in which colour.",
         "Highlight critical hits, direct hits and other effects.",
@@ -130,7 +131,6 @@ internal sealed class ConfigWindow : Window
         ImGui.TextColored(native ? new Vector4(0.8f, 0.9f, 0.95f, 1f) : Accent, "TT+   TOUCANTALLY EXTENDED");
         ImGui.SameLine();
         ImGui.TextDisabled("v" + (typeof(Plugin).Assembly.GetName().Version?.ToString() ?? "?"));
-        ImGui.TextDisabled("Make your combat text feel like yours.");
         if (ImGui.Checkbox("Preview text##header", ref plugin.Overlay.PreviewMode)) { }
         ImGui.SameLine();
         if (ImGui.Checkbox("Move areas##header", ref plugin.Overlay.MoveMode)) { }
@@ -322,11 +322,51 @@ internal sealed class ConfigWindow : Window
         plugin.SaveConfiguration();
     }
 
-private void DrawGeneral()
+    private void DrawGeneral()
     {
         var configuration = plugin.Configuration;
         var changed = false;
+        if (ImGui.BeginTabBar("generalSettings"))
+        {
+            if (ImGui.BeginTabItem("Display"))
+            {
+                ImGui.Spacing();
+                changed |= DrawGeneralDisplay(configuration);
+                ImGui.EndTabItem();
+            }
+            if (ImGui.BeginTabItem("Text & names"))
+            {
+                ImGui.Spacing();
+                changed |= DrawGeneralText(configuration);
+                ImGui.EndTabItem();
+            }
+            if (ImGui.BeginTabItem("Icons"))
+            {
+                ImGui.Spacing();
+                changed |= DrawGeneralIcons(configuration);
+                ImGui.EndTabItem();
+            }
+            if (ImGui.BeginTabItem("Healing"))
+            {
+                ImGui.Spacing();
+                changed |= DrawGeneralHealing(configuration);
+                ImGui.EndTabItem();
+            }
+            if (ImGui.BeginTabItem("Merging"))
+            {
+                ImGui.Spacing();
+                changed |= DrawGeneralMerging(configuration);
+                ImGui.EndTabItem();
+            }
+            ImGui.EndTabBar();
+        }
 
+        if (changed) plugin.SaveConfiguration();
+    }
+
+    private bool DrawGeneralDisplay(Configuration configuration)
+    {
+        var changed = false;
         var hide = configuration.HideNative;
         if (ImGui.Checkbox("Hide native combat text", ref hide))
         {
@@ -334,7 +374,6 @@ private void DrawGeneral()
             changed = true;
         }
 
-        ImGui.Checkbox("Move and resize areas", ref plugin.Overlay.MoveMode);
         var snap = configuration.SnapAreas;
         if (ImGui.Checkbox("Snap areas while moving", ref snap))
         {
@@ -347,9 +386,6 @@ private void DrawGeneral()
             ImGui.SetTooltip("A dragged area jumps onto the edges and middle of other areas and of the screen.\nHold Shift while dragging to place it freely.");
         }
 
-        ImGui.Checkbox("Preview sample text", ref plugin.Overlay.PreviewMode);
-
-        ImGui.Separator();
         Heading("Master font");
         changed |= FontCombo("Font##master", configuration.Master);
         var size = configuration.Master.FontSize;
@@ -361,8 +397,23 @@ private void DrawGeneral()
 
         changed |= OutlineCombo("Outline##master", configuration.Master.Outline, o => configuration.Master.Outline = o);
 
-        ImGui.Separator();
-        Heading("Numbers and names");
+        Heading("Animation");
+        ImGui.TextWrapped("Each scroll area has separate settings for normal and sticky text, including entrance effects and glow.");
+        if (ImGui.Button("Edit animation & glow")) page = 2;
+
+        Heading("Reset settings");
+        if (ImGui.Button("Reset to factory defaults"))
+        {
+            resetRequested = true;
+        }
+
+        return changed;
+    }
+
+    private bool DrawGeneralText(Configuration configuration)
+    {
+        var changed = false;
+        Heading("Numbers and labels");
         using (var combo = ImRaii.Combo("Number format", configuration.Numbers.ToString()))
         {
             if (combo)
@@ -397,22 +448,7 @@ private void DrawGeneral()
             ImGui.SetTooltip("Only affects lines that have a number. Buffs, casts and misses keep their name,\notherwise there would be nothing left to show.");
         }
 
-        var hideIcons = configuration.HideIcons;
-        if (ImGui.Checkbox("Hide skill icons", ref hideIcons))
-        {
-            configuration.HideIcons = hideIcons;
-            changed = true;
-        }
-
-        if (ImGui.IsItemHovered())
-        {
-            ImGui.SetTooltip("Hides the icon on every line, in every box.");
-        }
-
-        changed |= EnumCombo("Buff/debuff icon preference", configuration.BuffIcons, m => configuration.BuffIcons = m);
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Smart: prefer enabled abilities for recognised buff procs, otherwise the granting action.\nGrantingAbility: prefer the action that applied the buff or debuff.\nBoth use current game data when the granting action is unknown, and the original status icon when no reliable match exists.\nOriginalStatus: always use the game's status icon.");
-
+        Heading("Hit markers");
         var hideModifierText = configuration.HideModifierText;
         if (ImGui.Checkbox("Hide modifier labels", ref hideModifierText))
         {
@@ -473,6 +509,7 @@ private void DrawGeneral()
             ImGui.SetTooltip("Normal: icon, number and name.\nPlain: only the number, no icon and no name.\nHidden: auto-attacks are not shown.");
         }
 
+        Heading("Actor names");
         var byRole = configuration.ColorNamesByRole;
         if (ImGui.Checkbox("Colour player names by role", ref byRole))
         {
@@ -493,8 +530,57 @@ private void DrawGeneral()
             changed = true;
         }
 
-        ImGui.Separator();
-        Heading("Healing");
+        return changed;
+    }
+
+    private bool DrawGeneralIcons(Configuration configuration)
+    {
+        var changed = false;
+        Heading("Icon selection");
+        var hideIcons = configuration.HideIcons;
+        if (ImGui.Checkbox("Hide skill icons", ref hideIcons))
+        {
+            configuration.HideIcons = hideIcons;
+            changed = true;
+        }
+
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip("Hides the icon on every line, in every box.");
+        }
+
+        changed |= EnumCombo("Buff/debuff icon preference", configuration.BuffIcons, m => configuration.BuffIcons = m);
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("Smart: prefer enabled abilities for recognised buff procs, otherwise the granting action.\nGrantingAbility: prefer the action that applied the buff or debuff.\nBoth use current game data when the granting action is unknown, and the original status icon when no reliable match exists.\nOriginalStatus: always use the game's status icon.");
+
+        if (!configuration.HideIcons)
+        {
+            Heading("Icon appearance");
+            var backplate = configuration.StatusIconBackplate;
+            if (ImGui.Checkbox("Square backplate for status notifications", ref backplate))
+            {
+                configuration.StatusIconBackplate = backplate;
+                changed = true;
+            }
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Keep the original buff or debuff artwork on a square background when the resolver uses a status icon.");
+
+            changed |= EnumCombo("Icon border", configuration.IconBorder, value => configuration.IconBorder = value);
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("None leaves regular icons unframed. Neutral uses a subtle border; EventColor follows the event's configured colour.");
+            if (configuration.IconBorder == IconBorderStyle.Custom)
+                changed |= Color("Border colour", configuration.IconBorderColor, c => configuration.IconBorderColor = c);
+
+            ImGui.Spacing();
+            ImGui.TextWrapped("Icon position and opacity can be set for each scroll area.");
+            if (ImGui.Button("Edit scroll areas")) page = 2;
+        }
+        return changed;
+    }
+
+    private bool DrawGeneralHealing(Configuration configuration)
+    {
+        var changed = false;
         var healNames = configuration.ShowNamesOnHeals;
         if (ImGui.Checkbox("Show the party member's name on heals", ref healNames))
         {
@@ -523,8 +609,13 @@ private void DrawGeneral()
             changed = true;
         }
 
-        ImGui.Separator();
-        Heading("Merging");
+        return changed;
+    }
+
+    private bool DrawGeneralMerging(Configuration configuration)
+    {
+        var changed = false;
+        Heading("Damage totals");
         var automaticAoe = configuration.AutomaticAoeMerging;
         if (ImGui.Checkbox("Automatic cast-based merging", ref automaticAoe))
         {
@@ -545,6 +636,7 @@ private void DrawGeneral()
             changed = true;
         }
 
+        Heading("Healing and shield totals");
         var combineShields = configuration.CombineHealingAndShields;
         if (ImGui.Checkbox("Combine healing and shields from the same action", ref combineShields))
         {
@@ -570,9 +662,9 @@ private void DrawGeneral()
             configuration.IncludeSelfInAoeHeals = includeSelf;
             changed = true;
         }
-        ImGui.TextDisabled("Direct heals require automatic cast merging. Both relevant categories must be enabled. Mixed totals use outgoing.");
+        ImGui.TextWrapped("Direct heals require automatic cast merging. Both relevant categories must be enabled. Mixed totals use outgoing.");
 
-        ImGui.TextDisabled("Owned grouped HoTs use a 1s recipient window; standalone shields use a 1.8s cast window.");
+        ImGui.TextWrapped("Owned grouped HoTs use a 1s recipient window; standalone shields use a 1.8s cast window.");
         var healWindow = configuration.HealMergeSeconds;
         if (ImGui.SliderFloat("Heal merge window (s)", ref healWindow, 0.1f, 2.0f, "%.1f"))
         {
@@ -580,16 +672,7 @@ private void DrawGeneral()
             changed = true;
         }
 
-        ImGui.Separator();
-        if (ImGui.Button("Reset to factory defaults"))
-        {
-            resetRequested = true;
-        }
-
-        if (changed)
-        {
-            plugin.SaveConfiguration();
-        }
+        return changed;
     }
 
     private void DrawAreas()
@@ -795,6 +878,16 @@ private void DrawGeneral()
                 ImGui.SetTooltip("How much bigger the text gets while it fades out. 0 = it only fades.");
             }
         }
+        else
+        {
+            changed |= EnumCombo("Entrance effect", style.Entrance, value => style.Entrance = value);
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("A short fade, pop or bounce when moving text appears. Does not change its travel path or lifetime.");
+        }
+
+        changed |= EnumCombo("Text glow", style.Glow, value => style.Glow = value);
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("Soft adds a subtle coloured glow. Arrival adds a brighter glow that fades once, without flashing.");
 
         return changed;
     }

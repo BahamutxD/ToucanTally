@@ -52,6 +52,8 @@ internal sealed class CombatEvent
     public uint ActionId { get; init; }
     public uint Overheal { get; init; }
     public uint IconId { get; init; }
+    /// <summary>Presentation provenance: the notification uses the game status icon, not an action icon.</summary>
+    public bool IconIsStatus { get; init; }
     public uint[]? PeriodicIcons { get; init; }
     public Modifier? Modifier { get; init; }
 

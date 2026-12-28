@@ -153,6 +153,7 @@ internal sealed class Aggregator
             ActionId = batch.MixedActions ? 0u : first.ActionId,
             ExecutionId = batch.MixedExecutions ? 0 : first.ExecutionId,
             IconId = first.IconId,
+            IconIsStatus = first.IconIsStatus,
             PeriodicIcons = first.PeriodicIcons,
             Modifier = modifier,
             Hits = batch.Hits,

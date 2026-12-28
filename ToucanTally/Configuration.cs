@@ -4,6 +4,7 @@ using System.Numerics;
 using Dalamud.Configuration;
 using Dalamud.Interface.GameFonts;
 using ToucanTally.Events;
+using ToucanTally.Rendering;
 
 namespace ToucanTally;
 
@@ -98,6 +99,10 @@ public class TextStyle : IFontChoice
     public bool Alternate { get; set; } = true;
     public float TravelSeconds { get; set; } = 3.0f;
 
+    // Moving text entrance; static text keeps its existing dedicated zoom controls.
+    public EntranceEffect Entrance { get; set; } = EntranceEffect.None;
+    public TextGlowStyle Glow { get; set; } = TextGlowStyle.None;
+
     /// <summary>
     /// Only for the Static animation, which sticky text uses by default. The text starts this many times bigger and
     /// zooms down to normal size. 1 means no zoom.
@@ -174,6 +179,9 @@ public class Configuration : IPluginConfiguration
     public int Version { get; set; } = 2;
 
     public BuffIconPreference BuffIcons { get; set; } = BuffIconPreference.Smart;
+    public bool StatusIconBackplate { get; set; } = true;
+    public IconBorderStyle IconBorder { get; set; } = IconBorderStyle.None;
+    public Vector4 IconBorderColor { get; set; } = new(0.7f, 0.75f, 0.8f, 1f);
     public bool HideNative { get; set; } = true;
     public bool SnapAreas { get; set; } = true;
     public MasterStyle Master { get; set; } = new();

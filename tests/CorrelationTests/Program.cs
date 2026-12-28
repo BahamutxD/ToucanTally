@@ -97,6 +97,29 @@ notificationMemory.Clear();
 Check(notificationMemory.Gain(50, 0, 1, 150) == 0, "Clearing zone/session state removes icon evidence");
 Check(PeriodicIconAlias.Find("Bloodwhetting").ActionId == 0 && PeriodicIconAlias.Find("Stem the Tide").ActionId == 0
     && PeriodicIconAlias.Find(null).ActionId == 0, "Unrelated or missing statuses are not aliased");
+Check(CosmeticEffects.Entrance(EntranceEffect.None, 0) == (1f, 1f)
+    && CosmeticEffects.Glow(TextGlowStyle.None, 0) == 0f, "Cosmetics off preserves original rendering");
+foreach (var effect in Enum.GetValues<EntranceEffect>())
+{
+    for (var i = 0; i <= 100; i++)
+    {
+        var elapsed = i / 100f;
+        var (scale, alpha) = CosmeticEffects.Entrance(effect, elapsed);
+        Check(scale > 0f && scale <= CosmeticEffects.AtlasScale(effect) + 0.0001f && alpha >= 0f && alpha <= 1f,
+            "Entrance envelope remains bounded by one stable font atlas");
+    }
+    Check(CosmeticEffects.Entrance(effect, 1f) == (1f, 1f), "Every entrance returns to rest size and opacity");
+}
+Check(CosmeticEffects.Glow(TextGlowStyle.Arrival, 0) > CosmeticEffects.Glow(TextGlowStyle.Arrival, 0.2f)
+    && CosmeticEffects.Glow(TextGlowStyle.Arrival, 0.6f) == 0f, "Arrival glow decays without repeated pulses");
+var statusFrameAggregator = new Aggregator();
+var statusFrameOutput = new List<CombatEvent>();
+var statusFrameEvent = new CombatEvent { Category = EventCategory.BuffGain, Label = "+ Jog", IconId = 210101, IconIsStatus = true };
+statusFrameAggregator.Add(statusFrameEvent, 0.5f, statusFrameOutput);
+statusFrameAggregator.Add(statusFrameEvent, 0.5f, statusFrameOutput);
+statusFrameAggregator.Tick(0.5f, statusFrameOutput);
+Check(statusFrameOutput.Count == 1 && statusFrameOutput[0].IconIsStatus && statusFrameOutput[0].IconId == statusFrameEvent.IconId,
+    "Merged notifications retain the original status icon and presentation provenance");
 Check(AutoAttackIcons.Resolve(true, 1, 1, 0) == 61510u, "Player auto-attack uses In Duty icon");
 Check(AutoAttackIcons.Resolve(true, 1, 1, 405) == 61510u, "Player auto-attack replaces placeholder icon");
 Check(AutoAttackIcons.Resolve(true, 2, 1, 784) == 61534u, "Owned pet auto-attack uses Chocobo Porter icon");

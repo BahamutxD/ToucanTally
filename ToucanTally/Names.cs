@@ -323,23 +323,24 @@ internal sealed class Names
         return notificationIcons.Value.Resolve(statusId, name);
     }
 
-    internal (uint Icon, string Origin) NotificationIcon(uint statusId, uint grantingAction,
+    internal (uint Icon, string Origin, bool IsStatus) NotificationIcon(uint statusId, uint grantingAction,
         bool beneficial, BuffIconPreference preference)
     {
-        if (preference == BuffIconPreference.OriginalStatus) return (StatusIcon(statusId), "original status");
+        if (preference == BuffIconPreference.OriginalStatus) return (StatusIcon(statusId), "original status", true);
         if (beneficial && preference == BuffIconPreference.Smart)
         {
             var proc = ProcIcon(statusId);
-            if (proc != 0) return (proc, "enabled ability");
+            if (proc != 0) return (proc, "enabled ability", false);
         }
         if (grantingAction != 0)
         {
             var actual = notificationIcons.Value.GeneralIconForAction(grantingAction);
             if (actual == 0) actual = ActionIcon(ActionType.Action, grantingAction);
-            if (actual != 0) return (actual, "observed granting action");
+            if (actual != 0) return (actual, "observed granting action", false);
         }
         var candidate = NotificationActionIcon(statusId);
-        return candidate.Icon != 0 ? candidate : (StatusIcon(statusId), candidate.Origin + "; status fallback");
+        return candidate.Icon != 0 ? (candidate.Icon, candidate.Origin, false)
+            : (StatusIcon(statusId), candidate.Origin + "; status fallback", true);
     }
 
     private readonly Dictionary<uint, uint> procIcons = new();
