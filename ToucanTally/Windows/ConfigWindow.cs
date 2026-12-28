@@ -781,7 +781,7 @@ internal sealed class ConfigWindow : Window
                     changed = true;
                 }
                 if (ImGui.IsItemHovered())
-                    ImGui.SetTooltip("Restart at the first slot when it and this many following slots are clear. Slot size follows the incoming text height.");
+                    ImGui.SetTooltip("Reuse the first slot only when it and this many following slots are clear.\nFor 2, the first three slots must be empty. If only the first slot is free, text waits for another slot.\nSlot size follows the incoming text height. Applies to vertical static text, including preview.");
             }
         }
 

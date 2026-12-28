@@ -252,7 +252,7 @@ internal sealed class ScrollAreaRuntime
                 var content = stream.Pending.Peek();
                 if (!sideways)
                 {
-                    var y = PlaceStatic(stream, other, stack, area, style, content, baseSize, lineHeight, height);
+                    var y = PlaceStatic(stream, other, stack, area, style, content, baseSize, height);
                     if (float.IsNaN(y)) break;
                     stream.Pending.Dequeue();
                     stream.Lines.Add(new Line { Content = content, Side = 1, Index = stream.Counter++, StackY = y, Height = MathF.Min(height, RowsHeight(content, baseSize)) });
@@ -292,78 +292,34 @@ internal sealed class ScrollAreaRuntime
     /// begins at the opposite edge. New lines seek free space in their direction of growth.
     /// When full, wait for a slot rather than removing existing text.
     /// </summary>
-    private static float PlaceStatic(Stream own, Stream other, StackState stack, ScrollAreaConfig area, TextStyle style, ComposedLine content, float baseSize, float lineHeight, float height)
+    private static float PlaceStatic(Stream own, Stream other, StackState stack, ScrollAreaConfig area, TextStyle style, ComposedLine content, float baseSize, float height)
     {
-        var up = style.Direction != Direction.Down;
+        // The normal and sticky streams both reserve space in the same vertical stack.
+        var capacity = own.Lines.Count + other.Lines.Count;
+        Span<StaticSlot> slots = capacity <= 128 ? stackalloc StaticSlot[capacity] : new StaticSlot[capacity];
+        var used = CopyStaticSlots(own, slots);
+        used += CopyStaticSlots(other, slots[used..]);
         var h = MathF.Min(height, RowsHeight(content, baseSize));
-        var gap = baseSize * Gap;
-        var start = up ? MathF.Max(0f, height - h) : 0f;
-        var preferred = stack.Valid && (HasStackedLines(own) || HasStackedLines(other))
-            ? (up ? stack.LastY - h - gap : stack.LastY + stack.LastHeight + gap) : start;
-        bool Free(float y) => y >= 0f && y + h <= height &&
-            !Overlaps(own, y, h, gap) && !Overlaps(other, y, h, gap);
-        // Slots are measured using the incoming line's resting height and normal spacing.
-        // Reserve a contiguous clear run from the starting edge before restarting there.
-        var margin = Math.Clamp(area.StaticFreeSlotMargin, 0, 20);
-        var required = h + margin * (h + gap);
-        var runStart = up ? height - required : 0f;
-        var restart = area.PreferFirstStaticSlot && required <= height &&
-            !Overlaps(own, runStart, required, gap) && !Overlaps(other, runStart, required, gap);
-        var y = restart ? start : preferred;
-        if (!Free(y))
+        var y = StaticSlotLayout.Find(slots[..used], height, h, baseSize * Gap,
+            style.Direction != Direction.Down, area.PreferFirstStaticSlot, area.StaticFreeSlotMargin,
+            stack.Valid, stack.LastY, stack.LastHeight);
+
+        if (!float.IsNaN(y))
         {
-            var best = float.NaN;
-            ConsiderLines(own);
-            ConsiderLines(other);
-            Consider(start);
-            Consider(0f);
-            Consider(MathF.Max(0f, height - h));
-            y = best;
-
-            void ConsiderLines(Stream stream)
-            {
-                foreach (var line in stream.Lines)
-                    if (line.Height > 0f)
-                        Consider(up ? line.StackY - h - gap : line.StackY + line.Height + gap);
-            }
-
-            void Consider(float candidate)
-            {
-                if (Free(candidate) && (float.IsNaN(best) || (up ? candidate > best : candidate < best)))
-                    best = candidate;
-            }
-            if (float.IsNaN(y))
-            {
-                // No free position remains: leave existing text alone and wait for a slot.
-                return float.NaN;
-            }
+            stack.Valid = true;
+            stack.LastY = y;
+            stack.LastHeight = h;
         }
-
-        stack.Valid = true;
-        stack.LastY = y;
-        stack.LastHeight = h;
         return y;
     }
 
-    private static bool HasStackedLines(Stream stream)
+    private static int CopyStaticSlots(Stream stream, Span<StaticSlot> slots)
     {
+        var used = 0;
         foreach (var line in stream.Lines)
-            if (line.Height > 0f) return true;
-        return false;
-    }
-
-    private static bool Overlaps(Stream stream, float y, float h, float gap)
-    {
-        foreach (var line in stream.Lines)
-            if (line.Height > 0f && Covers(line, y, h, gap)) return true;
-        return false;
-    }
-
-    private static bool Covers(Line line, float y, float h, float gap)
-    {
-        const float epsilon = 0.01f;
-        return line.Height > 0f && y < line.StackY + line.Height + gap - epsilon &&
-            line.StackY < y + h + gap - epsilon;
+            if (line.Height > 0f)
+                slots[used++] = new StaticSlot(line.StackY, line.Height);
+        return used;
     }
 
     /// <summary>

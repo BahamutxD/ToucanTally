@@ -97,6 +97,24 @@ notificationMemory.Clear();
 Check(notificationMemory.Gain(50, 0, 1, 150) == 0, "Clearing zone/session state removes icon evidence");
 Check(PeriodicIconAlias.Find("Bloodwhetting").ActionId == 0 && PeriodicIconAlias.Find("Stem the Tide").ActionId == 0
     && PeriodicIconAlias.Find(null).ActionId == 0, "Unrelated or missing statuses are not aliased");
+// Five equally sized slots start at 0, 24, 48, 72 and 96; up mirrors them.
+foreach (var up in new[] { false, true })
+{
+    float Y(int slot) => up ? 96f - 24f * slot : 24f * slot;
+    StaticSlot At(int slot) => new(Y(slot), 20f);
+    float Find(StaticSlot[] occupied, int margin, int previous, bool enabled = true)
+        => StaticSlotLayout.Find(occupied, 116f, 20f, 4f, up, enabled, margin, true, Y(previous), 20f);
+    Check(Find(new[] { At(3) }, 2, 3) == Y(0), "First slot restarts after two additional clear slots");
+    Check(Find(new[] { At(2) }, 2, 2) == Y(3), "Two-slot margin does not restart with only one additional clear slot");
+    Check(Find(new[] { At(1), At(4) }, 2, 4) == Y(2), "Fallback finds a later free slot without bypassing the first-slot margin");
+    Check(float.IsNaN(Find(new[] { At(1), At(2), At(3), At(4) }, 2, 4)),
+        "An otherwise free first slot is protected until the requested margin clears");
+    Check(Find(new[] { At(1), At(2), At(3), At(4) }, 0, 4) == Y(0),
+        "Margin zero permits reusing the first free slot");
+    Check(Find(new[] { At(1), At(2), At(3), At(4) }, 2, 4, false) == Y(0),
+        "Disabling the preference preserves cycling into any available slot");
+    Check(Find(Array.Empty<StaticSlot>(), 20, 4) == Y(0), "An empty area can always start, even with an oversized margin");
+}
 Check(CosmeticEffects.Entrance(EntranceEffect.None, 0) == (1f, 1f)
     && CosmeticEffects.Glow(TextGlowStyle.None, 0) == 0f, "Cosmetics off preserves original rendering");
 foreach (var effect in Enum.GetValues<EntranceEffect>())
