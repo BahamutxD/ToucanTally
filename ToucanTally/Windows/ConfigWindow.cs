@@ -559,13 +559,13 @@ internal sealed class ConfigWindow : Window
         {
             Heading("Icon appearance");
             var backplate = configuration.StatusIconBackplate;
-            if (ImGui.Checkbox("Square backplate for status notifications", ref backplate))
+            if (ImGui.Checkbox("Square status icons", ref backplate))
             {
                 configuration.StatusIconBackplate = backplate;
                 changed = true;
             }
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Keep the original buff or debuff artwork on a square background when the resolver uses a status icon.");
+                ImGui.SetTooltip("Crop the pointed top of tall buff icons or the pointed bottom of tall debuff icons to obtain a square without stretching.\nTurn off to see the full original icon in its native aspect ratio.");
 
             changed |= EnumCombo("Icon border", configuration.IconBorder, value => configuration.IconBorder = value);
             if (ImGui.IsItemHovered())

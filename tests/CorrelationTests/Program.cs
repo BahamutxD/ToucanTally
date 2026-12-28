@@ -134,6 +134,23 @@ Check(CosmeticEffects.Glow(TextGlowStyle.Soft, 0, 0.5f) < CosmeticEffects.Glow(T
     && CosmeticEffects.Glow(TextGlowStyle.Arrival, 0, 2f) <= 1f, "Glow strength is adjustable and bounded");
 Check(CosmeticEffects.Entrance(EntranceEffect.FadeIn, 0.15f, 0.5f) == (1f, 1f),
     "Short-lived lines reach full opacity before their normal fade");
+// Status artwork must be square by crop, never by stretching.
+var buffRegion = StatusIconLayout.Get(24, 32, true, false);
+Check(buffRegion.Min == System.Numerics.Vector2.Zero && buffRegion.Max == System.Numerics.Vector2.One
+    && buffRegion.UvMin.Y == 0.25f && buffRegion.UvMax.Y == 1f, "Buff square trims the top tip");
+var debuffRegion = StatusIconLayout.Get(48, 64, true, true);
+Check(debuffRegion.UvMin.Y == 0f && debuffRegion.UvMax.Y == 0.75f, "Debuff square trims the bottom tip, including high-resolution textures");
+var nativeRegion = StatusIconLayout.Get(24, 32, false, false);
+Check(nativeRegion.Min.X == 0.125f && nativeRegion.Max.X == 0.875f
+    && nativeRegion.UvMin == System.Numerics.Vector2.Zero && nativeRegion.UvMax == System.Numerics.Vector2.One,
+    "Native status icon keeps its entire texture and aspect ratio");
+var squareRegion = StatusIconLayout.Get(40, 40, true, true);
+Check(squareRegion.Min == System.Numerics.Vector2.Zero && squareRegion.Max == System.Numerics.Vector2.One
+    && squareRegion.UvMin == System.Numerics.Vector2.Zero && squareRegion.UvMax == System.Numerics.Vector2.One,
+    "Already-square status art is unchanged");
+var wideRegion = StatusIconLayout.Get(32, 24, true, false);
+Check(wideRegion.Min.Y == 0.125f && wideRegion.Max.Y == 0.875f && wideRegion.UvMax == System.Numerics.Vector2.One,
+    "Unexpected wide status texture is fitted without arbitrary cropping");
 var statusFrameAggregator = new Aggregator();
 var statusFrameOutput = new List<CombatEvent>();
 var statusFrameEvent = new CombatEvent { Category = EventCategory.BuffGain, Label = "+ Jog", IconId = 210101, IconIsStatus = true };

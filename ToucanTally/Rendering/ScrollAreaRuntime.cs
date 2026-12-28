@@ -430,16 +430,25 @@ internal sealed class ScrollAreaRuntime
                 var iconAlpha = Math.Clamp(alpha * area.IconAlpha, 0f, 1f);
                 var tint = ImGui.ColorConvertFloat4ToU32(new Vector4(1, 1, 1, iconAlpha));
                 // Provenance is carried from the resolver, never guessed from icon ID ranges.
-                // Use the entire square for the original artwork, just like regular action icons.
-                // The backplate fills only the transparent parts of the texture.
-                var backplate = configuration.StatusIconBackplate && content.IconIsStatus && content.PeriodicIcons == null;
+                var isStatus = content.IconIsStatus && content.PeriodicIcons == null;
+                var backplate = configuration.StatusIconBackplate && isStatus;
                 var rounding = MathF.Min(3f, iconSize * 0.08f);
                 if (backplate)
                 {
                     var background = ImGui.ColorConvertFloat4ToU32(new Vector4(0.09f, 0.11f, 0.14f, iconAlpha * 0.95f));
                     drawList.AddRectFilled(iconMin, iconMax, background, rounding);
                 }
-                drawList.AddImage(wrap.Handle, iconMin, iconMax, Vector2.Zero, Vector2.One, tint);
+
+                if (isStatus)
+                {
+                    var region = StatusIconLayout.Get(wrap.Width, wrap.Height, backplate, content.IconIsDebuff);
+                    drawList.AddImage(wrap.Handle, iconMin + region.Min * iconSize, iconMin + region.Max * iconSize,
+                        region.UvMin, region.UvMax, tint);
+                }
+                else
+                {
+                    drawList.AddImage(wrap.Handle, iconMin, iconMax, Vector2.Zero, Vector2.One, tint);
+                }
 
                 var border = configuration.IconBorder switch
                 {
