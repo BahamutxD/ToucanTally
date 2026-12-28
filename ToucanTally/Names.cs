@@ -113,7 +113,7 @@ internal sealed class Names
 
     private readonly Dictionary<uint, uint> validatedAliasIcons = new();
 
-    internal uint ValidatedActionIcon(uint id, string expected)
+    private uint ValidatedActionIcon(uint id, string expected)
     {
         var sheet = Plugin.DataManager.GetExcelSheet<Action>(ClientLanguage.English);
         if (sheet?.GetRowOrDefault(id) is not { } row ||
@@ -270,6 +270,78 @@ internal sealed class Names
         return icon;
     }
 
+    // Built once from current game sheets, independently of locale and periodic attribution.
+    // Lazy publishes the completed, read-only index to both the game and preview threads.
+    private readonly System.Lazy<Events.StatusIconIndex> notificationIcons = new(BuildNotificationIcons);
+
+    private static Events.StatusIconIndex BuildNotificationIcons()
+    {
+        var index = new Events.StatusIconIndex();
+        var actionSheet = Plugin.DataManager.GetExcelSheet<Action>(ClientLanguage.English);
+        var procSheet = Plugin.DataManager.GetExcelSheet<ActionProcStatus>(ClientLanguage.English);
+        if (actionSheet != null)
+        {
+            foreach (var action in actionSheet)
+            {
+                if (action.IsPvP || !(action.IsPlayerAction || action.IsRoleAction ||
+                    (action.ClassJob.RowId != 0 && action.ClassJobLevel > 0))) continue;
+                var procStatus = action.ActionProcStatus.RowId == 0 ? 0u
+                    : procSheet?.GetRowOrDefault(action.ActionProcStatus.RowId)?.Status.RowId ?? 0u;
+                index.AddPlayerAction(action.Name.ExtractText(), action.StatusGainSelf.RowId, action.Icon, procStatus);
+            }
+        }
+
+        // General actions (including Sprint) have their own canonical hotbar icon.
+        var generalSheet = Plugin.DataManager.GetExcelSheet<GeneralAction>(ClientLanguage.English);
+        if (generalSheet != null && actionSheet != null)
+        {
+            foreach (var general in generalSheet)
+            {
+                var name = general.Name.ExtractText();
+                var actionId = general.Action.RowId;
+                if (actionId == 0 || actionSheet.GetRowOrDefault(actionId) is not { } action ||
+                    !Events.GameDataRules.MatchesAction(action.Name.ExtractText(), name, action.IsPvP)) continue;
+                index.AddGeneralAction(name, actionId, general.Icon);
+            }
+        }
+        return index;
+    }
+
+    internal (uint Icon, string Origin) NotificationActionIcon(uint statusId)
+    {
+        var name = periodicStatuses?.GetRowOrDefault(statusId)?.Name.ExtractText() ?? string.Empty;
+        if (name.Length == 0) return (0, "unknown status");
+
+        // Preserve the existing validated recipient/ground-effect exceptions.
+        var alias = Events.PeriodicIconAlias.Find(name);
+        if (alias.ActionId != 0)
+        {
+            var icon = ValidatedActionIcon(alias.ActionId, alias.ActionName);
+            if (icon != 0) return (icon, "validated alias");
+        }
+
+        return notificationIcons.Value.Resolve(statusId, name);
+    }
+
+    internal (uint Icon, string Origin) NotificationIcon(uint statusId, uint grantingAction,
+        bool beneficial, BuffIconPreference preference)
+    {
+        if (preference == BuffIconPreference.OriginalStatus) return (StatusIcon(statusId), "original status");
+        if (beneficial && preference == BuffIconPreference.Smart)
+        {
+            var proc = ProcIcon(statusId);
+            if (proc != 0) return (proc, "enabled ability");
+        }
+        if (grantingAction != 0)
+        {
+            var actual = notificationIcons.Value.GeneralIconForAction(grantingAction);
+            if (actual == 0) actual = ActionIcon(ActionType.Action, grantingAction);
+            if (actual != 0) return (actual, "observed granting action");
+        }
+        var candidate = NotificationActionIcon(statusId);
+        return candidate.Icon != 0 ? candidate : (StatusIcon(statusId), candidate.Origin + "; status fallback");
+    }
+
     private readonly Dictionary<uint, uint> procIcons = new();
 
     // Conservative English-name rules. Explicit aliases cover procs whose names differ
@@ -294,22 +366,11 @@ internal sealed class Names
             var direct = ValidatedActionIcon(explicitAction, Events.GameDataRules.ProcActionName(name));
             if (direct != 0) return procIcons[statusId] = direct;
         }
+        var linkedProc = notificationIcons.Value.ProcIconForStatus(statusId);
+        if (linkedProc != 0) return procIcons[statusId] = linkedProc;
         var actionName = Events.GameDataRules.ProcName(name);
-        var icons = new HashSet<uint>();
-        var sheet = Plugin.DataManager.GetExcelSheet<Action>(ClientLanguage.English);
-        if (actionName.Length != 0 && sheet != null)
-        {
-            foreach (var action in sheet)
-            {
-                if (action.IsPvP ||
-                    !string.Equals(action.Name.ExtractText(), actionName, System.StringComparison.OrdinalIgnoreCase)) continue;
-                var icon = ActionIcon(ActionType.Action, action.RowId);
-                if (icon != 0) icons.Add(icon);
-            }
-        }
-        uint result = 0;
-        if (icons.Count == 1) foreach (var icon in icons) result = icon;
-        return procIcons[statusId] = result;
+        return procIcons[statusId] = actionName.Length == 0 ? 0u
+            : notificationIcons.Value.PlayerIconForName(actionName);
     }
 
     public string StatusName(uint id)

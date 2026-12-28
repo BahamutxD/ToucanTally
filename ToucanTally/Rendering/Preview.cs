@@ -55,9 +55,8 @@ internal sealed class Preview
         // The Sprint samples should follow the same action/status preference as live notifications.
         if (sample.Label is "+ Sprint" or "- Sprint")
         {
-            var alias = PeriodicIconAlias.Find("Sprint");
             var icon = buffIcons == BuffIconPreference.OriginalStatus ? 0u
-                : names.ValidatedActionIcon(alias.ActionId, alias.ActionName);
+                : names.NotificationActionIcon(50).Icon;
             if (icon == 0) icon = names.StatusIcon(50); // Sprint status; preview only.
             sample = new CombatEvent
             {

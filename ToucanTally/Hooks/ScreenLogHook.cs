@@ -293,9 +293,10 @@ internal sealed unsafe class ScreenLogHook : IDisposable
         {
             // Message 526 carries the applying action before the nested fly-text call loses it.
             if (logMessageId == 526 && value1 > 0 && actionId != 0 &&
-                Actors.RelationOf(target) == Relation.You && plugin.Names.IsBeneficial((uint)value1) &&
-                (ActionType)actionKind == ActionType.Action)
-                plugin.StatusMemory.RememberBuff((uint)value1, actionId);
+                Actors.RelationOf(target) == Relation.You && plugin.Names.StatusName((uint)value1).Length != 0 &&
+                (ActionType)actionKind is (ActionType.Action or ActionType.PvPAction))
+                plugin.StatusMemory.NotificationActions.Remember((uint)value1, actionId,
+                    source == null || source == target ? 0u : source->EntityId, Environment.TickCount64);
             if (plugin.EventLog.Enabled && plugin.Configuration.LogScreenLogKind)
             {
                 plugin.EventLog.Add("Msg",

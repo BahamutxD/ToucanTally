@@ -22,6 +22,8 @@
     <Compile Include="../../ToucanTally/Events/GroupedPeriodicAttribution.cs" Link="GroupedPeriodicAttribution.cs" />
     <Compile Include="../../ToucanTally/Events/GroupedHotAttribution.cs" Link="GroupedHotAttribution.cs" />
     <Compile Include="../../ToucanTally/Events/PeriodicIconAlias.cs" Link="PeriodicIconAlias.cs" />
+    <Compile Include="../../ToucanTally/Events/StatusIconIndex.cs" Link="StatusIconIndex.cs" />
+    <Compile Include="../../ToucanTally/Events/StatusNotificationMemory.cs" Link="StatusNotificationMemory.cs" />
     <Compile Include="../../ToucanTally/Events/AutoAttackIcons.cs" Link="AutoAttackIcons.cs" />
     <Compile Include="../../ToucanTally/Events/Aggregator.cs" Link="Aggregator.cs" />
     <Compile Include="../../ToucanTally/Events/SupportAoeBatcher.cs" Link="SupportAoeBatcher.cs" />

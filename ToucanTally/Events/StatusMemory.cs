@@ -34,28 +34,16 @@ internal sealed class StatusMemory
     private readonly Dictionary<uint, List<Entry>> dots = new();
     private readonly Dictionary<uint, List<Entry>> hots = new();
     private readonly List<Entry> onPlayer = new();
-    private readonly Dictionary<uint, uint> buffActions = new();
+    internal StatusNotificationMemory NotificationActions { get; } = new();
 
     public void Clear()
     {
         dots.Clear();
         hots.Clear();
         onPlayer.Clear();
-        buffActions.Clear();
+        NotificationActions.Clear();
         expiredTargets.Clear();
         lastCleanup = 0;
-    }
-
-    public void RememberBuff(uint statusId, uint actionId)
-    {
-        if (statusId != 0 && actionId != 0) buffActions[statusId] = actionId;
-    }
-
-    public uint BuffAction(uint statusId, bool fading)
-    {
-        if (!buffActions.TryGetValue(statusId, out var action)) return 0;
-        if (fading) buffActions.Remove(statusId);
-        return action;
     }
 
     private readonly List<uint> expiredTargets = new();

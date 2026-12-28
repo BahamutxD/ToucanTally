@@ -409,9 +409,9 @@ private void DrawGeneral()
             ImGui.SetTooltip("Hides the icon on every line, in every box.");
         }
 
-        changed |= EnumCombo("Buff icon preference", configuration.BuffIcons, m => configuration.BuffIcons = m);
+        changed |= EnumCombo("Buff/debuff icon preference", configuration.BuffIcons, m => configuration.BuffIcons = m);
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Smart: prefer enabled abilities for recognised procs.\nGrantingAbility: prefer the action that applied the buff.\nOriginalStatus: always use the game's status icon.");
+            ImGui.SetTooltip("Smart: prefer enabled abilities for recognised buff procs, otherwise the granting action.\nGrantingAbility: prefer the action that applied the buff or debuff.\nBoth use current game data when the granting action is unknown, and the original status icon when no reliable match exists.\nOriginalStatus: always use the game's status icon.");
 
         var hideModifierText = configuration.HideModifierText;
         if (ImGui.Checkbox("Hide modifier labels", ref hideModifierText))

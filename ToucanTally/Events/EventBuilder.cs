@@ -115,7 +115,9 @@ internal sealed unsafe class EventBuilder
             case FlyTextKind.BuffFading:
             case FlyTextKind.Debuff:
             case FlyTextKind.DebuffFading:
-                return Status(kind, (uint)value1, onPlayer);
+                return Status(kind, (uint)value1, onPlayer,
+                    actionKind is (ActionType.Action or ActionType.PvPAction) ? actionId : 0u,
+                    source == null || source == target ? 0u : source->EntityId);
 
             default:
                 return null;
@@ -611,7 +613,7 @@ internal sealed unsafe class EventBuilder
         return null;
     }
 
-    private CombatEvent? Status(FlyTextKind kind, uint statusId, bool onPlayer)
+    private CombatEvent? Status(FlyTextKind kind, uint statusId, bool onPlayer, uint directAction, uint sourceId)
     {
         if (!onPlayer)
         {
@@ -627,19 +629,13 @@ internal sealed unsafe class EventBuilder
         };
         var sign = kind is FlyTextKind.Buff or FlyTextKind.Debuff ? "+" : "-";
         var name = names.StatusName(statusId);
-        var icon = 0u;
-        if (category is EventCategory.BuffGain or EventCategory.BuffFade)
-        {
-            var grantingAction = statuses.BuffAction(statusId, category == EventCategory.BuffFade);
-            var preference = Plugin.ObjectTable.LocalPlayer != null ? BuffIcons() : BuffIconPreference.OriginalStatus;
-            if (preference == BuffIconPreference.Smart) icon = names.ProcIcon(statusId);
-            if (preference != BuffIconPreference.OriginalStatus)
-            {
-                if (icon == 0) icon = names.ActionIcon(ActionType.Action, grantingAction);
-                if (icon == 0) icon = names.PeriodicActionIcon(statusId);
-            }
-        }
-        if (icon == 0) icon = names.StatusIcon(statusId);
+        var fading = category is EventCategory.BuffFade or EventCategory.DebuffFade;
+        var beneficial = category is EventCategory.BuffGain or EventCategory.BuffFade;
+        var grantingAction = fading ? statuses.NotificationActions.Fade(statusId)
+            : statuses.NotificationActions.Gain(statusId, directAction, sourceId, System.Environment.TickCount64);
+        var preference = Plugin.ObjectTable.LocalPlayer != null ? BuffIcons() : BuffIconPreference.OriginalStatus;
+        var (icon, origin) = names.NotificationIcon(statusId, grantingAction, beneficial, preference);
+        if (Tracing) Trace!($"Status icon {name}#{statusId} ({category}): action={grantingAction}, icon={icon}, {origin}");
         return new CombatEvent
         {
             Category = category,

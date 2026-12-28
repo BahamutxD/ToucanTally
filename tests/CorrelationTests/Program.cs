@@ -55,7 +55,46 @@ if (correlationReplayArg >= 0)
 Check(PeriodicIconAlias.Find("Nascent Glint") == (16464u, "Nascent Flash"), "Recipient status uses Nascent Flash action icon");
 Check(PeriodicIconAlias.Find("Nascent Flash") == (16464u, "Nascent Flash"), "Self status uses Nascent Flash action icon");
 Check(PeriodicIconAlias.Find("Doton") == (2270u, "Doton"), "Preserve Doton player-facing icon alias");
-Check(PeriodicIconAlias.Find("Sprint") == (3u, "Sprint"), "Sprint notifications use the general action icon when requested");
+var notificationIndex = new StatusIconIndex();
+notificationIndex.AddPlayerAction("Sprint", 50, 100);
+notificationIndex.AddPlayerAction("Sprint", 50, 101);
+notificationIndex.AddGeneralAction("Sprint", 3, 102);
+Check(notificationIndex.Resolve(50, "Sprint").Icon == 102 && notificationIndex.GeneralIconForAction(3) == 102,
+    "General actions use the canonical hotbar icon without a per-status alias");
+notificationIndex.AddPlayerAction("Applying Ability", 500, 300);
+Check(notificationIndex.Resolve(500, "Different Status Name").Icon == 300, "Direct sheet link resolves differently named status");
+notificationIndex.AddPlayerAction("Applying Ability II", 500, 301);
+notificationIndex.AddPlayerAction("Different Status Name", 0, 302);
+Check(notificationIndex.Resolve(500, "Different Status Name").Icon == 0, "Ambiguous linked actions do not guess by name");
+notificationIndex.AddPlayerAction("Same Name", 0, 400);
+notificationIndex.AddPlayerAction("Same Name", 0, 400);
+Check(notificationIndex.Resolve(501, "same name").Icon == 400, "Duplicate rows with a single shared icon are unambiguous");
+notificationIndex.AddPlayerAction("Same Name", 0, 401);
+Check(notificationIndex.Resolve(501, "Same Name").Icon == 0, "Conflicting player icons fall back to status");
+notificationIndex.AddPlayerAction("Placeholder", 502, 405);
+Check(notificationIndex.Resolve(502, "Placeholder").Icon == 0 && notificationIndex.Resolve(503, "Unknown").Icon == 0,
+    "Placeholder or missing action icon does not replace genuine status icon");
+notificationIndex.AddPlayerAction("Follow-up Ability", 0, 600, 700);
+Check(notificationIndex.ProcIconForStatus(700) == 600 && notificationIndex.Resolve(700, "Other Name").Icon == 0,
+    "Proc links resolve only in smart mode, not the granting-action index");
+notificationIndex.AddPlayerAction("Different Follow-up", 0, 601, 700);
+Check(notificationIndex.ProcIconForStatus(700) == 0, "Ambiguous proc links do not guess an enabled ability");
+var notificationMemory = new StatusNotificationMemory();
+notificationMemory.Remember(50, 3, 1, 100);
+Check(notificationMemory.Gain(50, 0, 1, 150) == 3 && notificationMemory.Fade(50) == 3,
+    "Observed buff or debuff action survives through fade");
+Check(notificationMemory.Fade(50) == 0 && notificationMemory.Gain(50, 0, 1, 200) == 0,
+    "Consumed evidence cannot leak to unrelated later gains");
+notificationMemory.Remember(50, 3, 1, 100);
+Check(notificationMemory.Gain(50, 0, 1, 10_101) == 0, "Expired pending action cannot label a new gain");
+notificationMemory.Remember(50, 3, 1, 100);
+Check(notificationMemory.Gain(50, 0, 2, 150) == 0, "Different known source cannot borrow pending evidence");
+notificationMemory.Remember(50, 3, 1, 100);
+Check(notificationMemory.Gain(50, 4, 1, 150) == 4 && notificationMemory.Fade(50) == 4,
+    "Explicit screen action takes precedence and persists for fade");
+notificationMemory.Remember(50, 3, 1, 100);
+notificationMemory.Clear();
+Check(notificationMemory.Gain(50, 0, 1, 150) == 0, "Clearing zone/session state removes icon evidence");
 Check(PeriodicIconAlias.Find("Bloodwhetting").ActionId == 0 && PeriodicIconAlias.Find("Stem the Tide").ActionId == 0
     && PeriodicIconAlias.Find(null).ActionId == 0, "Unrelated or missing statuses are not aliased");
 Check(AutoAttackIcons.Resolve(true, 1, 1, 0) == 61510u, "Player auto-attack uses In Duty icon");
