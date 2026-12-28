@@ -29,35 +29,41 @@ public enum TextGlowStyle
 /// The single short entrance and arrival glow do not repeatedly flash.</summary>
 internal static class CosmeticEffects
 {
-    private const float EntranceSeconds = 0.30f;
-    private const float GlowSeconds = 0.45f;
+    private const float EntranceSeconds = 0.50f;
+    private const float GlowHoldSeconds = 0.15f;
+    private const float GlowSeconds = 1.0f;
 
     public static float AtlasScale(EntranceEffect effect) => effect switch
     {
-        EntranceEffect.Pop => 1.28f,
-        EntranceEffect.Bounce => 1.24f,
+        EntranceEffect.Pop => 1.45f,
+        EntranceEffect.Bounce => 1.40f,
         _ => 1f,
     };
 
-    public static (float Scale, float Alpha) Entrance(EntranceEffect effect, float elapsed)
+    public static (float Scale, float Alpha) Entrance(EntranceEffect effect, float elapsed, float lifetime = 3f)
     {
-        var t = Math.Clamp(elapsed / EntranceSeconds, 0f, 1f);
+        // Short-lived text still reaches full opacity and size before its regular fade.
+        var duration = Math.Clamp(lifetime * 0.25f, 0.10f, EntranceSeconds);
+        var t = Math.Clamp(elapsed / duration, 0f, 1f);
         if (t >= 1f) return (1f, 1f);
         var remaining = 1f - t;
         return effect switch
         {
             EntranceEffect.FadeIn => (1f, t * t * (3f - 2f * t)),
-            EntranceEffect.Pop => (1f + 0.28f * remaining * remaining, 1f),
-            EntranceEffect.Bounce => (1f - 0.24f * remaining * MathF.Cos(2f * MathF.PI * t), 1f),
+            EntranceEffect.Pop => (1f + 0.45f * (1f - t * t * (3f - 2f * t)), 1f),
+            EntranceEffect.Bounce => (1f - 0.40f * remaining * MathF.Cos(2f * MathF.PI * t), 1f),
             _ => (1f, 1f),
         };
     }
 
-    public static float Glow(TextGlowStyle style, float elapsed)
+    public static float Glow(TextGlowStyle style, float elapsed, float strength = 1f)
     {
-        if (style == TextGlowStyle.Soft) return 0.13f;
+        if (style == TextGlowStyle.None) return 0f;
+        strength = Math.Clamp(strength, 0.25f, 2f);
+        if (style == TextGlowStyle.Soft) return Math.Clamp(0.42f * strength, 0f, 0.95f);
         if (style != TextGlowStyle.Arrival) return 0f;
-        var remaining = 1f - Math.Clamp(elapsed / GlowSeconds, 0f, 1f);
-        return 0.28f * remaining * remaining;
+        var t = Math.Clamp((elapsed - GlowHoldSeconds) / (GlowSeconds - GlowHoldSeconds), 0f, 1f);
+        var envelope = 1f - t * t * (3f - 2f * t);
+        return Math.Clamp(0.78f * strength, 0f, 0.95f) * envelope;
     }
 }

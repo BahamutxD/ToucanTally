@@ -884,12 +884,22 @@ internal sealed class ConfigWindow : Window
         {
             changed |= EnumCombo("Entrance effect", style.Entrance, value => style.Entrance = value);
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("A short fade, pop or bounce when moving text appears. Does not change its travel path or lifetime.");
+                ImGui.SetTooltip("A pronounced fade, pop or bounce when moving text appears. Does not change its travel path or lifetime.");
         }
 
         changed |= EnumCombo("Text glow", style.Glow, value => style.Glow = value);
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Soft adds a subtle coloured glow. Arrival adds a brighter glow that fades once, without flashing.");
+            ImGui.SetTooltip("Soft adds a continuous coloured halo. Arrival starts brighter and fades smoothly over about one second.");
+
+        if (style.Glow != TextGlowStyle.None)
+        {
+            var strength = style.GlowStrength;
+            if (ImGui.SliderFloat("Glow strength", ref strength, 0.25f, 2f, "%.2fx"))
+            {
+                style.GlowStrength = strength;
+                changed = true;
+            }
+        }
 
         return changed;
     }

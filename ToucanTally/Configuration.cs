@@ -103,6 +103,7 @@ public class TextStyle : IFontChoice
     // Moving text entrance; static text keeps its existing dedicated zoom controls.
     public EntranceEffect Entrance { get; set; } = EntranceEffect.None;
     public TextGlowStyle Glow { get; set; } = TextGlowStyle.None;
+    public float GlowStrength { get; set; } = 1f;
 
     /// <summary>
     /// Only for the Static animation, which sticky text uses by default. The text starts this many times bigger and

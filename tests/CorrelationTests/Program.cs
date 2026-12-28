@@ -110,8 +110,12 @@ foreach (var effect in Enum.GetValues<EntranceEffect>())
     }
     Check(CosmeticEffects.Entrance(effect, 1f) == (1f, 1f), "Every entrance returns to rest size and opacity");
 }
-Check(CosmeticEffects.Glow(TextGlowStyle.Arrival, 0) > CosmeticEffects.Glow(TextGlowStyle.Arrival, 0.2f)
-    && CosmeticEffects.Glow(TextGlowStyle.Arrival, 0.6f) == 0f, "Arrival glow decays without repeated pulses");
+Check(CosmeticEffects.Glow(TextGlowStyle.Arrival, 0) > CosmeticEffects.Glow(TextGlowStyle.Arrival, 0.5f)
+    && CosmeticEffects.Glow(TextGlowStyle.Arrival, 1.1f) == 0f, "Arrival glow decays without repeated pulses");
+Check(CosmeticEffects.Glow(TextGlowStyle.Soft, 0, 0.5f) < CosmeticEffects.Glow(TextGlowStyle.Soft, 0, 2f)
+    && CosmeticEffects.Glow(TextGlowStyle.Arrival, 0, 2f) <= 1f, "Glow strength is adjustable and bounded");
+Check(CosmeticEffects.Entrance(EntranceEffect.FadeIn, 0.15f, 0.5f) == (1f, 1f),
+    "Short-lived lines reach full opacity before their normal fade");
 var statusFrameAggregator = new Aggregator();
 var statusFrameOutput = new List<CombatEvent>();
 var statusFrameEvent = new CombatEvent { Category = EventCategory.BuffGain, Label = "+ Jog", IconId = 210101, IconIsStatus = true };

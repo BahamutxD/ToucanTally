@@ -188,14 +188,14 @@ internal sealed class ScrollAreaRuntime
             }
             else if (style.Entrance != EntranceEffect.None)
             {
-                var (scale, entranceAlpha) = CosmeticEffects.Entrance(style.Entrance, line.Progress * style.TravelSeconds);
+                var (scale, entranceAlpha) = CosmeticEffects.Entrance(style.Entrance, line.Progress * style.TravelSeconds, style.TravelSeconds);
                 drawSize = restSize * scale;
                 atlasSize = restSize * CosmeticEffects.AtlasScale(style.Entrance);
                 alpha *= entranceAlpha;
                 y -= (drawSize - restSize) / 2f;
             }
 
-            var glow = CosmeticEffects.Glow(style.Glow, line.Progress * style.TravelSeconds);
+            var glow = CosmeticEffects.Glow(style.Glow, line.Progress * style.TravelSeconds, style.GlowStrength);
             var width = DrawLine(line.Content, area, configuration, font, customFont, atlasSize, drawSize, outline, fonts, drawList, origin, x, placement.Sideways, y, alpha, glow);
             line.Width = drawSize > 0 ? width * restSize / drawSize : width;
         }
@@ -514,28 +514,43 @@ internal sealed class ScrollAreaRuntime
 
         Span<Vector2> offsets = stackalloc Vector2[OutlineOffsets.Length];
         var count = FillOutlineOffsets(offsets, outline, outlineOffset);
-        // Only four extra coloured strokes per segment, and only when a glow is enabled.
-        // Draw the glow outside the normal outline so the foreground stays readable.
-        Span<Vector2> glowOffsets = stackalloc Vector2[4];
+        // A wider two-ring halo extends beyond thick outlines. Render all halo
+        // layers before foreground text so adjacent coloured segments stay crisp.
+        // Disabled effects do not issue any extra draw calls.
         if (glow > 0f)
         {
-            var radius = MathF.Max(1.5f, outlineOffset + drawSize * 0.07f);
-            glowOffsets[0] = new Vector2(-radius, 0);
-            glowOffsets[1] = new Vector2(radius, 0);
-            glowOffsets[2] = new Vector2(0, -radius);
-            glowOffsets[3] = new Vector2(0, radius);
+            var innerRadius = outlineOffset + MathF.Max(1.5f, drawSize * (0.065f + 0.055f * glow));
+            var outerRadius = innerRadius + MathF.Max(1.5f, drawSize * 0.07f);
+            Span<Vector2> innerGlow = stackalloc Vector2[8];
+            Span<Vector2> outerGlow = stackalloc Vector2[8];
+            for (var i = 0; i < OutlineOffsets.Length; i++)
+            {
+                var direction = Vector2.Normalize(OutlineOffsets[i]);
+                innerGlow[i] = direction * innerRadius;
+                outerGlow[i] = direction * outerRadius;
+            }
+
+            // Draw the dim outer ring first, then the brighter inner ring.
+            for (var layer = 0; layer < 2; layer++)
+            {
+                ReadOnlySpan<Vector2> ring = layer == 0 ? outerGlow : innerGlow;
+                var glowAlpha = alpha * glow * (layer == 0 ? 0.30f : 0.82f);
+                var glowCursor = textX;
+                for (var i = 0; i < segmentCount; i++)
+                {
+                    var segment = content.Segments[i];
+                    if (segment.Symbol != SegmentSymbol.None || !string.IsNullOrWhiteSpace(segment.Text))
+                    {
+                        var glowColor = ImGui.ColorConvertFloat4ToU32(segment.Color with { W = segment.Color.W * glowAlpha });
+                        DrawSegment(drawList, text, drawSize, new Vector2(glowCursor, top), segment, glowAlpha, ring, glowColor);
+                    }
+                    glowCursor += widths[i];
+                }
+            }
         }
         for (var i = 0; i < segmentCount; i++)
         {
-            var segment = content.Segments[i];
-            var position = new Vector2(cursor, top);
-            if (glow > 0f)
-            {
-                var glowAlpha = alpha * glow;
-                var glowColor = ImGui.ColorConvertFloat4ToU32(segment.Color with { W = segment.Color.W * glowAlpha });
-                DrawSegment(drawList, text, drawSize, position, segment, glowAlpha, glowOffsets, glowColor);
-            }
-            DrawSegment(drawList, text, drawSize, position, segment, alpha, offsets[..count], outlineColor);
+            DrawSegment(drawList, text, drawSize, new Vector2(cursor, top), content.Segments[i], alpha, offsets[..count], outlineColor);
             cursor += widths[i];
         }
 
