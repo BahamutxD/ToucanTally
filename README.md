@@ -42,7 +42,7 @@ Start with **General** to choose appearance and merging, **Scroll areas** to pos
 
 For party-wide healing totals, enable heal merging, automatic cast-based merging and **Include self in AoE healing and shield totals**; enable both corresponding incoming/outgoing categories. **Merge standalone shields from the same cast** controls separate barrier lines. Named owned HoT waves use the experimental grouped HoT engine; the grouped engines are independently opt-in in the debug window. Change experimental settings outside combat.
 
-If an ability notification is missing, check **Events > Your ability casts**, its assigned area and the Filters page. Buff/debuff gain and fade notifications have their own settings. Smart and Granting Ability icon preferences use observed granting actions and current game-data links for both buffs and debuffs; notifications with no reliable matching ability retain their original status icon.
+Ability and spell notifications are independently configurable under **Events > Your ability casts** and **Your spell casts** (spells are off by default). Both report server-confirmed execution, not cast start; weaponskills are excluded. Check the assigned area and Filters page if a notification is missing. Buff/debuff gain and fade notifications have their own settings. Smart and Granting Ability icon preferences use observed granting actions and current game-data links for both buffs and debuffs; notifications with no reliable matching ability retain their original status icon.
 
 ## Scope and limitations
 

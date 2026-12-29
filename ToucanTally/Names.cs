@@ -191,10 +191,13 @@ internal sealed class Names
         return category is SpellCategory or WeaponskillCategory;
     }
 
-    public bool IsAbility(uint actionId)
-    {
-        return actions?.GetRowOrDefault(actionId)?.ActionCategory.RowId == AbilityCategory;
-    }
+    public Events.EventCategory? OwnCastCategory(uint actionId) =>
+        actions?.GetRowOrDefault(actionId)?.ActionCategory.RowId switch
+        {
+            AbilityCategory => Events.EventCategory.OwnCast,
+            SpellCategory => Events.EventCategory.OwnSpellCast,
+            _ => null,
+        };
 
     // English sheet descriptions provide a language-independent heuristic, not a potency table.
     private readonly ExcelSheet<Status>? periodicStatuses = Plugin.DataManager.GetExcelSheet<Status>(ClientLanguage.English);
@@ -287,7 +290,8 @@ internal sealed class Names
                     (action.ClassJob.RowId != 0 && action.ClassJobLevel > 0))) continue;
                 var procStatus = action.ActionProcStatus.RowId == 0 ? 0u
                     : procSheet?.GetRowOrDefault(action.ActionProcStatus.RowId)?.Status.RowId ?? 0u;
-                index.AddPlayerAction(action.Name.ExtractText(), action.StatusGainSelf.RowId, action.Icon, procStatus);
+                index.AddPlayerAction(action.Name.ExtractText(), action.StatusGainSelf.RowId, action.Icon, procStatus,
+                    learned: action.IsRoleAction || (action.ClassJob.RowId != 0 && action.ClassJobLevel > 0));
             }
         }
 
@@ -320,13 +324,20 @@ internal sealed class Names
             if (icon != 0) return (icon, "validated alias");
         }
 
+        var mappedName = Events.GameDataRules.NotificationActionName(name);
+        if (mappedName.Length != 0)
+        {
+            var mapped = notificationIcons.Value.LearnedIconForName(mappedName);
+            if (mapped != 0) return (mapped, "validated action name");
+        }
         return notificationIcons.Value.Resolve(statusId, name);
     }
 
     internal (uint Icon, string Origin, bool IsStatus) NotificationIcon(uint statusId, uint grantingAction,
         bool beneficial, BuffIconPreference preference)
     {
-        if (preference == BuffIconPreference.OriginalStatus) return (StatusIcon(statusId), "original status", true);
+        var statusIcon = StatusIcon(statusId);
+        if (preference == BuffIconPreference.OriginalStatus) return (statusIcon, "original status", true);
         if (beneficial && preference == BuffIconPreference.Smart)
         {
             var proc = ProcIcon(statusId);
@@ -335,12 +346,24 @@ internal sealed class Names
         if (grantingAction != 0)
         {
             var actual = notificationIcons.Value.GeneralIconForAction(grantingAction);
-            if (actual == 0) actual = ActionIcon(ActionType.Action, grantingAction);
-            if (actual != 0) return (actual, "observed granting action", false);
+            if (actual != 0) return (actual, "observed general action", false);
+            actual = ActionIcon(ActionType.Action, grantingAction);
+            // Internal player-action variants can carry a status-sized icon. Prefer their
+            // uniquely identified learned action, but never override a real learned action.
+            var englishActions = Plugin.DataManager.GetExcelSheet<Action>(ClientLanguage.English);
+            if (englishActions?.GetRowOrDefault(grantingAction) is { } row && !row.IsPvP &&
+                !row.IsRoleAction && !(row.ClassJob.RowId != 0 && row.ClassJobLevel > 0))
+            {
+                var actionName = row.Name.ExtractText();
+                var mappedName = Events.GameDataRules.NotificationActionName(actionName);
+                var learned = notificationIcons.Value.LearnedIconForName(mappedName.Length != 0 ? mappedName : actionName);
+                if (learned != 0 && learned != statusIcon) return (learned, "observed action; learned variant", false);
+            }
+            if (actual != 0 && actual != statusIcon) return (actual, "observed granting action", false);
         }
         var candidate = NotificationActionIcon(statusId);
-        return candidate.Icon != 0 ? (candidate.Icon, candidate.Origin, false)
-            : (StatusIcon(statusId), candidate.Origin + "; status fallback", true);
+        return candidate.Icon != 0 && candidate.Icon != statusIcon ? (candidate.Icon, candidate.Origin, false)
+            : (statusIcon, candidate.Origin + "; status fallback", true);
     }
 
     private readonly Dictionary<uint, uint> procIcons = new();

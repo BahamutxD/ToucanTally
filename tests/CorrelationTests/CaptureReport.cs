@@ -85,6 +85,10 @@ internal static class CaptureReport
         if (castReport.Count != 2 || castReport[(false, EventCategory.OwnCast, "Chain Stratagem")].Hits != 1
             || castReport[(true, EventCategory.OwnCast, "Chain Stratagem")].Hits != 1)
             throw new Exception("Notification report must retain built and routed stages.");
+        var spellNotification = new CombatEvent { Category = EventCategory.OwnSpellCast, Label = "Malefic", ActionId = 100 };
+        var spell = CombatCapture.DecodeLine("[CombatCapture] " + CombatCapture.Encode(spellNotification, true, 46));
+        if (spell == null || spell.Category != EventCategory.OwnSpellCast || !spell.Displayed)
+            throw new Exception("Spell cast notification round-trip failed.");
         foreach (var category in new[] { EventCategory.BuffGain, EventCategory.BuffFade,
             EventCategory.DebuffGain, EventCategory.DebuffFade })
         {

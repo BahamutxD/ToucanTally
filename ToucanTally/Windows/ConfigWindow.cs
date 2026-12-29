@@ -915,7 +915,8 @@ internal sealed class ConfigWindow : Window
         ImGui.TableSetupColumn("Min amount", ImGuiTableColumnFlags.WidthFixed, 90);
         ImGui.TableHeadersRow();
 
-        foreach (var category in Enum.GetValues<EventCategory>())
+        foreach (var category in Enum.GetValues<EventCategory>().OrderBy(category =>
+            category == EventCategory.OwnSpellCast ? (int)EventCategory.OwnCast * 2 + 1 : (int)category * 2))
         {
             if (!configuration.Events.TryGetValue(category, out var setting))
             {
@@ -1388,6 +1389,7 @@ internal sealed class ConfigWindow : Window
             EventCategory.DebuffGain => "Debuff gained",
             EventCategory.DebuffFade => "Debuff faded",
             EventCategory.OwnCast => "Your ability casts",
+            EventCategory.OwnSpellCast => "Your spell casts",
             EventCategory.KillingBlow => "Killing blows",
             _ => category.ToString(),
         };

@@ -122,11 +122,11 @@ internal sealed unsafe class ActionEffectHook : IDisposable
         var casterActor = new CasterActor(casterEntityId);
         var casterIsYours = casterIsYou || CasterIsYourPet(caster, ref casterActor, localPlayerId);
 
-        // Your own abilities (oGCDs) are announced here, the moment the server confirms them.
+        // Your own abilities/spells are announced when the server confirms them.
         var isAction = (ActionType)header->ActionType == ActionType.Action;
-        if (casterIsYou && isAction && plugin.Names.IsAbility(header->ActionId))
+        if (casterIsYou && isAction && plugin.Names.OwnCastCategory(header->ActionId) is { } castCategory)
         {
-            plugin.Overlay.Enqueue(plugin.EventBuilder.OwnCast(header->ActionId));
+            plugin.Overlay.Enqueue(plugin.EventBuilder.OwnCast(header->ActionId, castCategory));
         }
 
         LogHeader(casterEntityId, caster, header);

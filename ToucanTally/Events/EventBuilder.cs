@@ -124,11 +124,11 @@ internal sealed unsafe class EventBuilder
         }
     }
 
-    public CombatEvent OwnCast(uint actionId)
+    public CombatEvent OwnCast(uint actionId, EventCategory category)
     {
         return new CombatEvent
         {
-            Category = EventCategory.OwnCast,
+            Category = category,
             Label = names.ActionName(ActionType.Action, actionId),
             ActionId = actionId,
             IconId = names.ActionIcon(ActionType.Action, actionId),

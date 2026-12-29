@@ -44,6 +44,15 @@ internal static class GameDataRules
         => !isPvP && !string.IsNullOrEmpty(expected)
             && string.Equals(actual, expected, System.StringComparison.OrdinalIgnoreCase);
 
+    // Status names that differ from their player-facing granting action.
+    // Resolve only against a unique learned action in the current PvE sheet.
+    internal static string NotificationActionName(string name) => name switch
+    {
+        "Opposition" => "Celestial Opposition",
+        "Wheel of Fortune" => "Collective Unconscious",
+        _ => string.Empty,
+    };
+
     internal static uint ProcAction(string name) => name switch
         {
             "Wrathful" => 36924u,

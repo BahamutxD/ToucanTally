@@ -286,6 +286,7 @@ public class Configuration : IPluginConfiguration
         Ensure(EventCategory.DebuffGain, notifications, new Vector4(1, 0.5f, 0.9f, 1));
         Ensure(EventCategory.DebuffFade, notifications, new Vector4(0.6f, 0.6f, 0.6f, 1));
         Ensure(EventCategory.OwnCast, notifications, new Vector4(1, 0.95f, 0.7f, 1));
+        Ensure(EventCategory.OwnSpellCast, notifications, new Vector4(1, 0.95f, 0.7f, 1), enabled: false);
         Ensure(EventCategory.KillingBlow, notifications, new Vector4(1, 0.3f, 0.3f, 1), sticky: true);
 
         EnsureModifier(Modifier.Crit, "Crit", new Vector4(1, 0.85f, 0.3f, 1), sticky: true);
@@ -297,11 +298,11 @@ public class Configuration : IPluginConfiguration
         EnsureModifier(Modifier.Overheal, "Overheal", new Vector4(0.6f, 0.75f, 0.6f, 1));
     }
 
-    private void Ensure(EventCategory category, Guid areaId, Vector4 color, bool sticky = false)
+    private void Ensure(EventCategory category, Guid areaId, Vector4 color, bool sticky = false, bool enabled = true)
     {
         if (!Events.ContainsKey(category))
         {
-            Events[category] = new EventSetting { AreaId = areaId, Color = color, Sticky = sticky };
+            Events[category] = new EventSetting { AreaId = areaId, Color = color, Sticky = sticky, Enabled = enabled };
         }
     }
 

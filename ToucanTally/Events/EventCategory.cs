@@ -18,6 +18,7 @@ public enum EventCategory
     KillingBlow,
     OutgoingShield,
     IncomingShield,
+    OwnSpellCast, // Append to keep existing persisted category IDs stable.
 }
 
 public enum Modifier

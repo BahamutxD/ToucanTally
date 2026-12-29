@@ -23,6 +23,7 @@ internal sealed class Preview
         new() { Category = EventCategory.OutgoingDamage, Label = "Overpower", Amount = 36186, IconId = SampleActionIcon, Modifier = Modifier.Crit },
         new() { Category = EventCategory.IncomingDamage, Label = "attack", Actor = "Skydeep Horror", Amount = 12338, IconId = SampleActionIcon },
         new() { Category = EventCategory.OwnCast, Label = "Bloodwhetting", IconId = SampleActionIcon },
+        new() { Category = EventCategory.OwnSpellCast, Label = "Malefic", IconId = SampleActionIcon },
         new() { Category = EventCategory.OutgoingHeal, Label = "Clemency", Actor = "Tank Name", ActorRole = Role.Tank, Amount = 5412, Overheal = 1200, IconId = SampleActionIcon },
         new() { Category = EventCategory.OutgoingDamage, Label = "Fell Cleave", Amount = 60210, IconId = SampleActionIcon, Modifier = Modifier.CritDirectHit },
         new() { Category = EventCategory.OutgoingMiss, Label = "Miss Tomahawk", IconId = SampleActionIcon },

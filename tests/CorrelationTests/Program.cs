@@ -79,6 +79,20 @@ Check(notificationIndex.ProcIconForStatus(700) == 600 && notificationIndex.Resol
     "Proc links resolve only in smart mode, not the granting-action index");
 notificationIndex.AddPlayerAction("Different Follow-up", 0, 601, 700);
 Check(notificationIndex.ProcIconForStatus(700) == 0, "Ambiguous proc links do not guess an enabled ability");
+var rankedIcons = new StatusIconIndex();
+rankedIcons.AddPlayerAction("Collective Unconscious", 801, 8010, learned: false);
+rankedIcons.AddPlayerAction("Collective Unconscious", 801, 8011, learned: false);
+rankedIcons.AddPlayerAction("Collective Unconscious", 0, 8012);
+Check(rankedIcons.Resolve(801, "Collective Unconscious").Icon == 8012, "Learned action beats ambiguous internal links");
+rankedIcons.AddPlayerAction("Collective Unconscious", 801, 8012);
+rankedIcons.AddPlayerAction("Collective Unconscious", 801, 8013, learned: false);
+Check(rankedIcons.Resolve(801, "Collective Unconscious").Icon == 8012, "Internal rows cannot displace learned links");
+rankedIcons.AddPlayerAction("Another learned action", 801, 8014);
+Check(rankedIcons.Resolve(801, "Collective Unconscious").Icon == 8012 &&
+    rankedIcons.Resolve(801, "Unknown").Icon == 0, "Exact linked name resolves only matching learned links");
+Check(GameDataRules.NotificationActionName("Opposition") == "Celestial Opposition" &&
+    GameDataRules.NotificationActionName("Wheel of Fortune") == "Collective Unconscious" &&
+    GameDataRules.NotificationActionName("Unknown") == string.Empty, "Validated differently named status aliases");
 var notificationMemory = new StatusNotificationMemory();
 notificationMemory.Remember(50, 3, 1, 100);
 Check(notificationMemory.Gain(50, 0, 1, 150) == 3 && notificationMemory.Fade(50) == 3,
@@ -93,6 +107,13 @@ notificationMemory.Remember(50, 3, 1, 100);
 Check(notificationMemory.Gain(50, 4, 1, 150) == 4 && notificationMemory.Fade(50) == 4,
     "Explicit screen action takes precedence and persists for fade");
 notificationMemory.Remember(50, 3, 1, 100);
+Check(notificationMemory.Gain(51, 10, 1, 150) == 10 &&
+    notificationMemory.Gain(51, 0, 1, 200) == 10 &&
+    notificationMemory.Gain(51, 0, 0, 250) == 10 &&
+    notificationMemory.Fade(51) == 10, "Refresh preserves applying action until fade");
+Check(notificationMemory.Gain(52, 10, 1, 150) == 10 &&
+    notificationMemory.Gain(52, 0, 2, 200) == 0 &&
+    notificationMemory.Fade(52) == 0, "Different known source clears active evidence");
 notificationMemory.Clear();
 Check(notificationMemory.Gain(50, 0, 1, 150) == 0, "Clearing zone/session state removes icon evidence");
 Check(PeriodicIconAlias.Find("Bloodwhetting").ActionId == 0 && PeriodicIconAlias.Find("Stem the Tide").ActionId == 0

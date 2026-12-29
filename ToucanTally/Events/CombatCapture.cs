@@ -24,7 +24,7 @@ internal static class CombatCapture
             or EventCategory.OutgoingShield or EventCategory.IncomingShield;
 
     public static bool IsSupported(EventCategory category)
-        => IsOriginalCategory(category) || category is EventCategory.OwnCast
+        => IsOriginalCategory(category) || category is EventCategory.OwnCast or EventCategory.OwnSpellCast
             or EventCategory.BuffGain or EventCategory.BuffFade
             or EventCategory.DebuffGain or EventCategory.DebuffFade;
 
