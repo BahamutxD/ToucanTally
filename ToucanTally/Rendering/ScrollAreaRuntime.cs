@@ -120,15 +120,26 @@ internal sealed class ScrollAreaRuntime
     public void Draw(ScrollAreaConfig area, Configuration configuration, FontService fonts, ImDrawListPtr drawList, Vector2 viewportPos, Vector2 viewportSize, float deltaSeconds)
     {
         var origin = viewportPos + new Vector2(area.X * viewportSize.X, area.Y * viewportSize.Y);
+        // Both streams must release expired rows before either stream places new text.
+        Expire(normal, area.Normal, deltaSeconds);
+        Expire(sticky, area.Sticky, deltaSeconds);
+        if (normal.Lines.Count == 0 && sticky.Lines.Count == 0) stack.Valid = false;
+
+        // The margin is measured in one consistent area-wide row pitch, even for
+        // larger sticky/event-specific text or a line with a name underneath.
+        var referenceStyle = area.Normal.Animation == AnimationStyle.Static &&
+            (area.Normal.Direction is Direction.Up or Direction.Down) ? area.Normal : area.Sticky;
+        var referenceSize = referenceStyle.InheritFont ? configuration.Master.FontSize : referenceStyle.FontSize;
+        var referencePitch = referenceSize * (1f + Gap);
         if (stickyFirst)
         {
-            DrawStream(sticky, normal, stack, area, area.Sticky, configuration, fonts, drawList, origin, deltaSeconds);
-            DrawStream(normal, sticky, stack, area, area.Normal, configuration, fonts, drawList, origin, deltaSeconds);
+            DrawStream(sticky, normal, stack, area, area.Sticky, configuration, fonts, drawList, origin, referencePitch);
+            DrawStream(normal, sticky, stack, area, area.Normal, configuration, fonts, drawList, origin, referencePitch);
         }
         else
         {
-            DrawStream(normal, sticky, stack, area, area.Normal, configuration, fonts, drawList, origin, deltaSeconds);
-            DrawStream(sticky, normal, stack, area, area.Sticky, configuration, fonts, drawList, origin, deltaSeconds);
+            DrawStream(normal, sticky, stack, area, area.Normal, configuration, fonts, drawList, origin, referencePitch);
+            DrawStream(sticky, normal, stack, area, area.Sticky, configuration, fonts, drawList, origin, referencePitch);
         }
         stickyFirst = !stickyFirst;
 
@@ -139,7 +150,7 @@ internal sealed class ScrollAreaRuntime
         }
     }
 
-    private static void DrawStream(Stream stream, Stream other, StackState stack, ScrollAreaConfig area, TextStyle style, Configuration configuration, FontService fonts, ImDrawListPtr drawList, Vector2 origin, float deltaSeconds)
+    private static void DrawStream(Stream stream, Stream other, StackState stack, ScrollAreaConfig area, TextStyle style, Configuration configuration, FontService fonts, ImDrawListPtr drawList, Vector2 origin, float referencePitch)
     {
         if (stream.Lines.Count == 0 && stream.Pending.Count == 0) return;
 
@@ -151,7 +162,7 @@ internal sealed class ScrollAreaRuntime
         var lineHeight = baseSize * LineSpacing;
         var isStatic = style.Animation == AnimationStyle.Static;
 
-        Advance(stream, other, stack, area, style, baseSize, lineHeight, area.Width, area.Height, deltaSeconds);
+        Advance(stream, other, stack, area, style, baseSize, lineHeight, area.Width, area.Height, referencePitch);
 
         // Static texts moving left or right sit in a few fixed places across the box.
         var slotStep = area.Width / MaxStaticSideways;
@@ -230,7 +241,7 @@ internal sealed class ScrollAreaRuntime
     /// waiting texts in. Static texts come in straight away in a free place. Moving texts come in once the one
     /// before has moved far enough that they will not overlap.
     /// </summary>
-    private static void Advance(Stream stream, Stream other, StackState stack, ScrollAreaConfig area, TextStyle style, float baseSize, float lineHeight, float width, float height, float deltaSeconds)
+    private static void Expire(Stream stream, TextStyle style, float deltaSeconds)
     {
         var kept = 0;
         var step = deltaSeconds / style.TravelSeconds;
@@ -243,7 +254,11 @@ internal sealed class ScrollAreaRuntime
             kept++;
         }
         if (kept < stream.Lines.Count) stream.Lines.RemoveRange(kept, stream.Lines.Count - kept);
+    }
 
+    private static void Advance(Stream stream, Stream other, StackState stack, ScrollAreaConfig area, TextStyle style,
+        float baseSize, float lineHeight, float width, float height, float referencePitch)
+    {
         if (style.Animation == AnimationStyle.Static)
         {
             var sideways = style.Direction is Direction.Left or Direction.Right;
@@ -252,7 +267,7 @@ internal sealed class ScrollAreaRuntime
                 var content = stream.Pending.Peek();
                 if (!sideways)
                 {
-                    var y = PlaceStatic(stream, other, stack, area, style, content, baseSize, height);
+                    var y = PlaceStatic(stream, other, stack, area, style, content, baseSize, height, referencePitch);
                     if (float.IsNaN(y)) break;
                     stream.Pending.Dequeue();
                     stream.Lines.Add(new Line { Content = content, Side = 1, Index = stream.Counter++, StackY = y, Height = MathF.Min(height, RowsHeight(content, baseSize)) });
@@ -292,7 +307,7 @@ internal sealed class ScrollAreaRuntime
     /// begins at the opposite edge. New lines seek free space in their direction of growth.
     /// When full, wait for a slot rather than removing existing text.
     /// </summary>
-    private static float PlaceStatic(Stream own, Stream other, StackState stack, ScrollAreaConfig area, TextStyle style, ComposedLine content, float baseSize, float height)
+    private static float PlaceStatic(Stream own, Stream other, StackState stack, ScrollAreaConfig area, TextStyle style, ComposedLine content, float baseSize, float height, float referencePitch)
     {
         // The normal and sticky streams both reserve space in the same vertical stack.
         var capacity = own.Lines.Count + other.Lines.Count;
@@ -302,7 +317,7 @@ internal sealed class ScrollAreaRuntime
         var h = MathF.Min(height, RowsHeight(content, baseSize));
         var y = StaticSlotLayout.Find(slots[..used], height, h, baseSize * Gap,
             style.Direction != Direction.Down, area.PreferFirstStaticSlot, area.StaticFreeSlotMargin,
-            stack.Valid, stack.LastY, stack.LastHeight);
+            stack.Valid, stack.LastY, stack.LastHeight, referencePitch);
 
         if (!float.IsNaN(y))
         {

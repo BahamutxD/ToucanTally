@@ -139,6 +139,7 @@ public class ScrollAreaConfig
     public float IconAlpha { get; set; } = 1.0f;
 
     public bool PreferFirstStaticSlot { get; set; }
+    // Minimum distance from the starting edge in normal slot steps (not extra empty rows).
     public int StaticFreeSlotMargin { get; set; } = 2;
 
     public TextStyle Normal { get; set; } = new();

@@ -772,7 +772,7 @@ internal sealed class ConfigWindow : Window
                     changed = true;
                 }
                 if (ImGui.IsItemHovered())
-                    ImGui.SetTooltip("Reuse the first slot only when it and this many following slots are clear.\nFor 2, the first three slots must be empty. If only the first slot is free, text waits for another slot.\nSlot size follows the incoming text height. Applies to vertical static text, including preview.");
+                    ImGui.SetTooltip("Reuse the first slot when it fits and the nearest remaining line is at least this many normal slot steps away.\nFor 2, slot 1 can be reused while a line remains in slot 3 or later.\nThe margin uses the area's normal static text size; larger text still needs to fit. Applies to vertical static text, including preview.");
             }
         }
 

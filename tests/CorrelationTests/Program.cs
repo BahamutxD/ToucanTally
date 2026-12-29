@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ToucanTally.Events;
 using ToucanTally.Rendering;
 
@@ -131,8 +132,9 @@ foreach (var up in new[] { false, true })
     StaticSlot At(int slot) => new(Y(slot), 20f);
     float Find(StaticSlot[] occupied, int margin, int previous, bool enabled = true)
         => StaticSlotLayout.Find(occupied, 116f, 20f, 4f, up, enabled, margin, true, Y(previous), 20f);
-    Check(Find(new[] { At(3) }, 2, 3) == Y(0), "First slot restarts after two additional clear slots");
-    Check(Find(new[] { At(2) }, 2, 2) == Y(3), "Two-slot margin does not restart with only one additional clear slot");
+    Check(Find(new[] { At(3) }, 2, 3) == Y(0), "First slot restarts beyond the requested distance");
+    Check(Find(new[] { At(2) }, 2, 2) == Y(0), "Margin two restarts when nearest text is two slot steps away");
+    Check(Find(new[] { At(1) }, 2, 1) == Y(2), "Margin two blocks restart when nearest text is one slot step away");
     Check(Find(new[] { At(1), At(4) }, 2, 4) == Y(2), "Fallback finds a later free slot without bypassing the first-slot margin");
     Check(float.IsNaN(Find(new[] { At(1), At(2), At(3), At(4) }, 2, 4)),
         "An otherwise free first slot is protected until the requested margin clears");
@@ -141,6 +143,43 @@ foreach (var up in new[] { false, true })
     Check(Find(new[] { At(1), At(2), At(3), At(4) }, 2, 4, false) == Y(0),
         "Disabling the preference preserves cycling into any available slot");
     Check(Find(Array.Empty<StaticSlot>(), 20, 4) == Y(0), "An empty area can always start, even with an oversized margin");
+    // Incoming two-line text is 40px, but the normal pitch is still 24px.
+    var bigStart = up ? 76f : 0f;
+    Check(StaticSlotLayout.Find(new[] { At(2) }, 116f, 40f, 4f, up, true, 2, true, Y(2), 20f, 24f) == bigStart,
+        "Two-line text uses the stable normal slot margin rather than multiplying its own height");
+    // A small blocker near the first row leaves a gap before a later line;
+    // fallback must not refill the margin and keep the first row blocked indefinitely.
+    Check(Find(new[] { At(1), At(4) }, 3, 4) == Y(3), "Fallback reserves the restart run even during steady traffic");
+    Check(Find(new[] { At(3), At(4) }, 3, 3) == Y(0), "First slot reopens as soon as the blocker expires");
+}
+// Repeat the placement/release cycle with mixed normal and sticky heights.
+foreach (var up in new[] { false, true })
+foreach (var margin in new[] { 0, 2, 4 })
+{
+    var activeRows = new List<(StaticSlot Slot, int Expires)>();
+    var lastY = 0f;
+    var lastHeight = 20f;
+    for (var frame = 0; frame < 200; frame++)
+    {
+        activeRows.RemoveAll(row => row.Expires <= frame);
+        var occupied = activeRows.Select(row => row.Slot).ToArray();
+        var incomingHeight = frame % 2 == 0 ? 20f : 36f;
+        var y = StaticSlotLayout.Find(occupied, 216f, incomingHeight, 4f, up, true, margin,
+            occupied.Length != 0, lastY, lastHeight, 24f);
+        var edgeStart = up ? 216f - incomingHeight : 0f;
+        var nearest = occupied.Length == 0 ? float.PositiveInfinity
+            : occupied.Min(slot => up ? 216f - slot.Y - slot.Height : slot.Y);
+        var canRestart = nearest + 0.01f >= MathF.Max(incomingHeight + 4f, margin * 24f);
+        if (canRestart) Check(y == edgeStart, "Mixed-size stream immediately reuses an eligible first slot");
+        if (float.IsNaN(y)) continue;
+        Check(y >= 0f && y + incomingHeight <= 216f, "Mixed-size placement remains inside the area");
+        Check(occupied.All(slot => y >= slot.Y + slot.Height + 4f - 0.01f ||
+            slot.Y >= y + incomingHeight + 4f - 0.01f), "Mixed-size placement never overlaps another row");
+        if (y == edgeStart) Check(canRestart, "Mixed-size first slot never bypasses the margin");
+        activeRows.Add((new StaticSlot(y, incomingHeight), frame + 5 + frame % 7));
+        lastY = y;
+        lastHeight = incomingHeight;
+    }
 }
 Check(CosmeticEffects.Entrance(EntranceEffect.None, 0) == (1f, 1f)
     && CosmeticEffects.Glow(TextGlowStyle.None, 0) == 0f, "Cosmetics off preserves original rendering");
