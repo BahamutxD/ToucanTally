@@ -46,7 +46,7 @@ internal static class GameDataRules
 
     // Status names that differ from their player-facing granting action.
     // Resolve only against a unique learned action in the current PvE sheet.
-    internal static string NotificationActionName(string name) => name switch
+    internal static string GrantingActionName(string name) => name switch
     {
         "Opposition" => "Celestial Opposition",
         "Wheel of Fortune" => "Collective Unconscious",

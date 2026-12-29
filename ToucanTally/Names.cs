@@ -232,25 +232,23 @@ internal sealed class Names
     }
 
     private readonly Dictionary<uint, uint> periodicActionIcons = new();
+    private readonly ExcelSheet<Action>? englishActionRows = Plugin.DataManager.GetExcelSheet<Action>(ClientLanguage.English);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, (uint Icon, string Origin)> knownStatusActionIcons = new();
+
+    public uint PeriodicActionIcon(uint statusId)
+    {
+        var result = GrantingActionIcon(statusId, 0, periodic: true);
+        return result.IsStatus ? 0u : result.Icon;
+    }
 
     // Ground effects may report a status without a corresponding ApplyStatusTarget event.
     // Prefer a unique player PvE action icon over same-name PvP or NPC variants.
-    public uint PeriodicActionIcon(uint statusId)
+    private uint LegacyPeriodicActionIcon(uint statusId)
     {
         if (statusId == 0) return 0;
         if (periodicActionIcons.TryGetValue(statusId, out var cached)) return cached;
         var name = periodicStatuses?.GetRowOrDefault(statusId)?.Name.ExtractText();
         var englishActions = Plugin.DataManager.GetExcelSheet<Action>(ClientLanguage.English);
-        // Some triggered effects use a recipient status name rather than the
-        // hotbar action name (Nascent Glint -> Nascent Flash). Doton also has
-        // internal helper rows. Prefer a verified player-facing action icon.
-        var alias = Events.PeriodicIconAlias.Find(name);
-        if (alias.ActionId != 0 && englishActions?.GetRowOrDefault(alias.ActionId) is { } actionRow
-            && !actionRow.IsPvP && string.Equals(actionRow.Name.ExtractText(), alias.ActionName, System.StringComparison.Ordinal))
-        {
-            var aliasedIcon = ActionIcon(ActionType.Action, alias.ActionId);
-            if (aliasedIcon != 0) return periodicActionIcons[statusId] = aliasedIcon;
-        }
         uint icon = 0;
         var playerIcons = new HashSet<uint>();
         var allIcons = new HashSet<uint>();
@@ -258,7 +256,7 @@ internal sealed class Names
         {
             foreach (var action in englishActions)
             {
-                if (!string.Equals(action.Name.ExtractText(), name, System.StringComparison.OrdinalIgnoreCase)) continue;
+                if (action.IsPvP || !string.Equals(action.Name.ExtractText(), name, System.StringComparison.OrdinalIgnoreCase)) continue;
                 var candidate = ActionIcon(ActionType.Action, action.RowId);
                 if (candidate == 0) continue;
                 allIcons.Add(candidate);
@@ -311,12 +309,12 @@ internal sealed class Names
         return index;
     }
 
-    internal (uint Icon, string Origin) NotificationActionIcon(uint statusId)
-    {
-        var name = periodicStatuses?.GetRowOrDefault(statusId)?.Name.ExtractText() ?? string.Empty;
-        if (name.Length == 0) return (0, "unknown status");
+    private (uint Icon, string Origin) KnownStatusActionIcon(uint statusId, string name)
+        => knownStatusActionIcons.GetOrAdd(statusId, _ => ResolveKnownStatusActionIcon(name));
 
-        // Preserve the existing validated recipient/ground-effect exceptions.
+    private (uint Icon, string Origin) ResolveKnownStatusActionIcon(string name)
+    {
+        // Validated recipient/ground-effect exceptions apply to notifications AND ticks.
         var alias = Events.PeriodicIconAlias.Find(name);
         if (alias.ActionId != 0)
         {
@@ -324,13 +322,21 @@ internal sealed class Names
             if (icon != 0) return (icon, "validated alias");
         }
 
-        var mappedName = Events.GameDataRules.NotificationActionName(name);
+        var mappedName = Events.GameDataRules.GrantingActionName(name);
         if (mappedName.Length != 0)
         {
             var mapped = notificationIcons.Value.LearnedIconForName(mappedName);
             if (mapped != 0) return (mapped, "validated action name");
         }
-        return notificationIcons.Value.Resolve(statusId, name);
+        return (0, "no validated alias");
+    }
+
+    internal (uint Icon, string Origin) NotificationActionIcon(uint statusId)
+    {
+        var name = periodicStatuses?.GetRowOrDefault(statusId)?.Name.ExtractText() ?? string.Empty;
+        if (name.Length == 0) return (0, "unknown status");
+        var known = KnownStatusActionIcon(statusId, name);
+        return known.Icon != 0 ? known : notificationIcons.Value.Resolve(statusId, name);
     }
 
     internal (uint Icon, string Origin, bool IsStatus) NotificationIcon(uint statusId, uint grantingAction,
@@ -343,27 +349,58 @@ internal sealed class Names
             var proc = ProcIcon(statusId);
             if (proc != 0) return (proc, "enabled ability", false);
         }
+        return GrantingActionIcon(statusId, grantingAction);
+    }
+
+    // Shared presentation-only resolution for periodic damage/healing and status notifications.
+    // The effect's identity/ownership is not changed by choosing a hotbar icon.
+    internal (uint Icon, string Origin, bool IsStatus) GrantingActionIcon(uint statusId, uint grantingAction,
+        bool periodic = false)
+    {
+        var statusIcon = StatusIcon(statusId);
+        var name = periodicStatuses?.GetRowOrDefault(statusId)?.Name.ExtractText() ?? string.Empty;
+        var known = KnownStatusActionIcon(statusId, name);
+        if (known.Icon != 0 && known.Icon != statusIcon)
+            return (known.Icon, known.Origin, false);
+
+        uint actual = 0;
         if (grantingAction != 0)
         {
-            var actual = notificationIcons.Value.GeneralIconForAction(grantingAction);
-            if (actual != 0) return (actual, "observed general action", false);
+            actual = notificationIcons.Value.GeneralIconForAction(grantingAction);
+            if (actual != 0 && actual != statusIcon) return (actual, "observed general action", false);
             actual = ActionIcon(ActionType.Action, grantingAction);
-            // Internal player-action variants can carry a status-sized icon. Prefer their
-            // uniquely identified learned action, but never override a real learned action.
-            var englishActions = Plugin.DataManager.GetExcelSheet<Action>(ClientLanguage.English);
-            if (englishActions?.GetRowOrDefault(grantingAction) is { } row && !row.IsPvP &&
-                !row.IsRoleAction && !(row.ClassJob.RowId != 0 && row.ClassJobLevel > 0))
+            if (englishActionRows?.GetRowOrDefault(grantingAction) is { } row && !row.IsPvP)
             {
-                var actionName = row.Name.ExtractText();
-                var mappedName = Events.GameDataRules.NotificationActionName(actionName);
-                var learned = notificationIcons.Value.LearnedIconForName(mappedName.Length != 0 ? mappedName : actionName);
-                if (learned != 0 && learned != statusIcon) return (learned, "observed action; learned variant", false);
+                if (row.IsRoleAction || (row.ClassJob.RowId != 0 && row.ClassJobLevel > 0))
+                {
+                    if (actual != 0 && actual != statusIcon)
+                        return (actual, "observed learned action", false);
+                }
+                else
+                {
+                    var actionName = row.Name.ExtractText();
+                    var mappedName = Events.GameDataRules.GrantingActionName(actionName);
+                    var learned = notificationIcons.Value.LearnedIconForName(mappedName.Length != 0 ? mappedName : actionName);
+                    if (learned != 0 && learned != statusIcon)
+                        return (learned, "observed action; learned variant", false);
+                }
             }
-            if (actual != 0 && actual != statusIcon) return (actual, "observed granting action", false);
         }
-        var candidate = NotificationActionIcon(statusId);
-        return candidate.Icon != 0 && candidate.Icon != statusIcon ? (candidate.Icon, candidate.Origin, false)
-            : (statusIcon, candidate.Origin + "; status fallback", true);
+
+        // A reliable status-to-action mapping outranks the icon of an internal helper.
+        var candidate = notificationIcons.Value.Resolve(statusId, name);
+        if (candidate.Icon != 0 && candidate.Icon != statusIcon)
+            return (candidate.Icon, candidate.Origin, false);
+
+        // Preserve the old periodic-only unique name fallback for non-player/pet actions
+        // absent from the player-action index. Never bypass an ambiguous indexed mapping.
+        if (periodic && candidate.Origin == "no action mapping")
+        {
+            var legacy = LegacyPeriodicActionIcon(statusId);
+            if (legacy != 0 && legacy != statusIcon) return (legacy, "unique periodic action name", false);
+        }
+        if (actual != 0 && actual != statusIcon) return (actual, "observed granting action", false);
+        return (statusIcon, candidate.Origin + "; status fallback", true);
     }
 
     private readonly Dictionary<uint, uint> procIcons = new();

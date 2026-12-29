@@ -330,15 +330,14 @@ internal sealed unsafe class EventBuilder
     }
 
     /// <summary>
-    /// Icon for a damage or heal over time tick: the icon of the skill that applied it. Status icons are tall and
-    /// narrow, so they look squashed in the square icon slot. Falls back to the status icon when the skill is unknown.
+    /// Icon for a damage or heal over time tick: prefer the granting action, using the
+    /// same status/action mapping as buff notifications; retain the status icon if unknown.
     /// </summary>
     private uint TickIcon(uint actionId, uint statusId)
     {
-        var icon = names.PeriodicActionIcon(statusId);
-        if (icon == 0 && actionId != 0) icon = names.ActionIcon(ActionType.Action, actionId);
-        if (Tracing) Trace!($"Periodic icon: status={names.Status(statusId)} action={actionId} resolvedIcon={icon} fallback={icon == 0}");
-        return icon != 0 ? icon : names.StatusIcon(statusId);
+        var (icon, origin, isStatus) = names.GrantingActionIcon(statusId, actionId, periodic: true);
+        if (Tracing) Trace!($"Periodic icon: status={names.Status(statusId)} action={actionId} resolvedIcon={icon} fallback={isStatus} origin={origin}");
+        return icon;
     }
 
     private CombatEvent? Heal(FlyTextKind kind, ActionType actionKind, uint actionId, int amount, BattleChara* source, BattleChara* target, bool fromPlayer, bool onPlayer, bool groupedHots)

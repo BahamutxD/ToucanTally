@@ -90,9 +90,15 @@ Check(rankedIcons.Resolve(801, "Collective Unconscious").Icon == 8012, "Internal
 rankedIcons.AddPlayerAction("Another learned action", 801, 8014);
 Check(rankedIcons.Resolve(801, "Collective Unconscious").Icon == 8012 &&
     rankedIcons.Resolve(801, "Unknown").Icon == 0, "Exact linked name resolves only matching learned links");
-Check(GameDataRules.NotificationActionName("Opposition") == "Celestial Opposition" &&
-    GameDataRules.NotificationActionName("Wheel of Fortune") == "Collective Unconscious" &&
-    GameDataRules.NotificationActionName("Unknown") == string.Empty, "Validated differently named status aliases");
+Check(GameDataRules.GrantingActionName("Opposition") == "Celestial Opposition" &&
+    GameDataRules.GrantingActionName("Wheel of Fortune") == "Collective Unconscious" &&
+    GameDataRules.GrantingActionName("Unknown") == string.Empty, "Validated differently named status aliases");
+var grantingIcons = new StatusIconIndex();
+grantingIcons.AddPlayerAction("Collective Unconscious", 0, 9001);
+grantingIcons.AddPlayerAction("Collective Unconscious", 0, 9002, learned: false);
+grantingIcons.AddPlayerAction("Wheel of Fortune", 902, 9003, learned: false);
+Check(grantingIcons.LearnedIconForName(GameDataRules.GrantingActionName("Wheel of Fortune")) == 9001,
+    "Differently named HoT resolves the granting action, not the effect helper icon");
 var notificationMemory = new StatusNotificationMemory();
 notificationMemory.Remember(50, 3, 1, 100);
 Check(notificationMemory.Gain(50, 0, 1, 150) == 3 && notificationMemory.Fade(50) == 3,
