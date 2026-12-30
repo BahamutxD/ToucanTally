@@ -264,12 +264,10 @@ internal sealed class Overlay : IDisposable
                 window = MathF.Max(window, configuration.AoeMergeSeconds);
             }
 
-            // Heals of the same spell or heal-over-time that land together (an AoE heal, ticks on the whole party)
-            // are shown as one text with the total.
-            if (configuration.MergeHeals && combatEvent.Category is EventCategory.OutgoingHeal or EventCategory.IncomingHeal)
-            {
-                window = MathF.Max(window, configuration.HealMergeSeconds);
-            }
+            // Automatic direct-heal merging is execution-based, not a blanket delay.
+            // Only a known multi-impact cast needs to enter the automatic batch.
+            window = Aggregator.HealWindow(combatEvent, window, configuration.HealMergeSeconds,
+                configuration.MergeHeals, configuration.AutomaticAoeMerging);
 
             // Pair and filter each recipient before timed support consolidation.
             var shield = combatEvent.Category is EventCategory.IncomingShield or EventCategory.OutgoingShield;
@@ -332,7 +330,7 @@ internal sealed class Overlay : IDisposable
     private static bool AutomaticMerge(CombatEvent combatEvent, Configuration configuration)
         => configuration.AutomaticAoeMerging &&
             ((configuration.MergeAoe && combatEvent.Category == EventCategory.OutgoingDamage) ||
-             (configuration.MergeHeals && combatEvent.Category == EventCategory.OutgoingHeal));
+             (configuration.MergeHeals && Aggregator.HasMultipleDirectHealImpacts(combatEvent)));
 
     // Category filters and per-recipient shield pairing run before consolidation.
     // A mixed cast routes to outgoing only if both categories are enabled; disabling

@@ -540,6 +540,49 @@ aggregator.Tick(1f, output);
 Check(output.Count == 2, "Different filter names do not share a manual batch");
 output.Clear();
 
+// Automatic direct-healing routing: neither a single confirmed hit nor an
+// uncorrelated direct heal enters a guessed time-based batch. Both directions
+// share the exact same policy; manual merge and explicit throttling remain available.
+foreach (var category in new[] { EventCategory.OutgoingHeal, EventCategory.IncomingHeal })
+{
+    CombatEvent HealImpact(long execution, int expected, uint amount, bool tick = false) => new()
+    {
+        Category = category, Label = "Heal", ExecutionId = execution, ExpectedHits = expected, Amount = amount, IsTick = tick,
+    };
+    var single = HealImpact(800, 1, 100);
+    var unknown = HealImpact(0, 0, 200);
+    var multiple = HealImpact(801, 3, 100);
+    var hot = HealImpact(0, 0, 100, true);
+    Check(!Aggregator.HasMultipleDirectHealImpacts(single) && !Aggregator.HasMultipleDirectHealImpacts(unknown)
+        && Aggregator.HasMultipleDirectHealImpacts(multiple) && !Aggregator.HasMultipleDirectHealImpacts(hot),
+        "Only confirmed multi-impact direct heals use automatic batching");
+    var timing = new Aggregator();
+    var healed = new List<CombatEvent>();
+    void RouteHeal(CombatEvent e) => timing.Add(e, Aggregator.HealWindow(e, 0, 0.6f, true, true), healed,
+        automatic: Aggregator.HasMultipleDirectHealImpacts(e));
+    RouteHeal(single);
+    RouteHeal(unknown);
+    Check(healed.Count == 2 && healed[0] == single && healed[1] == unknown && timing.PendingCount == 0,
+        "Single and uncorrelated direct healing is immediate in both directions");
+    Check(Aggregator.HealWindow(single, 0.25f, 0.6f, true, true) == 0.25f &&
+        Aggregator.HealWindow(single, 0, 0.6f, true, false) == 0.6f &&
+        Aggregator.HealWindow(hot, 0, 0.6f, true, true) == 0.6f,
+        "Explicit throttle, manual healing and HoT windows retain their behavior");
+    healed.Clear();
+    RouteHeal(multiple);
+    timing.Tick(1.5f, healed);
+    RouteHeal(HealImpact(801, 3, 200));
+    timing.Tick(1.5f, healed);
+    Check(healed.Count == 0, "A confirmed staggered heal waits only for its remaining impacts");
+    RouteHeal(HealImpact(801, 3, 300));
+    Check(healed.Count == 1 && healed[0].Amount == 600 && healed[0].Hits == 3 && timing.PendingCount == 0,
+        "Confirmed staggered heal releases immediately on completion");
+    healed.Clear();
+    RouteHeal(HealImpact(802, 2, 100));
+    timing.Tick(2f, healed);
+    Check(healed.Count == 1 && healed[0].Amount == 100, "Missing heal impact releases at the idle deadline");
+}
+
 // Staggered known impacts renew an idle window without changing manual aggregation.
 output.Clear();
 aggregator.Clear();

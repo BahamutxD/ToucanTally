@@ -655,11 +655,11 @@ internal sealed class ConfigWindow : Window
             configuration.IncludeSelfInAoeHeals = includeSelf;
             changed = true;
         }
-        ImGui.TextWrapped("Direct heals require automatic cast merging. Both relevant categories must be enabled. Mixed totals use outgoing.");
+        ImGui.TextWrapped("Automatic direct-heal merging waits only for confirmed multi-impact casts. Single or unconfirmed direct heals have no merge delay unless explicitly throttled. Including self requires both heal categories; mixed totals use outgoing.");
 
         ImGui.TextWrapped("Owned grouped HoTs use a 1s recipient window; standalone shields use a 1.8s cast window.");
         var healWindow = configuration.HealMergeSeconds;
-        if (ImGui.SliderFloat("Heal merge window (s)", ref healWindow, 0.1f, 2.0f, "%.1f"))
+        if (ImGui.SliderFloat("Timed heal merge window (s)", ref healWindow, 0.1f, 2.0f, "%.1f"))
         {
             configuration.HealMergeSeconds = healWindow;
             changed = true;

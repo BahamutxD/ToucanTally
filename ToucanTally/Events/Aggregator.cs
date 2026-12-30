@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
@@ -38,6 +39,22 @@ internal sealed class Aggregator
     private readonly List<(BatchKey Key, Batch Batch)> expired = new();
 
     internal int PendingCount => batches.Count;
+
+    // The automatic heal path only waits for an observed multi-impact execution.
+    // Directional counts keep a single self hit independent of party hits unless
+    // the caller explicitly requests cross-direction CombinedHealing.
+    internal static bool HasMultipleDirectHealImpacts(CombatEvent e)
+        => !e.IsTick && e.ExecutionId != 0 && e.ExpectedHits > 1
+            && e.Category is (EventCategory.IncomingHeal or EventCategory.OutgoingHeal);
+
+    internal static float HealWindow(CombatEvent e, float throttle, float healWindow, bool mergeHeals, bool automatic)
+    {
+        if (!mergeHeals || e.Category is not (EventCategory.IncomingHeal or EventCategory.OutgoingHeal)) return throttle;
+        // In automatic mode direct heals without a multi-impact execution do not
+        // enter a speculative timed batch. An explicit event throttle still applies.
+        // HoTs and manually selected time-based merging keep their configured window.
+        return automatic && !e.IsTick ? throttle : MathF.Max(throttle, healWindow);
+    }
 
     public void Clear()
     {
