@@ -22,7 +22,7 @@ Normal updates use the same custom repository; no local compilation is needed. T
 
 ## Features
 
-- Incoming and outgoing damage, healing, shields, misses, MP changes, local buff/debuff notifications, ability casts and killing blows.
+- Incoming and outgoing damage, healing, shields, misses, MP changes, local buff/debuff notifications, ability and spell casts, and killing blows.
 - Configurable scrolling areas, static stacks, animations, normal/sticky text, colors, fonts, number formats, icons and critical/direct-hit markers. General > Icons includes optional ability icon borders; original status icons are always drawn at their native aspect ratio; Scroll areas includes moving-text entrance effects and optional soft or arrival glow. All six game font families are selectable (numeric fonts use Axis for missing characters), and Shadow is available alongside the normal outlines.
 - Vertical static areas can prefer the first slot. A free-slot margin of 2 means the nearest remaining text must be at least two normal row steps away; larger text must also physically fit. Normal and sticky text share the same margin, including in preview.
 - Player and pet auto-attack icons, owned pet/summon attribution and named periodic effects.
@@ -63,7 +63,7 @@ Thank you to everyone who contributes feedback, testing and improvements, and to
 
 ## Development and license
 
-Build and publication instructions: [release guide](docs/RELEASING.md). The [roadmap](ROADMAP.md) records the release scope and maintenance status. See [patch compatibility](PATCH_COMPATIBILITY.md) for game-dependent assumptions and expansion checks. Source and modification history are public in this repository; release tags identify the corresponding source.
+Build and publication instructions: [release guide](docs/RELEASING.md). The [roadmap](ROADMAP.md) records the release scope and maintenance status. See [maintainer handoff](docs/MAINTENANCE_HANDOFF.md) for architecture, current behavior, regression history and expansion triage, and [patch compatibility](PATCH_COMPATIBILITY.md) for game-dependent assumptions. Source and modification history are public in this repository; release tags identify the corresponding source.
 
 Original creator: **Astraea**. Extended maintainer: **BahamutxD**. Original request: **Nihal**. Inspiration: **Parrot** for World of Warcraft.
 

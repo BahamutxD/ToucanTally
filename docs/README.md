@@ -8,6 +8,7 @@
 - [Release-readiness audit](RELEASE_AUDIT.md)
 - [Patch and expansion compatibility](../PATCH_COMPATIBILITY.md)
 - [Current maintenance roadmap](../ROADMAP.md)
+- [Maintainer handoff: architecture, decisions, regression history and expansion triage](MAINTENANCE_HANDOFF.md)
 - [License](../LICENSE) and [AI assistance/provenance](../AI_DISCLOSURE.md)
 
 ## Historical material
