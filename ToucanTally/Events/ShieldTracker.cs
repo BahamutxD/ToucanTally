@@ -20,6 +20,7 @@ internal sealed class ShieldTracker : IDisposable
     private readonly Plugin plugin;
     private readonly Dictionary<uint, Pending> pending = new();
     private readonly List<uint> scratch = new();
+    internal ShieldPairingExpectations PairingExpectations { get; } = new();
     public ShieldTracker(Plugin plugin)
     {
         this.plugin = plugin;
@@ -30,6 +31,7 @@ internal sealed class ShieldTracker : IDisposable
     {
         pending.Clear();
         scratch.Clear();
+        PairingExpectations.Clear();
     }
 
     public void Observe(IBattleChara target, uint source, uint action, long executionId, bool own, bool hasHeal)
@@ -37,6 +39,8 @@ internal sealed class ShieldTracker : IDisposable
         var now = Environment.TickCount64;
         var targetId = target.EntityId;
         var maxHp = target.MaxHp;
+        // Observe barrier evidence before the native action handler emits its heal text.
+        if (hasHeal) PairingExpectations.Observe(executionId, source, targetId, action, now);
         if (pending.TryGetValue(targetId, out var previous) && ShieldAttribution.IsCurrent(previous.At, now)
             && previous.MaxHp == maxHp)
         {

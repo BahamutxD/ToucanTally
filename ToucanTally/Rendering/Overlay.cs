@@ -207,18 +207,14 @@ internal sealed class Overlay : IDisposable
                 continue;
             }
 
-            if (Filtered(combatEvent, setting, configuration) && !KeepHiddenHealForPairing(combatEvent, setting, configuration))
+            var canPair = CanWaitForShieldPair(combatEvent, setting, configuration, now);
+            if (Filtered(combatEvent, setting, configuration) && !(canPair && KeepHiddenHealForPairing(combatEvent, setting, configuration)))
             {
                 CountFilteredImpact(combatEvent, configuration);
                 continue;
             }
 
-            var heal = combatEvent.Category is EventCategory.IncomingHeal or EventCategory.OutgoingHeal;
-            var shield = combatEvent.Category is EventCategory.IncomingShield or EventCategory.OutgoingShield;
-            if (configuration.CombineHealingAndShields && (heal || shield) && !combatEvent.PureShield && !combatEvent.IsTick && combatEvent.SourceId != 0 && combatEvent.TargetId != 0 && combatEvent.ActionId != 0 && combatEvent.ExecutionId != 0)
-            {
-                shieldPairs.Add((combatEvent, now));
-            }
+            if (canPair) shieldPairs.Add((combatEvent, now));
             else routed.Add(combatEvent);
         }
         for (var i = 0; i < shieldPairs.Count;)
@@ -353,6 +349,24 @@ internal sealed class Overlay : IDisposable
         var combinedHealing = CombinedHealing(combatEvent, configuration);
         if (combatEvent.ExecutionId != 0 && (AutomaticMerge(combatEvent, configuration) || combinedHealing))
             aggregator.Add(combatEvent, 0, ready, automatic: true, visible: false, combinedHealing: combinedHealing);
+    }
+
+    private bool CanWaitForShieldPair(CombatEvent e, EventSetting setting, Configuration c, long now)
+    {
+        if (!c.CombineHealingAndShields || e.IsTick || e.PureShield || e.ExecutionId == 0) return false;
+        EventCategory? opposite = e.Category switch
+        {
+            EventCategory.IncomingHeal => EventCategory.IncomingShield,
+            EventCategory.OutgoingHeal => EventCategory.OutgoingShield,
+            EventCategory.IncomingShield => EventCategory.IncomingHeal,
+            EventCategory.OutgoingShield => EventCategory.OutgoingHeal,
+            _ => null,
+        };
+        if (opposite is not { } category || !c.Events.TryGetValue(category, out var counterpart) ||
+            !counterpart.Enabled || counterpart.AreaId != setting.AreaId) return false;
+        var expectsBarrier = e.Category is (EventCategory.IncomingHeal or EventCategory.OutgoingHeal)
+            && plugin.ShieldTracker.PairingExpectations.Contains(e, now);
+        return ShieldPairing.CanWait(e, expectsBarrier, counterpartEnabledInSameArea: true);
     }
 
     private static bool KeepHiddenHealForPairing(CombatEvent e, EventSetting setting, Configuration c)

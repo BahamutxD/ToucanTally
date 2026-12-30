@@ -17,7 +17,7 @@ This checklist records assumptions, not guarantees of future compatibility.
 ## Correlation assumptions
 - GroupedDotWindow uses framework update boundaries, not server tick identifiers. Verify source coverage, missing sources, recovery and no duplicate output. Combined owned DoT notifications preserve estimated owned totals, not exact individual amounts.
 - PeriodicCalibration uses recent empirical samples; unknown weights can still yield equal allocation internally. Never interpret estimates as exact combat accounting.
-- ShieldTracker estimates net shield gauge increases, not individual barrier strength. Overlay shield pairing uses execution identity and a 3500 ms window. Check mixed overheal, self/party, pure shields and existing barriers.
+- ShieldTracker estimates net shield gauge increases, not individual barrier strength. Overlay shield pairing uses execution identity and a 3500 ms window, only for a matching recipient with positive barrier observation (or an already observed heal-associated shield) and enabled counterpart in the same display area. ShieldPairingExpectations retains these presentation-only observations for 10 seconds, including shield-first ordering. Ordinary direct heals bypass this window. Check mixed overheal, self/party, pure shields and existing barriers.
 - CastMemory, HealMemory, SupportAoeBatcher and Aggregator use bounded correlation windows. Verify delayed impacts, repeated equal amounts and cast completion after patch.
 
 ## Release gate

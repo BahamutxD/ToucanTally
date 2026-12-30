@@ -246,6 +246,27 @@ GroupedHotScenarios.Test();
 var shieldHeal = new CombatEvent { Category = EventCategory.OutgoingHeal, SourceId = 1, TargetId = 2, ActionId = 3, ExecutionId = 4 };
 var shieldGain = new CombatEvent { Category = EventCategory.OutgoingShield, SourceId = 1, TargetId = 2, ActionId = 3, ExecutionId = 4 };
 Check(ShieldPairing.SameExecution(shieldHeal, shieldGain), "Same execution can pair");
+var barrierExpectations = new ShieldPairingExpectations();
+var ordinaryHeal = new CombatEvent { Category = EventCategory.OutgoingHeal, Label = "Lustrate", SourceId = 1, TargetId = 2, ActionId = 10, ExecutionId = 11, ExpectedHits = 1, Amount = 100 };
+Check(!ShieldPairing.CanWait(ordinaryHeal, barrierExpectations.Contains(ordinaryHeal, 100), true),
+    "Ordinary direct heals bypass the shield pairing window");
+barrierExpectations.Observe(shieldHeal.ExecutionId, shieldHeal.SourceId, shieldHeal.TargetId, shieldHeal.ActionId, 100);
+Check(barrierExpectations.Contains(shieldHeal, 3600) && ShieldPairing.CanWait(shieldHeal, true, true),
+    "Heal waits for actual barrier evidence even when its gauge event precedes the heal");
+Check(!barrierExpectations.Contains(ordinaryHeal, 100), "Distinct executions do not borrow barrier evidence");
+Check(!barrierExpectations.Contains(new CombatEvent { Category = shieldHeal.Category, SourceId = shieldHeal.SourceId,
+    TargetId = 88, ActionId = shieldHeal.ActionId, ExecutionId = shieldHeal.ExecutionId }, 100),
+    "Distinct recipients do not borrow barrier evidence");
+Check(!ShieldPairing.CanWait(shieldHeal, true, false), "Disabled or differently routed counterpart cannot delay the heal");
+Check(ShieldPairing.CanWait(shieldGain, false, true), "Observed shield still waits for its heal");
+Check(!ShieldPairing.CanWait(new CombatEvent { Category = EventCategory.OutgoingHeal, SourceId = 1, TargetId = 2, ActionId = 3, ExecutionId = 4, IsTick = true }, true, true), "HoTs never enter direct shield pairing");
+Check(!ShieldPairing.CanWait(new CombatEvent { Category = EventCategory.OutgoingShield, SourceId = 1, TargetId = 2, ActionId = 3, ExecutionId = 4, PureShield = true }, true, true), "Standalone barriers do not wait for a heal");
+Check(!barrierExpectations.Contains(shieldHeal, 10101), "Barrier expectation expires");
+barrierExpectations.Clear();
+Check(!barrierExpectations.Contains(shieldHeal, 200), "Zone clear removes barrier evidence");
+var fastHealOutput = new List<CombatEvent>();
+new Aggregator().Add(ordinaryHeal, 0.6f, fastHealOutput, automatic: true);
+Check(fastHealOutput.Count == 1 && fastHealOutput[0] == ordinaryHeal, "A known single-hit heal needs neither a shield nor automatic merge wait");
 var hiddenShieldHeal = new CombatEvent { Category = EventCategory.OutgoingHeal, Label = "Concitation", Amount = 100, Overheal = 100, ShieldAmount = 180, SourceId = 1, TargetId = 2, ActionId = 3, ExecutionId = 99, CombinedHealHits = 2 };
 var shieldContribution = ShieldPairing.ShieldOnlyContribution(hiddenShieldHeal);
 Check(shieldContribution.Amount == 0 && shieldContribution.Overheal == 0 && shieldContribution.ShieldAmount == 180 && ShieldPairing.SameExecution(hiddenShieldHeal, shieldContribution), "Hidden heal retains only shield and execution identity");
