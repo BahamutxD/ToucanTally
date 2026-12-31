@@ -72,7 +72,7 @@ jobs:
           foreach ($required in @('ToucanTallyExtended.dll', 'LICENSE', 'AI_DISCLOSURE.md', 'SOURCE.txt')) {
             if (!(Test-Path "$env:RUNNER_TEMP/package-check/$required" -PathType Leaf)) { throw "Missing packaged file: $required" }
           }
-          foreach ($fontFile in @('Orbitron-Bold.ttf', 'Orbitron-OFL.txt', 'Barlow-Medium.ttf', 'Barlow-OFL.txt', 'ChakraPetch-BoldItalic.ttf', 'ChakraPetch-OFL.txt', 'Silkscreen-Bold.ttf', 'Silkscreen-OFL.txt', 'Jersey15-Regular.ttf', 'Jersey15-OFL.txt', 'Jersey20-Regular.ttf', 'Jersey20-OFL.txt', 'Barlow-Regular.ttf')) {
+          foreach ($fontFile in @('Orbitron-Bold.ttf', 'Orbitron-OFL.txt', 'Barlow-Medium.ttf', 'Barlow-OFL.txt', 'ChakraPetch-BoldItalic.ttf', 'ChakraPetch-OFL.txt', 'Silkscreen-Bold.ttf', 'Silkscreen-OFL.txt', 'Jersey15-Regular.ttf', 'Jersey15-OFL.txt', 'Jersey20-Regular.ttf', 'Jersey20-OFL.txt', 'Barlow-Regular.ttf', 'Silver-Latin.ttf', 'Silver-CC-BY.txt')) {
             $sourceFont = "ToucanTally/Fonts/Bundled/$fontFile"
             $packagedFont = "$env:RUNNER_TEMP/package-check/Fonts/Bundled/$fontFile"
             if (!(Test-Path $packagedFont -PathType Leaf)) { throw "Missing bundled font file: $fontFile" }

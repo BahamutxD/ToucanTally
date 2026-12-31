@@ -269,12 +269,15 @@ Check(classicBounceNumber.VerticalOffset(0f, 1.0f) == 0f
     && classicBounceNumber.Frame(0.15f, 1.0f).Text == null
     && classicBounceNumber.Frame(0.15f, 1.0f).Scale == 1f,
     "Classic bouncing numbers hop once, stay the same size, and return to the anchor");
-Check(CombatStylePresets.Choices.Length == 6
-    && CombatStylePresets.Choices.Select(p => p.FontId).Distinct().Count() == 6
+Check(CombatStylePresets.Choices.Length == 7
+    && CombatStylePresets.Choices.Select(p => p.FontId).Distinct().Count() == 7
     && CombatStylePresets.Choices.All(p => BundledFonts.DisplayName(p.FontId) != null)
-    && CombatStylePresets.Choices.Count(p => p.Animation == DamageNumberAnimation.SingleBounce) == 3
+    && CombatStylePresets.Choices.Count(p => p.Animation == DamageNumberAnimation.SingleBounce) == 4
     && CombatStylePresets.Choices.Count(p => p.Animation == DamageNumberAnimation.ImpactPop && p.Placement == DamageTextPlacement.ImpactPosition) == 2,
     "Game presets have independently selectable bundled fonts and appropriate motion");
+Check(BundledFonts.Resolve("bundled:silver-latin", "v2") == System.IO.Path.Combine("v2", "Fonts", "Bundled", "Silver-Latin.ttf")
+    && CombatStylePresets.Choices.Any(p => p.FontId == "bundled:silver-latin" && p.Animation == DamageNumberAnimation.SingleBounce),
+    "Pixel Remaster-inspired preset resolves Silver Latin with a single bounce");
 Check(DamageTextMotion.FreeSlot(0) == 0 && DamageTextMotion.FreeSlot(0b00000101) == 1
     && DamageTextMotion.FreeSlot(0xff) == -1, "Floating text uses a bounded independent slot pool");
 Check(DamageTextMotion.Offset(0, 26, 1, 0) != DamageTextMotion.Offset(1, 26, 1, 0)

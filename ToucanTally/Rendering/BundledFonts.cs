@@ -10,6 +10,7 @@ internal static class BundledFonts
 {
     internal static readonly BundledFont[] Choices =
     [
+        new("bundled:silver-latin", "FF Pixel Remaster-inspired (Silver, Latin subset)", "Silver-Latin.ttf"),
         new("bundled:silkscreen-bold", "FFVI-inspired (Silkscreen Bold)", "Silkscreen-Bold.ttf"),
         new("bundled:jersey15", "FFVIII-inspired (Jersey 15)", "Jersey15-Regular.ttf"),
         new("bundled:jersey20", "FFIX-inspired (Jersey 20)", "Jersey20-Regular.ttf"),

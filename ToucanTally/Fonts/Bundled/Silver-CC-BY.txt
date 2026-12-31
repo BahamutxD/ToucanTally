@@ -1,0 +1,13 @@
+Silver (Latin subset)
+Copyright 2019 Poppy Works. Authors: Poppy Works, Wolfgang Wozniak.
+Credits: Itou Hiro (PixelMPlus), leedheo (DOSGothic), ぶち; the supplied font metadata also names Yoon Design.
+Source: https://poppyworks.itch.io/silver
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0).
+License: https://creativecommons.org/licenses/by/4.0/legalcode
+
+Modified for ToucanTally Extended: subset from the maintainer-supplied Silver.ttf to Latin and common symbols with fontTools, without redrawing the glyphs. Combat numeral outlines and advances were verified unchanged. Original font file is available from the source URL.
+
+Original SHA-256: 5bbbcd90b9f3ed71f8e15816fc114cbfefe9dfa29e5aacab31fe3f49fe1d1c89
+Subset SHA-256: 9b5e6d3b67e39c81e683da35bde1564cca3e98cc3966a65cdb2513bb15afe162
+
+The author requests direct contact for productions exceeding USD 100,000 in total spend or earnings, or priority support: hello@poppy.works. This bundled font remains separately licensed under CC BY 4.0; no ownership of the original font is claimed.

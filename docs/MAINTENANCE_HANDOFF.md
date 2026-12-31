@@ -122,6 +122,10 @@ The preset registry now names six games and applies font, outline, placement, an
 
 Regression cases cover stable preset font IDs, count of motion types, bounded one-hop offset, stationary drift, modest growth versus previous scale-down, and preserved exact number text. Font hashes and combat glyph coverage checked against upstream sources; package/test build and real-time graphics validation pending. XVI and X/XII wave motion are future scope pending reference clips.
 
+### Pixel Remaster-inspired Silver trial (1.4.2.23)
+
+Maintainer supplied Poppy Works' Silver.ttf after reviewing original PSX VIII/IX damage-number references. The creator lists use in Pixel Remaster mods and licenses Silver under CC BY 4.0. It is not the game's authentic font. Bundle the Latin/common-symbol subset (61,440 bytes, 457 mapped characters) with attribution and modification notice rather than the 3.7 MB multilingual file; verify unchanged combat glyph outlines and advances against the input. Added a Pixel Remaster-inspired one-click single-bounce preset and a stable Silver picker ID. VI and XIII stay as approved for testing; VIII/IX font choices remain provisional pending better licensed battle-numeral alternatives, without attempting to recreate original game assets. No changes to routing or motion behavior. Package verifies font and attribution file; test/build and gameplay still pending.
+
 ### Static free-slot margin
 
 Reported repeatedly even after .7. The previous rule counted extra empty rows and scaled the distance using each incoming text height. Large crits/two-line heals exaggerated the margin; expired rows in the other stream could block placement; backfilling the clear run could starve restart.
