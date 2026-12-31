@@ -8,9 +8,9 @@ internal static class HitTextScale
 {
     public const int MinPercent = 100;
     public const int MaxPercent = 200;
-    public const int DefaultCritPercent = 125;
-    public const int DefaultDirectHitPercent = 115;
-    public const int DefaultCritDirectHitPercent = 145;
+    public const int DefaultCritPercent = 115;
+    public const int DefaultDirectHitPercent = 110;
+    public const int DefaultCritDirectHitPercent = 125;
 
     public static int ClampPercent(int percent) => Math.Clamp(percent, MinPercent, MaxPercent);
 
