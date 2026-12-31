@@ -96,6 +96,10 @@ Floating mode bypasses outgoing damage AoE merging and event throttling to prese
 
 Standalone cases cover count-up monotonicity/final value, original text on impact, bounded settings/slots, fade and outgoing-only routing. Compile, in-game projection/camera movement, despawn, off-screen fallback, crowded AoE, filters, preview and sustained performance still require maintainer verification before enabling this mode by default.
 
+### Bundled open fonts (1.4.2.19, unpublished)
+
+Font pickers include unmodified Orbitron Bold (geometric display style) and Barlow Medium (clean sans-serif) as distinct, redistributable alternatives to commercial or game-specific damage typography. See [font credits and licenses](BUNDLED_FONTS.md). Saved `bundled:` IDs resolve against the installed assembly directory, not the plugin's version-specific absolute path. Existing game-font and user font choices are unchanged; presets do not force a font. The build workflow copies and verifies both fonts and their matching SIL OFL files in the release archive. In-game glyph rendering, fallback and switching across an update still require validation.
+
 ### Static free-slot margin
 
 Reported repeatedly even after .7. The previous rule counted extra empty rows and scaled the distance using each incoming text height. Large crits/two-line heals exaggerated the margin; expired rows in the other stream could block placement; backfilling the clear run could starve restart.

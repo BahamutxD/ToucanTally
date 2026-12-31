@@ -162,6 +162,18 @@ Check(ComposeLabel(estimatedDamage, true).SequenceEqual(ComposeLabel(estimatedDa
     && ComposeLabel(estimatedDamage, true).Any(s => s.Symbol == SegmentSymbol.Estimate),
     "Hiding healing symbols never suppresses damage estimate markers");
 
+// Bundled font choices survive versioned plugin installation directories.
+Check(BundledFonts.DisplayName("bundled:orbitron-bold") != null && BundledFonts.DisplayName("bundled:barlow-medium") != null,
+    "Both packaged font identifiers resolve to readable labels");
+Check(BundledFonts.Resolve("bundled:orbitron-bold", "v1") == System.IO.Path.Combine("v1", "Fonts", "Bundled", "Orbitron-Bold.ttf"),
+    "Orbitron resolves relative to the installed assembly");
+Check(BundledFonts.Resolve("bundled:orbitron-bold", "v2") == System.IO.Path.Combine("v2", "Fonts", "Bundled", "Orbitron-Bold.ttf"),
+    "Font identifiers survive installation upgrades");
+Check(BundledFonts.Resolve("bundled:barlow-medium", "v2") == System.IO.Path.Combine("v2", "Fonts", "Bundled", "Barlow-Medium.ttf"),
+    "Barlow resolves relative to the installed assembly");
+Check(BundledFonts.Resolve("myfont.ttf", "v2") == "myfont.ttf", "Existing custom font paths are preserved");
+Check(string.IsNullOrEmpty(BundledFonts.Resolve("bundled:orbitron-bold", null)), "Missing assembly directory safely falls back");
+
 // Floating damage is a routing and visual policy, never a new combat event source.
 var rollingHit = new CombatEvent { Category = EventCategory.OutgoingDamage, Amount = 12345, TargetId = 42 };
 var rollingHeal = new CombatEvent { Category = EventCategory.OutgoingHeal, Amount = 12345, TargetId = 42 };

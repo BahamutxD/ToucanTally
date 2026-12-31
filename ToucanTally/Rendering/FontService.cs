@@ -29,9 +29,9 @@ internal sealed class FontService : IDisposable
         var file = customFile ?? string.Empty;
         if (!handles.TryGetValue((family, file, size), out var handle))
         {
-            if (file.Length > 0 && File.Exists(file))
+            var path = BundledFonts.Resolve(file, Plugin.PluginInterface.AssemblyLocation.DirectoryName);
+            if (path.Length > 0 && File.Exists(path))
             {
-                var path = file;
                 var pixels = (float)size;
                 handle = Plugin.PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(
                     e => e.OnPreBuild(tk => tk.AddFontFromFile(path, new SafeFontConfig { SizePx = pixels })));

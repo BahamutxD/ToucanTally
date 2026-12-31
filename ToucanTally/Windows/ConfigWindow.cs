@@ -1346,7 +1346,9 @@ internal sealed class ConfigWindow : Window
     private static bool FontCombo<T>(string label, T owner) where T : IFontChoice
     {
         var changed = false;
-        var current = owner.CustomFont.Length > 0 ? Path.GetFileName(owner.CustomFont) : GameFontLabel(owner.Font);
+        var current = owner.CustomFont.Length > 0
+            ? BundledFonts.DisplayName(owner.CustomFont) ?? Path.GetFileName(owner.CustomFont)
+            : GameFontLabel(owner.Font);
         using (var combo = ImRaii.Combo(label, current))
         {
             if (combo)
@@ -1361,6 +1363,16 @@ internal sealed class ConfigWindow : Window
                     }
                 }
 
+                ImGui.Separator();
+                ImGui.TextUnformatted("Bundled open fonts");
+                foreach (var font in BundledFonts.Choices)
+                {
+                    if (ImGui.Selectable(font.Label, string.Equals(owner.CustomFont, font.Id, StringComparison.Ordinal)))
+                    {
+                        owner.CustomFont = font.Id;
+                        changed = true;
+                    }
+                }
                 ImGui.Separator();
                 ImGui.TextUnformatted("Fonts installed on this PC");
                 ImGui.SetNextItemWidth(-1);
@@ -1401,6 +1413,8 @@ internal sealed class ConfigWindow : Window
 
         ImGui.SameLine();
         ImGui.TextDisabled("Drop .ttf / .otf files in there; they appear in the list.");
+        if (BundledFonts.DisplayName(owner.CustomFont) != null)
+            ImGui.TextDisabled("Bundled selection is saved across plugin updates.");
 
         var path = owner.CustomFont;
         if (ImGui.InputText("Font file##" + label, ref path, 260))
