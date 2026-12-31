@@ -388,6 +388,17 @@ internal sealed class ConfigWindow : Window
             ImGui.SetTooltip("A dragged area jumps onto the edges and middle of other areas and of the screen.\nHold Shift while dragging to place it freely.");
         }
 
+        Heading("Game-inspired presets");
+        foreach (var preset in CombatStylePresets.Choices)
+        {
+            if (ImGui.Button(preset.Label))
+            {
+                ApplyCombatStylePreset(configuration, preset);
+                changed = true;
+            }
+        }
+        ImGui.TextWrapped("Presets set the font, outline, placement, animation, healing and floating options. You can still customise the settings below.");
+
         Heading("Combat number display");
         changed |= EnumCombo("Display mode", configuration.DamagePlacement, value => configuration.DamagePlacement = value, value => value switch
         {
@@ -396,19 +407,14 @@ internal sealed class ConfigWindow : Window
             DamageTextPlacement.ImpactPosition => "Impact position",
             _ => value.ToString(),
         });
-        changed |= EnumCombo("Number animation", configuration.DamageAnimation, value => configuration.DamageAnimation = value);
-        if (ImGui.Button("Final Fantasy XIII-inspired (count-up)"))
+        changed |= EnumCombo("Number animation", configuration.DamageAnimation, value => configuration.DamageAnimation = value, value => value switch
         {
-            configuration.DamagePlacement = DamageTextPlacement.FollowEnemy;
-            configuration.DamageAnimation = DamageNumberAnimation.CountUp;
-            changed = true;
-        }
-        if (ImGui.Button("Final Fantasy VII Remake / Rebirth-inspired (impact)"))
-        {
-            configuration.DamagePlacement = DamageTextPlacement.ImpactPosition;
-            configuration.DamageAnimation = DamageNumberAnimation.ImpactPop;
-            changed = true;
-        }
+            DamageNumberAnimation.Instant => "Instant",
+            DamageNumberAnimation.CountUp => "Count-up (FFXIII-inspired)",
+            DamageNumberAnimation.ImpactPop => "Stationary grow & fade (FFVII / FFXV-inspired)",
+            DamageNumberAnimation.SingleBounce => "Single bounce (FFVI / FFVIII / FFIX-inspired)",
+            _ => value.ToString(),
+        });
 
         var applyToHealing = configuration.ApplyModesToHealing;
         if (ImGui.Checkbox("Apply these modes to healing", ref applyToHealing))
@@ -478,6 +484,37 @@ internal sealed class ConfigWindow : Window
         }
 
         return changed;
+    }
+
+    private static void ApplyCombatStylePreset(Configuration configuration, CombatStylePreset preset)
+    {
+        configuration.DamagePlacement = preset.Placement;
+        configuration.DamageAnimation = preset.Animation;
+        configuration.ApplyModesToHealing = true;
+        configuration.DamageCountSeconds = preset.CountSeconds;
+        configuration.FloatingDamageSeconds = preset.Duration;
+        configuration.FloatingDamageSpread = preset.Spread;
+        configuration.FloatingDamageNumbersOnly = true;
+        configuration.FloatingModifierAbove = preset.ModifierAbove;
+        configuration.Master.CustomFont = preset.FontId;
+        configuration.Master.Outline = preset.ThickOutline ? Outline.Thick : Outline.Thin;
+
+        // Explicit per-area overrides would otherwise defeat the chosen preset. Keep
+        // their sizes, inheritance, and animation/glow settings intact.
+        foreach (var area in configuration.Areas)
+        {
+            var combatArea = false;
+            foreach (var category in new[] { EventCategory.OutgoingDamage, EventCategory.OutgoingHeal, EventCategory.IncomingHeal })
+                if (configuration.Events.TryGetValue(category, out var setting) && setting.AreaId == area.Id)
+                    combatArea = true;
+            if (!combatArea) continue;
+            foreach (var style in new[] { area.Normal, area.Sticky })
+            {
+                if (style.InheritFont) continue;
+                style.CustomFont = preset.FontId;
+                style.Outline = configuration.Master.Outline;
+            }
+        }
     }
 
     private bool DrawGeneralText(Configuration configuration)

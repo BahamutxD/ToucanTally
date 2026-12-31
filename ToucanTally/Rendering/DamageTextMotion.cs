@@ -17,6 +17,7 @@ public enum DamageNumberAnimation
     Instant,
     CountUp,
     ImpactPop,
+    SingleBounce,
 }
 
 /// <summary>Presentation only. The original amount and modifier are never changed.</summary>
@@ -43,11 +44,21 @@ internal readonly record struct DamageNumber(uint Amount, NumberFormat Format,
 
         if (Animation == DamageNumberAnimation.ImpactPop)
         {
+            // A modest expansion at a fixed world anchor, followed by the normal fade.
             var u = Math.Clamp(elapsed / 0.18f, 0f, 1f);
-            return (null, 1f + 0.28f * (1f - u) * (1f - u), 1.28f, null);
+            return (null, 1f + 0.12f * u * u * (3f - 2f * u), 1.12f, null);
         }
 
         return (null, 1f, 1f, null);
+    }
+
+    /// <summary>One upward hop and return, expressed in font-height units. No repeated or per-digit motion.</summary>
+    public float VerticalOffset(float elapsed, float lifetime)
+    {
+        if (Animation != DamageNumberAnimation.SingleBounce) return 0f;
+        var duration = MathF.Min(0.30f, MathF.Max(0.01f, lifetime * 0.65f));
+        if (elapsed <= 0f || elapsed >= duration) return 0f;
+        return -0.85f * MathF.Sin(MathF.PI * elapsed / duration);
     }
 }
 
@@ -80,6 +91,8 @@ internal static class DamageTextMotion
 
     public static float Lifetime(float seconds) => Math.Clamp(float.IsFinite(seconds) ? seconds : 1.2f, 0.5f, 3f);
     public static float Spread(float value) => Math.Clamp(float.IsFinite(value) ? value : 1f, 0.5f, 2f);
+    public static float DriftProgress(DamageNumberAnimation animation, float progress) =>
+        animation is DamageNumberAnimation.ImpactPop or DamageNumberAnimation.SingleBounce ? 0f : progress;
     public static float Alpha(float progress) => 1f - Math.Clamp((progress - 0.65f) / 0.35f, 0f, 1f);
 
     public static int FreeSlot(int occupied)

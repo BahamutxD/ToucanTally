@@ -114,6 +114,14 @@ Maintainer confirmed floating healing works in .20 but observed the final overhe
 
 Count-up now animates the visible overheal suffix and primary number with the same duration/easing, reserves their final widths in both render passes, and restores original text on settlement. No size, modifier, amount, pairing, capture or filtering behavior changed. Hidden overheal, instant/impact modes and standalone shields retain their existing handling. Regression cases cover full/partial/hidden overheal and installed font token validation; compile, package and live checks pending.
 
+### Game-inspired single-bounce and stationary impact presets (1.4.2.22)
+
+Maintainer requested classic VI/VIII/IX single-bounce motion, XV similar to VII Remake/Rebirth, and corrected the earlier impact drift: numbers should stay at an impact anchor, grow slightly and fade. The new SingleBounce enum value is appended; .18–.21 saved values remain stable. Classic stays near the recipient's anchor, moves up and returns once over about 0.3s, then holds and fades with no rising drift. ImpactPop now stays at the selected world anchor and expands by 12% over 0.18s before fading; selecting scroll areas preserves their travel. CountUp retains its existing drift and synced overheal. These are independently designed approximations of the requested general behaviors, not frame-accurate copies.
+
+The preset registry now names six games and applies font, outline, placement, animation, count duration, floating lifetime/spread, numbers-only, modifier label and healing together on an explicit click. Master font/style and explicit normal/sticky font/outline overrides on combat areas are updated, preserving configured sizes, inheritance, colors, filters, crit scaling and area travel/glow. Manual overrides remain available. No persisted enum values changed and no new combat attribution was introduced. Bundled fonts now include Silkscreen Bold (VI), Jersey 15 (VIII), Jersey 20 (IX) and Barlow Regular (XV); all are upstream unmodified SIL OFL fonts, not actual game assets. See [credits](BUNDLED_FONTS.md). Earlier handoff notes about independent preset fonts and rising impact motion are superseded.
+
+Regression cases cover stable preset font IDs, count of motion types, bounded one-hop offset, stationary drift, modest growth versus previous scale-down, and preserved exact number text. Font hashes and combat glyph coverage checked against upstream sources; package/test build and real-time graphics validation pending. XVI and X/XII wave motion are future scope pending reference clips.
+
 ### Static free-slot margin
 
 Reported repeatedly even after .7. The previous rule counted extra empty rows and scaled the distance using each incoming text height. Large crits/two-line heals exaggerated the margin; expired rows in the other stream could block placement; backfilling the clear run could starve restart.

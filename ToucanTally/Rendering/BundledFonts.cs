@@ -10,6 +10,10 @@ internal static class BundledFonts
 {
     internal static readonly BundledFont[] Choices =
     [
+        new("bundled:silkscreen-bold", "FFVI-inspired (Silkscreen Bold)", "Silkscreen-Bold.ttf"),
+        new("bundled:jersey15", "FFVIII-inspired (Jersey 15)", "Jersey15-Regular.ttf"),
+        new("bundled:jersey20", "FFIX-inspired (Jersey 20)", "Jersey20-Regular.ttf"),
+        new("bundled:barlow-regular", "FFXV-inspired (Barlow Regular)", "Barlow-Regular.ttf"),
         new("bundled:chakra-petch-bold-italic", "FFXIII-inspired (Chakra Petch Bold Italic)", "ChakraPetch-BoldItalic.ttf"),
         new("bundled:orbitron-bold", "Orbitron Bold (upright geometric)", "Orbitron-Bold.ttf"),
         new("bundled:barlow-medium", "FFVII Remake / Rebirth-inspired (Barlow Medium)", "Barlow-Medium.ttf"),

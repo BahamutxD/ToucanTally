@@ -148,7 +148,10 @@ internal sealed class FloatingDamageRuntime
             var (number, scale, atlasScale, overhealText) = line.Content.AnimatedDamage?.Frame(line.Elapsed, line.Lifetime)
                 ?? ((string?)null, 1f, 1f, (string?)null);
             var progress = line.Elapsed / line.Lifetime;
-            var offset = DamageTextMotion.Offset(line.Slot, restSize, configuration.FloatingDamageSpread, progress);
+            var motion = line.Content.AnimatedDamage;
+            var drift = DamageTextMotion.DriftProgress(motion?.Animation ?? DamageNumberAnimation.Instant, progress);
+            var offset = DamageTextMotion.Offset(line.Slot, restSize, configuration.FloatingDamageSpread, drift);
+            offset.Y += restSize * (motion?.VerticalOffset(line.Elapsed, line.Lifetime) ?? 0f);
             var alpha = DamageTextMotion.Alpha(progress);
             var glow = CosmeticEffects.Glow(style.Glow, line.Elapsed, style.GlowStrength);
             var drawSize = restSize * scale;

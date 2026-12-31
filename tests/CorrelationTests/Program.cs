@@ -254,8 +254,27 @@ Check(animatedHit.Frame(0f, 1.2f).Text == "0" && animatedHit.Frame(0.4f, 1.2f).T
     && animatedHit.Frame(1f, 1.2f).Scale == 1f, "Count-up returns to original formatted text and scale");
 Check(DamageTextMotion.CountDuration(0.8f, 0.5f) < 0.5f, "Short scroll lifetimes still settle before expiry");
 var popHit = new DamageNumber(12345, ToucanTally.NumberFormat.Full, DamageNumberAnimation.ImpactPop, 0.4f);
-Check(popHit.Frame(0f, 1.2f).Scale > 1f && popHit.Frame(1f, 1.2f).Scale == 1f
-    && popHit.Frame(0f, 1.2f).Text == null, "Impact pop keeps true damage text and settles");
+Check(popHit.Frame(0f, 1.2f).Scale == 1f && popHit.Frame(0.1f, 1.2f).Scale > 1f
+    && popHit.Frame(1f, 1.2f).Scale <= 1.12f && popHit.Frame(1f, 1.2f).Scale > 1f
+    && popHit.Frame(0f, 1.2f).Text == null, "Impact pop grows slightly without changing true damage text");
+Check(DamageTextMotion.DriftProgress(DamageNumberAnimation.ImpactPop, 0.8f) == 0f
+    && DamageTextMotion.DriftProgress(DamageNumberAnimation.SingleBounce, 0.8f) == 0f
+    && DamageTextMotion.DriftProgress(DamageNumberAnimation.CountUp, 0.8f) == 0.8f,
+    "Impact and classic bounce stay anchored; count-up keeps the existing drift");
+var classicBounceNumber = new DamageNumber(12345, ToucanTally.NumberFormat.Full, DamageNumberAnimation.SingleBounce, 0.4f);
+Check(classicBounceNumber.VerticalOffset(0f, 1.0f) == 0f
+    && classicBounceNumber.VerticalOffset(0.15f, 1.0f) < -0.8f
+    && classicBounceNumber.VerticalOffset(0.30f, 1.0f) == 0f
+    && classicBounceNumber.VerticalOffset(0.8f, 1.0f) == 0f
+    && classicBounceNumber.Frame(0.15f, 1.0f).Text == null
+    && classicBounceNumber.Frame(0.15f, 1.0f).Scale == 1f,
+    "Classic bouncing numbers hop once, stay the same size, and return to the anchor");
+Check(CombatStylePresets.Choices.Length == 6
+    && CombatStylePresets.Choices.Select(p => p.FontId).Distinct().Count() == 6
+    && CombatStylePresets.Choices.All(p => BundledFonts.DisplayName(p.FontId) != null)
+    && CombatStylePresets.Choices.Count(p => p.Animation == DamageNumberAnimation.SingleBounce) == 3
+    && CombatStylePresets.Choices.Count(p => p.Animation == DamageNumberAnimation.ImpactPop && p.Placement == DamageTextPlacement.ImpactPosition) == 2,
+    "Game presets have independently selectable bundled fonts and appropriate motion");
 Check(DamageTextMotion.FreeSlot(0) == 0 && DamageTextMotion.FreeSlot(0b00000101) == 1
     && DamageTextMotion.FreeSlot(0xff) == -1, "Floating text uses a bounded independent slot pool");
 Check(DamageTextMotion.Offset(0, 26, 1, 0) != DamageTextMotion.Offset(1, 26, 1, 0)

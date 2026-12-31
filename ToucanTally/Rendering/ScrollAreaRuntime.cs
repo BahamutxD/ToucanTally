@@ -214,6 +214,7 @@ internal sealed class ScrollAreaRuntime
                 var frame = animated.Frame(line.Progress * style.TravelSeconds, style.TravelSeconds);
                 numberText = frame.Text;
                 overhealText = frame.OverhealText;
+                y += restSize * animated.VerticalOffset(line.Progress * style.TravelSeconds, style.TravelSeconds);
                 y -= drawSize * (frame.Scale - 1f) / 2f;
                 drawSize *= frame.Scale;
                 atlasSize *= frame.AtlasScale;
