@@ -188,12 +188,12 @@ foreach (var placement in new[] { DamageTextPlacement.FollowEnemy, DamageTextPla
 {
     Check(DamageTextMotion.Separate(rollingHit, placement, false) && DamageTextMotion.Separate(rollingHit, placement, true),
         "Outgoing damage floats independently of healing option");
-    foreach (var heal in new[] { rollingHeal, rollingSelfHeal, rollingHot })
+    foreach (var sampleHeal in new[] { rollingHeal, rollingSelfHeal, rollingHot })
     {
-        Check(DamageTextMotion.Separate(heal, placement, true) && !DamageTextMotion.Separate(heal, placement, false),
+        Check(DamageTextMotion.Separate(sampleHeal, placement, true) && !DamageTextMotion.Separate(sampleHeal, placement, false),
             "Incoming, outgoing and periodic heals float individually only when enabled");
-        Check(!DamageTextMotion.Separate(heal, DamageTextPlacement.ScrollAreas, true)
-            && DamageTextMotion.IsAnimatedNumber(heal, true) && !DamageTextMotion.IsAnimatedNumber(heal, false),
+        Check(!DamageTextMotion.Separate(sampleHeal, DamageTextPlacement.ScrollAreas, true)
+            && DamageTextMotion.IsAnimatedNumber(sampleHeal, true) && !DamageTextMotion.IsAnimatedNumber(sampleHeal, false),
             "Heal animation is optional and independent of world placement");
     }
     Check(!DamageTextMotion.Separate(rollingShield, placement, true)
