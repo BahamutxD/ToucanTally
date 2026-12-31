@@ -276,9 +276,9 @@ internal sealed class Overlay : IDisposable
                 CountFilteredImpact(combatEvent, configuration);
                 continue;
             }
-            // Floating hits keep their actual individual recipients and must never enter
+            // Floating damage/heals keep their actual individual recipients and must never enter
             // the cast-wide aggregation path, even if an unavailable target later falls back.
-            if (DamageTextMotion.Separate(combatEvent, configuration.DamagePlacement))
+            if (DamageTextMotion.Separate(combatEvent, configuration.DamagePlacement, configuration.ApplyModesToHealing))
             {
                 ready.Add(combatEvent);
                 continue;
@@ -321,7 +321,7 @@ internal sealed class Overlay : IDisposable
         {
             if (!configuration.Events.TryGetValue(combatEvent.Category, out var setting) || !setting.Enabled || Filtered(combatEvent, setting, configuration)) continue;
             bool dropped;
-            if (DamageTextMotion.Separate(combatEvent, configuration.DamagePlacement)
+            if (DamageTextMotion.Separate(combatEvent, configuration.DamagePlacement, configuration.ApplyModesToHealing)
                 && HasArea(configuration, setting.AreaId)
                 && floatingDamage.TryAdd(combatEvent, setting, configuration, PreviewMode, out dropped))
             {
@@ -377,6 +377,8 @@ internal sealed class Overlay : IDisposable
 
     private void CountFilteredImpact(CombatEvent combatEvent, Configuration configuration)
     {
+        // Individual floating events never participate in a cast completion batch.
+        if (DamageTextMotion.Separate(combatEvent, configuration.DamagePlacement, configuration.ApplyModesToHealing)) return;
         var combinedHealing = CombinedHealing(combatEvent, configuration);
         if (combatEvent.ExecutionId != 0 && (AutomaticMerge(combatEvent, configuration) || combinedHealing))
             aggregator.Add(combatEvent, 0, ready, automatic: true, visible: false, combinedHealing: combinedHealing);

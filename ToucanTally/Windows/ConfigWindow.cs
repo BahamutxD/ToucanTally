@@ -388,20 +388,32 @@ internal sealed class ConfigWindow : Window
             ImGui.SetTooltip("A dragged area jumps onto the edges and middle of other areas and of the screen.\nHold Shift while dragging to place it freely.");
         }
 
-        Heading("Outgoing damage display");
-        changed |= EnumCombo("Display mode", configuration.DamagePlacement, value => configuration.DamagePlacement = value);
+        Heading("Combat number display");
+        changed |= EnumCombo("Display mode", configuration.DamagePlacement, value => configuration.DamagePlacement = value, value => value switch
+        {
+            DamageTextPlacement.ScrollAreas => "Scroll areas",
+            DamageTextPlacement.FollowEnemy => "Follow recipient",
+            DamageTextPlacement.ImpactPosition => "Impact position",
+            _ => value.ToString(),
+        });
         changed |= EnumCombo("Number animation", configuration.DamageAnimation, value => configuration.DamageAnimation = value);
-        if (ImGui.Button("Rolling floating preset"))
+        if (ImGui.Button("Final Fantasy XIII-inspired (count-up)"))
         {
             configuration.DamagePlacement = DamageTextPlacement.FollowEnemy;
             configuration.DamageAnimation = DamageNumberAnimation.CountUp;
             changed = true;
         }
-        ImGui.SameLine();
-        if (ImGui.Button("Impact floating preset"))
+        if (ImGui.Button("Final Fantasy VII Remake / Rebirth-inspired (impact)"))
         {
             configuration.DamagePlacement = DamageTextPlacement.ImpactPosition;
             configuration.DamageAnimation = DamageNumberAnimation.ImpactPop;
+            changed = true;
+        }
+
+        var applyToHealing = configuration.ApplyModesToHealing;
+        if (ImGui.Checkbox("Apply these modes to healing", ref applyToHealing))
+        {
+            configuration.ApplyModesToHealing = applyToHealing;
             changed = true;
         }
 
@@ -417,7 +429,7 @@ internal sealed class ConfigWindow : Window
 
         if (DamageTextMotion.IsFloating(configuration.DamagePlacement))
         {
-            ImGui.TextWrapped("Individual outgoing hits appear around their recipient. AoE merging and outgoing damage throttling are bypassed; missing or off-screen targets use the assigned scroll area. Other event categories are unchanged.");
+            ImGui.TextWrapped("Individual outgoing hits and, if enabled, heals appear around their recipients. AoE merging and throttling are bypassed for these numbers; missing or off-screen targets use the assigned scroll area. Standalone shields and other categories retain their normal routing.");
             var duration = configuration.FloatingDamageSeconds;
             if (ImGui.SliderFloat("Floating duration (s)", ref duration, 0.5f, 3f, "%.1f"))
             {
@@ -437,7 +449,7 @@ internal sealed class ConfigWindow : Window
                 changed = true;
             }
             var modifierAbove = configuration.FloatingModifierAbove;
-            if (ImGui.Checkbox("Place modifier label above damage", ref modifierAbove))
+            if (ImGui.Checkbox("Place modifier label above number", ref modifierAbove))
             {
                 configuration.FloatingModifierAbove = modifierAbove;
                 changed = true;
@@ -1443,16 +1455,16 @@ internal sealed class ConfigWindow : Window
         return changed;
     }
 
-    private static bool EnumCombo<T>(string label, T current, Action<T> set)
+    private static bool EnumCombo<T>(string label, T current, Action<T> set, Func<T, string>? display = null)
         where T : struct, Enum
     {
         var changed = false;
-        using var combo = ImRaii.Combo(label, current.ToString());
+        using var combo = ImRaii.Combo(label, display?.Invoke(current) ?? current.ToString());
         if (combo)
         {
             foreach (var value in Enum.GetValues<T>())
             {
-                if (ImGui.Selectable(value.ToString(), value.Equals(current)))
+                if (ImGui.Selectable(display?.Invoke(value) ?? value.ToString(), value.Equals(current)))
                 {
                     set(value);
                     changed = true;

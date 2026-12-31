@@ -46,7 +46,7 @@ internal sealed class FloatingDamageRuntime
     public bool TryAdd(CombatEvent e, EventSetting setting, Configuration configuration, bool previewMode, out bool dropped)
     {
         dropped = false;
-        if (!DamageTextMotion.Separate(e, configuration.DamagePlacement)) return false;
+        if (!DamageTextMotion.Separate(e, configuration.DamagePlacement, configuration.ApplyModesToHealing)) return false;
 
         var preview = previewMode && e.TargetId == 0;
         ulong objectId = 0;
@@ -62,7 +62,7 @@ internal sealed class FloatingDamageRuntime
         }
 
         // Expire the oldest line only when capacity is exhausted. Keep at most eight
-        // live slots per object so a fast burst cannot pile unbounded text on one enemy.
+        // live slots per object so a fast burst cannot pile unbounded text on one recipient.
         var occupied = 0;
         var oldestForTarget = -1;
         for (var i = 0; i < lines.Count; i++)

@@ -188,6 +188,7 @@ public class Configuration : IPluginConfiguration
     public bool SnapAreas { get; set; } = true;
     public DamageTextPlacement DamagePlacement { get; set; } = DamageTextPlacement.ScrollAreas;
     public DamageNumberAnimation DamageAnimation { get; set; } = DamageNumberAnimation.Instant;
+    public bool ApplyModesToHealing { get; set; } = true;
     public float DamageCountSeconds { get; set; } = 0.4f;
     public float FloatingDamageSeconds { get; set; } = 1.2f;
     public float FloatingDamageSpread { get; set; } = 1f;

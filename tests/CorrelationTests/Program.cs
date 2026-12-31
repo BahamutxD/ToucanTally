@@ -163,8 +163,11 @@ Check(ComposeLabel(estimatedDamage, true).SequenceEqual(ComposeLabel(estimatedDa
     "Hiding healing symbols never suppresses damage estimate markers");
 
 // Bundled font choices survive versioned plugin installation directories.
-Check(BundledFonts.DisplayName("bundled:orbitron-bold") != null && BundledFonts.DisplayName("bundled:barlow-medium") != null,
-    "Both packaged font identifiers resolve to readable labels");
+Check(BundledFonts.DisplayName("bundled:orbitron-bold") != null && BundledFonts.DisplayName("bundled:barlow-medium") != null
+    && BundledFonts.DisplayName("bundled:chakra-petch-bold-italic") != null,
+    "All packaged font identifiers resolve to readable labels");
+Check(BundledFonts.Resolve("bundled:chakra-petch-bold-italic", "v2") == System.IO.Path.Combine("v2", "Fonts", "Bundled", "ChakraPetch-BoldItalic.ttf"),
+    "XIII-inspired italic face resolves relative to the installed assembly");
 Check(BundledFonts.Resolve("bundled:orbitron-bold", "v1") == System.IO.Path.Combine("v1", "Fonts", "Bundled", "Orbitron-Bold.ttf"),
     "Orbitron resolves relative to the installed assembly");
 Check(BundledFonts.Resolve("bundled:orbitron-bold", "v2") == System.IO.Path.Combine("v2", "Fonts", "Bundled", "Orbitron-Bold.ttf"),
@@ -174,14 +177,36 @@ Check(BundledFonts.Resolve("bundled:barlow-medium", "v2") == System.IO.Path.Comb
 Check(BundledFonts.Resolve("myfont.ttf", "v2") == "myfont.ttf", "Existing custom font paths are preserved");
 Check(string.IsNullOrEmpty(BundledFonts.Resolve("bundled:orbitron-bold", null)), "Missing assembly directory safely falls back");
 
-// Floating damage is a routing and visual policy, never a new combat event source.
+// Floating numbers are a routing and visual policy, never a new combat event source.
 var rollingHit = new CombatEvent { Category = EventCategory.OutgoingDamage, Amount = 12345, TargetId = 42 };
 var rollingHeal = new CombatEvent { Category = EventCategory.OutgoingHeal, Amount = 12345, TargetId = 42 };
-Check(!DamageTextMotion.Separate(rollingHit, DamageTextPlacement.ScrollAreas)
-    && DamageTextMotion.Separate(rollingHit, DamageTextPlacement.FollowEnemy)
-    && DamageTextMotion.Separate(rollingHit, DamageTextPlacement.ImpactPosition)
-    && !DamageTextMotion.Separate(rollingHeal, DamageTextPlacement.FollowEnemy),
-    "Only positive outgoing damage bypasses cross-target merging in floating modes");
+var rollingSelfHeal = new CombatEvent { Category = EventCategory.IncomingHeal, Amount = 5123, TargetId = 43 };
+var rollingHot = new CombatEvent { Category = EventCategory.OutgoingHeal, Amount = 540, TargetId = 44, IsTick = true };
+var rollingShield = new CombatEvent { Category = EventCategory.OutgoingShield, Amount = 550, TargetId = 44 };
+var rollingIncomingDamage = new CombatEvent { Category = EventCategory.IncomingDamage, Amount = 500, TargetId = 43 };
+foreach (var placement in new[] { DamageTextPlacement.FollowEnemy, DamageTextPlacement.ImpactPosition })
+{
+    Check(DamageTextMotion.Separate(rollingHit, placement, false) && DamageTextMotion.Separate(rollingHit, placement, true),
+        "Outgoing damage floats independently of healing option");
+    foreach (var heal in new[] { rollingHeal, rollingSelfHeal, rollingHot })
+    {
+        Check(DamageTextMotion.Separate(heal, placement, true) && !DamageTextMotion.Separate(heal, placement, false),
+            "Incoming, outgoing and periodic heals float individually only when enabled");
+        Check(!DamageTextMotion.Separate(heal, DamageTextPlacement.ScrollAreas, true)
+            && DamageTextMotion.IsAnimatedNumber(heal, true) && !DamageTextMotion.IsAnimatedNumber(heal, false),
+            "Heal animation is optional and independent of world placement");
+    }
+    Check(!DamageTextMotion.Separate(rollingShield, placement, true)
+        && !DamageTextMotion.Separate(rollingIncomingDamage, placement, true)
+        && !DamageTextMotion.Separate(new CombatEvent { Category = EventCategory.IncomingHeal, Amount = 0 }, placement, true),
+        "Standalone shields, incoming damage and zero heals retain existing routing");
+}
+Check(!DamageTextMotion.Separate(rollingHit, DamageTextPlacement.ScrollAreas, true),
+    "Scroll area mode retains existing merging");
+var animatedHeal = new DamageNumber(12345, ToucanTally.NumberFormat.Full, DamageNumberAnimation.CountUp, 0.4f, "+");
+Check(animatedHeal.Frame(0f, 1.2f).Text == "+0" && animatedHeal.Frame(0.2f, 1.2f).Text!.StartsWith("+")
+    && animatedHeal.Frame(0.4f, 1.2f).Text == null,
+    "Rolling healing preserves the positive sign and restores the original formatted number at settlement");
 foreach (var amount in new[] { 1u, 1000u, 12345u, uint.MaxValue })
 {
     uint previousAmount = 0;

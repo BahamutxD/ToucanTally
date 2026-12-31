@@ -99,7 +99,7 @@ internal static class LineComposer
         var hideLabel = (configuration.HideSkillNames || plainAuto || numbersOnly) && (combatEvent.Amount > 0 || combatEvent.ShieldAmount > 0) && combatEvent.LabelIsSkill;
         if (!hideLabel)
             LabelComposer.Append(segments, combatEvent, color, configuration.HideHealingSymbols);
-        else if (numbersOnly && combatEvent.Label.StartsWith('~'))
+        else if (numbersOnly && combatEvent.Label.StartsWith('~') && !(isHeal && configuration.HideHealingSymbols))
         {
             // Keep the existing uncertainty convention even in the condensed floating display.
             segments.Add(new Segment(" ", color));
@@ -142,8 +142,8 @@ internal static class LineComposer
             Segments = segments,
             SubLine = subLine,
             AboveLine = aboveLine,
-            AnimatedDamage = DamageTextMotion.IsDamage(combatEvent) && configuration.DamageAnimation != DamageNumberAnimation.Instant
-                ? new DamageNumber(combatEvent.Amount, configuration.Numbers, configuration.DamageAnimation, configuration.DamageCountSeconds)
+            AnimatedDamage = DamageTextMotion.IsAnimatedNumber(combatEvent, configuration.ApplyModesToHealing) && configuration.DamageAnimation != DamageNumberAnimation.Instant
+                ? new DamageNumber(combatEvent.Amount, configuration.Numbers, configuration.DamageAnimation, configuration.DamageCountSeconds, isHeal ? "+" : string.Empty)
                 : null,
             IconId = combatEvent.IconId,
             IconIsStatus = combatEvent.IconIsStatus,

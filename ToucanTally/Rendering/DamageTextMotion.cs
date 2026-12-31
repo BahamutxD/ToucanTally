@@ -21,7 +21,7 @@ public enum DamageNumberAnimation
 
 /// <summary>Presentation only. The original amount and modifier are never changed.</summary>
 internal readonly record struct DamageNumber(uint Amount, NumberFormat Format,
-    DamageNumberAnimation Animation, float CountSeconds)
+    DamageNumberAnimation Animation, float CountSeconds, string Prefix = "")
 {
     public (string? Text, float Scale, float AtlasScale) Frame(float elapsed, float lifetime)
     {
@@ -29,7 +29,7 @@ internal readonly record struct DamageNumber(uint Amount, NumberFormat Format,
         {
             var duration = DamageTextMotion.CountDuration(CountSeconds, lifetime);
             if (elapsed < duration)
-                return (NumberFormatter.Format(DamageTextMotion.CountAt(Amount, elapsed, duration), Format), 1f, 1.15f);
+                return (NumberFormatter.Format(DamageTextMotion.CountAt(Amount, elapsed, duration), Format, Prefix), 1f, 1.15f);
             var settle = Math.Clamp((elapsed - duration) / 0.14f, 0f, 1f);
             return (null, 1f + 0.15f * MathF.Sin(MathF.PI * settle), 1.15f);
         }
@@ -51,7 +51,12 @@ internal static class DamageTextMotion
     public static bool IsFloating(DamageTextPlacement placement) =>
         placement is DamageTextPlacement.FollowEnemy or DamageTextPlacement.ImpactPosition;
     public static bool IsDamage(CombatEvent e) => e.Category == EventCategory.OutgoingDamage && e.Amount > 0;
-    public static bool Separate(CombatEvent e, DamageTextPlacement placement) => IsFloating(placement) && IsDamage(e);
+    public static bool IsHeal(CombatEvent e) =>
+        e.Category is (EventCategory.IncomingHeal or EventCategory.OutgoingHeal) && e.Amount > 0;
+    public static bool IsAnimatedNumber(CombatEvent e, bool includeHealing) =>
+        IsDamage(e) || (includeHealing && IsHeal(e));
+    public static bool Separate(CombatEvent e, DamageTextPlacement placement, bool includeHealing) =>
+        IsFloating(placement) && IsAnimatedNumber(e, includeHealing);
 
     public static float CountDuration(float seconds, float lifetime) =>
         MathF.Min(Math.Clamp(float.IsFinite(seconds) ? seconds : 0.4f, 0.1f, 0.8f),
