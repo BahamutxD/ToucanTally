@@ -145,15 +145,15 @@ internal sealed class FloatingDamageRuntime
             var baseSize = style.InheritFont ? configuration.Master.FontSize : style.FontSize;
             var outline = style.InheritFont ? configuration.Master.Outline : style.Outline;
             var restSize = line.Content.RestSize(baseSize);
-            var (number, scale, atlasScale) = line.Content.AnimatedDamage?.Frame(line.Elapsed, line.Lifetime)
-                ?? ((string?)null, 1f, 1f);
+            var (number, scale, atlasScale, overhealText) = line.Content.AnimatedDamage?.Frame(line.Elapsed, line.Lifetime)
+                ?? ((string?)null, 1f, 1f, (string?)null);
             var progress = line.Elapsed / line.Lifetime;
             var offset = DamageTextMotion.Offset(line.Slot, restSize, configuration.FloatingDamageSpread, progress);
             var alpha = DamageTextMotion.Alpha(progress);
             var glow = CosmeticEffects.Glow(style.Glow, line.Elapsed, style.GlowStrength);
             var drawSize = restSize * scale;
             ScrollAreaRuntime.DrawLine(line.Content, area, configuration, family, file, restSize * atlasScale, drawSize,
-                outline, fonts, drawList, screen, offset.X, 0f, offset.Y - drawSize / 2f, alpha, glow, number);
+                outline, fonts, drawList, screen, offset.X, 0f, offset.Y - drawSize / 2f, alpha, glow, number, overhealText);
         }
         if (kept < lines.Count) lines.RemoveRange(kept, lines.Count - kept);
     }

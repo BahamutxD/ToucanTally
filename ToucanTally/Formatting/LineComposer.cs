@@ -16,6 +16,7 @@ internal sealed class ComposedLine
     public Segment? SubLine { get; init; }
     public Segment? AboveLine { get; init; }
     public DamageNumber? AnimatedDamage { get; init; }
+    public int OverhealSegmentIndex { get; init; } = -1;
 
     public uint IconId { get; init; }
     public bool IconIsStatus { get; init; }
@@ -116,8 +117,10 @@ internal static class LineComposer
                 segments.Add(new Segment(" " + modifier.Text, modifierColor));
         }
 
+        var overhealSegmentIndex = -1;
         if (combatEvent.Overheal > 0 && configuration.ShowOverhealAmount)
         {
+            overhealSegmentIndex = segments.Count;
             segments.Add(new Segment(NumberFormatter.Format(combatEvent.Overheal, configuration.Numbers, " (", " over)"), color));
         }
 
@@ -143,8 +146,10 @@ internal static class LineComposer
             SubLine = subLine,
             AboveLine = aboveLine,
             AnimatedDamage = DamageTextMotion.IsAnimatedNumber(combatEvent, configuration.ApplyModesToHealing) && configuration.DamageAnimation != DamageNumberAnimation.Instant
-                ? new DamageNumber(combatEvent.Amount, configuration.Numbers, configuration.DamageAnimation, configuration.DamageCountSeconds, isHeal ? "+" : string.Empty)
+                ? new DamageNumber(combatEvent.Amount, configuration.Numbers, configuration.DamageAnimation, configuration.DamageCountSeconds, isHeal ? "+" : string.Empty,
+                    overhealSegmentIndex >= 0 ? combatEvent.Overheal : 0u)
                 : null,
+            OverhealSegmentIndex = overhealSegmentIndex,
             IconId = combatEvent.IconId,
             IconIsStatus = combatEvent.IconIsStatus,
             IconColor = setting.Color,

@@ -22,6 +22,8 @@ internal static class BundledFonts
         return null;
     }
 
+    public static bool Exists(string value, string? assemblyDirectory) => File.Exists(Resolve(value, assemblyDirectory));
+
     public static string Resolve(string value, string? assemblyDirectory)
     {
         foreach (var font in Choices)

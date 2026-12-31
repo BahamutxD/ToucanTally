@@ -177,6 +177,23 @@ Check(BundledFonts.Resolve("bundled:barlow-medium", "v2") == System.IO.Path.Comb
 Check(BundledFonts.Resolve("myfont.ttf", "v2") == "myfont.ttf", "Existing custom font paths are preserved");
 Check(string.IsNullOrEmpty(BundledFonts.Resolve("bundled:orbitron-bold", null)), "Missing assembly directory safely falls back");
 
+// The text box validates the exact same resolved path as the renderer.
+var fontTestDirectory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), System.Guid.NewGuid().ToString("N"));
+var fontTestPath = BundledFonts.Resolve("bundled:chakra-petch-bold-italic", fontTestDirectory);
+try
+{
+    Check(!BundledFonts.Exists("bundled:chakra-petch-bold-italic", fontTestDirectory),
+        "Missing bundled font is reported accurately");
+    System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(fontTestPath)!);
+    System.IO.File.WriteAllText(fontTestPath, "test fixture; file existence only");
+    Check(BundledFonts.Exists("bundled:chakra-petch-bold-italic", fontTestDirectory)
+        && BundledFonts.Exists(fontTestPath, null), "Bundled identifier and custom path both validate");
+}
+finally
+{
+    if (System.IO.Directory.Exists(fontTestDirectory)) System.IO.Directory.Delete(fontTestDirectory, true);
+}
+
 // Floating numbers are a routing and visual policy, never a new combat event source.
 var rollingHit = new CombatEvent { Category = EventCategory.OutgoingDamage, Amount = 12345, TargetId = 42 };
 var rollingHeal = new CombatEvent { Category = EventCategory.OutgoingHeal, Amount = 12345, TargetId = 42 };
@@ -207,6 +224,18 @@ var animatedHeal = new DamageNumber(12345, ToucanTally.NumberFormat.Full, Damage
 Check(animatedHeal.Frame(0f, 1.2f).Text == "+0" && animatedHeal.Frame(0.2f, 1.2f).Text!.StartsWith("+")
     && animatedHeal.Frame(0.4f, 1.2f).Text == null,
     "Rolling healing preserves the positive sign and restores the original formatted number at settlement");
+var animatedOverheal = new DamageNumber(8000, ToucanTally.NumberFormat.Full, DamageNumberAnimation.CountUp, 0.4f, "+", 4000);
+Check(animatedOverheal.Frame(0f, 1.2f).OverhealText == " (0 over)"
+    && animatedOverheal.Frame(0.2f, 1.2f).Text == "+1,000"
+    && animatedOverheal.Frame(0.2f, 1.2f).OverhealText == " (500 over)"
+    && animatedOverheal.Frame(0.4f, 1.2f).OverhealText == null,
+    "Partial overheal counts up in sync with the main number and restores its final suffix");
+var animatedFullOverheal = new DamageNumber(8000, ToucanTally.NumberFormat.Full, DamageNumberAnimation.CountUp, 0.4f, "+", 8000);
+Check(animatedFullOverheal.Frame(0.2f, 1.2f).OverhealText == " (1,000 over)"
+    && animatedHeal.Frame(0.2f, 1.2f).OverhealText == null,
+    "Full overheal counts up as well; hidden or absent overheal has no suffix override");
+Check(new DamageNumber(8000, ToucanTally.NumberFormat.Full, DamageNumberAnimation.ImpactPop, 0.4f, "+", 4000)
+        .Frame(0.1f, 1.2f).OverhealText == null, "Impact animation retains the original suffix");
 foreach (var amount in new[] { 1u, 1000u, 12345u, uint.MaxValue })
 {
     uint previousAmount = 0;

@@ -21,26 +21,33 @@ public enum DamageNumberAnimation
 
 /// <summary>Presentation only. The original amount and modifier are never changed.</summary>
 internal readonly record struct DamageNumber(uint Amount, NumberFormat Format,
-    DamageNumberAnimation Animation, float CountSeconds, string Prefix = "")
+    DamageNumberAnimation Animation, float CountSeconds, string Prefix = "", uint OverhealAmount = 0)
 {
-    public (string? Text, float Scale, float AtlasScale) Frame(float elapsed, float lifetime)
+    public (string? Text, float Scale, float AtlasScale, string? OverhealText) Frame(float elapsed, float lifetime)
     {
         if (Animation == DamageNumberAnimation.CountUp)
         {
             var duration = DamageTextMotion.CountDuration(CountSeconds, lifetime);
             if (elapsed < duration)
-                return (NumberFormatter.Format(DamageTextMotion.CountAt(Amount, elapsed, duration), Format, Prefix), 1f, 1.15f);
+            {
+                var text = NumberFormatter.Format(DamageTextMotion.CountAt(Amount, elapsed, duration), Format, Prefix);
+                // The visible overheal suffix settles with the main number, never revealing its final amount early.
+                var overheal = OverhealAmount > 0
+                    ? NumberFormatter.Format(DamageTextMotion.CountAt(OverhealAmount, elapsed, duration), Format, " (", " over)")
+                    : null;
+                return (text, 1f, 1.15f, overheal);
+            }
             var settle = Math.Clamp((elapsed - duration) / 0.14f, 0f, 1f);
-            return (null, 1f + 0.15f * MathF.Sin(MathF.PI * settle), 1.15f);
+            return (null, 1f + 0.15f * MathF.Sin(MathF.PI * settle), 1.15f, null);
         }
 
         if (Animation == DamageNumberAnimation.ImpactPop)
         {
             var u = Math.Clamp(elapsed / 0.18f, 0f, 1f);
-            return (null, 1f + 0.28f * (1f - u) * (1f - u), 1.28f);
+            return (null, 1f + 0.28f * (1f - u) * (1f - u), 1.28f, null);
         }
 
-        return (null, 1f, 1f);
+        return (null, 1f, 1f, null);
     }
 }
 

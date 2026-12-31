@@ -208,15 +208,17 @@ internal sealed class ScrollAreaRuntime
 
             var glow = CosmeticEffects.Glow(style.Glow, line.Progress * style.TravelSeconds, style.GlowStrength);
             string? numberText = null;
+            string? overhealText = null;
             if (line.Content.AnimatedDamage is { } animated)
             {
                 var frame = animated.Frame(line.Progress * style.TravelSeconds, style.TravelSeconds);
                 numberText = frame.Text;
+                overhealText = frame.OverhealText;
                 y -= drawSize * (frame.Scale - 1f) / 2f;
                 drawSize *= frame.Scale;
                 atlasSize *= frame.AtlasScale;
             }
-            var width = DrawLine(line.Content, area, configuration, font, customFont, atlasSize, drawSize, outline, fonts, drawList, origin, x, placement.Sideways, y, alpha, glow, numberText);
+            var width = DrawLine(line.Content, area, configuration, font, customFont, atlasSize, drawSize, outline, fonts, drawList, origin, x, placement.Sideways, y, alpha, glow, numberText, overhealText);
             line.Width = drawSize > 0 ? width * restSize / drawSize : width;
         }
     }
@@ -396,7 +398,7 @@ internal sealed class ScrollAreaRuntime
     /// The horizontal position comes from the animation, or from the box's alignment setting when the text moves
     /// straight up or down.
     /// </summary>
-    internal static float DrawLine(ComposedLine content, ScrollAreaConfig area, Configuration configuration, GameFontFamily family, string customFont, float atlasSize, float drawSize, Outline outline, FontService fonts, ImDrawListPtr drawList, Vector2 origin, float? centerX, float sideways, float y, float alpha, float glow, string? numberText = null)
+    internal static float DrawLine(ComposedLine content, ScrollAreaConfig area, Configuration configuration, GameFontFamily family, string customFont, float atlasSize, float drawSize, Outline outline, FontService fonts, ImDrawListPtr drawList, Vector2 origin, float? centerX, float sideways, float y, float alpha, float glow, string? numberText = null, string? overhealText = null)
     {
         var handle = fonts.Get(family, customFont, atlasSize);
         using var pushed = handle?.Push();
@@ -412,9 +414,10 @@ internal sealed class ScrollAreaRuntime
             widths[i] = segment.Symbol == SegmentSymbol.None
                 ? text.Width(segment.Text, drawSize)
                 : SymbolWidth(drawSize);
-            // Reserve the final number width during count-up so the name, icon and centre do not jump.
-            if (i == 0 && numberText != null)
-                widths[i] = MathF.Max(widths[i], text.Width(numberText, drawSize));
+            // Reserve the final number widths during count-up so labels and the centre do not jump.
+            var animatedText = i == 0 ? numberText : i == content.OverhealSegmentIndex ? overhealText : null;
+            if (animatedText != null)
+                widths[i] = MathF.Max(widths[i], text.Width(animatedText, drawSize));
             textWidth += widths[i];
         }
 
@@ -523,10 +526,10 @@ internal sealed class ScrollAreaRuntime
                 {
                     var segment = content.Segments[i];
                     var numberOffset = 0f;
-                    if (i == 0 && numberText != null)
+                    if ((i == 0 ? numberText : i == content.OverhealSegmentIndex ? overhealText : null) is { } animatedText)
                     {
-                        segment = segment with { Text = numberText };
-                        numberOffset = widths[i] - text.Width(numberText, drawSize);
+                        segment = segment with { Text = animatedText };
+                        numberOffset = widths[i] - text.Width(animatedText, drawSize);
                     }
                     if (segment.Symbol != SegmentSymbol.None || !string.IsNullOrWhiteSpace(segment.Text))
                     {
@@ -541,10 +544,10 @@ internal sealed class ScrollAreaRuntime
         {
             var segment = content.Segments[i];
             var numberOffset = 0f;
-            if (i == 0 && numberText != null)
+            if ((i == 0 ? numberText : i == content.OverhealSegmentIndex ? overhealText : null) is { } animatedText)
             {
-                segment = segment with { Text = numberText };
-                numberOffset = widths[i] - text.Width(numberText, drawSize);
+                segment = segment with { Text = animatedText };
+                numberOffset = widths[i] - text.Width(animatedText, drawSize);
             }
             DrawSegment(drawList, text, drawSize, new Vector2(cursor + numberOffset, top), segment, alpha, offsets[..count], outlineColor);
             cursor += widths[i];

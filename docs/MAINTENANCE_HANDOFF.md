@@ -108,6 +108,12 @@ ApplyModesToHealing defaults to true; uncheck Apply these modes to healing to pr
 
 Tests cover both directions, HoTs, positive values, opt-out, unaffected categories, area-mode separation and signed count-up. Build and live validation remain pending: direct self/party heals, multi-target casts, tick effects, off-screen fallback, paired shields, animation/marker settings and no duplicate display.
 
+### Overheal count-up and bundled font picker status (1.4.2.21)
+
+Maintainer confirmed floating healing works in .20 but observed the final overheal suffix during count-up and a missing-file warning for the bundled font token. The published .20 ZIP was downloaded and inspected: all three TTFs were present and their SHA-256 hashes matched the upstream files. The UI was checking the raw saved `bundled:` ID as a literal file path; the renderer already resolved it relative to the installed assembly. The picker now uses the same resolution before checking existence and reports a distinct missing-installation warning. Actual in-game font appearance remains to be verified.
+
+Count-up now animates the visible overheal suffix and primary number with the same duration/easing, reserves their final widths in both render passes, and restores original text on settlement. No size, modifier, amount, pairing, capture or filtering behavior changed. Hidden overheal, instant/impact modes and standalone shields retain their existing handling. Regression cases cover full/partial/hidden overheal and installed font token validation; compile, package and live checks pending.
+
 ### Static free-slot margin
 
 Reported repeatedly even after .7. The previous rule counted extra empty rows and scaled the distance using each incoming text height. Large crits/two-line heals exaggerated the margin; expired rows in the other stream could block placement; backfilling the clear run could starve restart.

@@ -1439,9 +1439,16 @@ internal sealed class ConfigWindow : Window
         {
             ImGui.TextDisabled("Or paste the path of any .ttf / .otf file in the box above.");
         }
-        else if (!File.Exists(owner.CustomFont))
+        else if (!BundledFonts.Exists(owner.CustomFont, Plugin.PluginInterface.AssemblyLocation.DirectoryName))
         {
-            ImGui.TextColored(new System.Numerics.Vector4(1f, 0.5f, 0.4f, 1f), "File not found, using the game font.");
+            var warning = BundledFonts.DisplayName(owner.CustomFont) != null
+                ? "Bundled font file missing from the installation, using the game font."
+                : "File not found, using the game font.";
+            ImGui.TextColored(new System.Numerics.Vector4(1f, 0.5f, 0.4f, 1f), warning);
+        }
+        else if (BundledFonts.DisplayName(owner.CustomFont) != null)
+        {
+            ImGui.TextDisabled("Bundled font file found.");
         }
 
         return changed;
