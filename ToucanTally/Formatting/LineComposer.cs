@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Numerics;
 using ToucanTally.Events;
+using ToucanTally.Rendering;
 
 namespace ToucanTally.Formatting;
 
@@ -32,6 +33,9 @@ internal sealed class ComposedLine
     public bool HideIcon { get; init; }
     public bool Sticky { get; init; }
     public int? FontSize { get; init; }
+    public int FontSizePercent { get; init; } = HitTextScale.MinPercent;
+
+    public float RestSize(float baseSize) => HitTextScale.Resolve(FontSize, baseSize, FontSizePercent);
 }
 
 /// <summary>
@@ -171,6 +175,9 @@ internal static class LineComposer
             HideIcon = configuration.HideIcons || plainAuto,
             Sticky = sticky,
             FontSize = setting.FontSize,
+            // Honor the same enabled modifier used for color, labels and sticky behavior.
+            FontSizePercent = HitTextScale.ForModifier(modifier == null ? null : combatEvent.Modifier,
+                configuration.CritSizePercent, configuration.DirectHitSizePercent, configuration.CritDirectHitSizePercent),
         };
     }
 

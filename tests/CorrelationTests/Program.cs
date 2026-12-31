@@ -125,6 +125,29 @@ notificationMemory.Clear();
 Check(notificationMemory.Gain(50, 0, 1, 150) == 0, "Clearing zone/session state removes icon evidence");
 Check(PeriodicIconAlias.Find("Bloodwhetting").ActionId == 0 && PeriodicIconAlias.Find("Stem the Tide").ActionId == 0
     && PeriodicIconAlias.Find(null).ActionId == 0, "Unrelated or missing statuses are not aliased");
+// Hit scaling uses the displayed modifier independently of the animation or hit count.
+int HitPercent(Modifier? modifier) => HitTextScale.ForModifier(modifier,
+    HitTextScale.DefaultCritPercent, HitTextScale.DefaultDirectHitPercent, HitTextScale.DefaultCritDirectHitPercent);
+Check(HitPercent(null) == 100 && HitPercent(Modifier.Blocked) == 100
+    && HitPercent(Modifier.Parried) == 100 && HitPercent(Modifier.Resisted) == 100
+    && HitPercent(Modifier.Overheal) == 100, "Normal and unrelated/disabled modifiers keep base size");
+Check(HitPercent(Modifier.Crit) == 125 && HitPercent(Modifier.DirectHit) == 115
+    && HitPercent(Modifier.CritDirectHit) == 145, "All three hit sizes have independent defaults");
+Check(HitTextScale.ForModifier(Modifier.CritDirectHit, 180, 160, 110) == 110,
+    "Critical direct hits use only their own multiplier");
+Check(HitTextScale.ForModifier(Modifier.Crit, 100, 150, 150) == 100
+    && HitTextScale.ForModifier(Modifier.Crit, -1, 150, 150) == 100
+    && HitTextScale.ForModifier(Modifier.DirectHit, 125, int.MaxValue, 145) == 200,
+    "100% restores original size and corrupt settings are bounded");
+Check(MathF.Abs(HitTextScale.Resolve(null, 40f, HitPercent(Modifier.Crit)) - 50f) < 0.001f
+    && MathF.Abs(HitTextScale.Resolve(20, 40f, HitPercent(Modifier.CritDirectHit)) - 29f) < 0.001f
+    && HitTextScale.Resolve(null, 26f, 100) == 26f,
+    "Scale applies after normal/sticky font or explicit event override is resolved");
+var scaledCritHeight = HitTextScale.Resolve(null, 20f, HitPercent(Modifier.Crit));
+Check(StaticSlotLayout.Find(new[] { new StaticSlot(24f, 20f) }, 100f, scaledCritHeight, 4f,
+    false, true, 0, true, 24f, 20f, 24f) == 48f,
+    "A larger crit cannot overlap the normal line in the static stack");
+
 // Five equally sized slots start at 0, 24, 48, 72 and 96; up mirrors them.
 foreach (var up in new[] { false, true })
 {

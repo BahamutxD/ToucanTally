@@ -224,6 +224,11 @@ public class Configuration : IPluginConfiguration
     public string DirectHitMark { get; set; } = "!!";
     public string CritDirectHitMark { get; set; } = "!!!";
 
+    // Percentage of the resolved normal/sticky or event-specific font size.
+    public int CritSizePercent { get; set; } = HitTextScale.DefaultCritPercent;
+    public int DirectHitSizePercent { get; set; } = HitTextScale.DefaultDirectHitPercent;
+    public int CritDirectHitSizePercent { get; set; } = HitTextScale.DefaultCritDirectHitPercent;
+
     /// <summary>How auto-attacks are shown. Normal shows generic player/pet icons; Plain shows numbers only.</summary>
     public AutoAttackDisplay AutoAttacks { get; set; } = AutoAttackDisplay.Normal;
     public bool AutomaticAoeMerging { get; set; } = true;

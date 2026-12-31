@@ -169,7 +169,7 @@ internal sealed class ScrollAreaRuntime
 
         foreach (var line in stream.Lines)
         {
-            var restSize = (float)(line.Content.FontSize ?? baseSize);
+            var restSize = line.Content.RestSize(baseSize);
             var drawSize = restSize;
             var atlasSize = restSize;
             var alpha = line.Progress < FadeStart ? 1f : 1f - (line.Progress - FadeStart) / (1f - FadeStart);
@@ -378,7 +378,7 @@ internal sealed class ScrollAreaRuntime
     /// <summary>How tall a text is: one row, plus the smaller name row when it has one.</summary>
     private static float RowsHeight(ComposedLine line, float baseSize)
     {
-        var size = line.FontSize ?? baseSize;
+        var size = line.RestSize(baseSize);
         return size * (line.SubLine == null ? 1f : 1f + SubLineScale);
     }
 

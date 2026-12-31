@@ -505,6 +505,29 @@ internal sealed class ConfigWindow : Window
             ImGui.Unindent();
         }
 
+        Heading("Hit sizes");
+        ImGui.TextWrapped("Relative to the normal/sticky font or event font override. 100% keeps the base size. Only enabled hit modifiers are scaled.");
+        var critSize = HitTextScale.ClampPercent(configuration.CritSizePercent);
+        if (ImGui.SliderInt("Critical hit size", ref critSize, HitTextScale.MinPercent, HitTextScale.MaxPercent, "%d%%"))
+        {
+            configuration.CritSizePercent = critSize;
+            changed = true;
+        }
+
+        var directHitSize = HitTextScale.ClampPercent(configuration.DirectHitSizePercent);
+        if (ImGui.SliderInt("Direct hit size", ref directHitSize, HitTextScale.MinPercent, HitTextScale.MaxPercent, "%d%%"))
+        {
+            configuration.DirectHitSizePercent = directHitSize;
+            changed = true;
+        }
+
+        var critDirectHitSize = HitTextScale.ClampPercent(configuration.CritDirectHitSizePercent);
+        if (ImGui.SliderInt("Critical direct hit size", ref critDirectHitSize, HitTextScale.MinPercent, HitTextScale.MaxPercent, "%d%%"))
+        {
+            configuration.CritDirectHitSizePercent = critDirectHitSize;
+            changed = true;
+        }
+
         changed |= EnumCombo("Auto-attacks", configuration.AutoAttacks, m => configuration.AutoAttacks = m);
         if (ImGui.IsItemHovered())
         {

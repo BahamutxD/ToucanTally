@@ -76,6 +76,12 @@ Practical reproduction: record Lustrate/Physick and Adloquium on an injured targ
 - Optional action-icon borders, all six game font families, Axis glyph fallback, directional shadow, glow and entrance styles are appearance-only. Preserve existing defaults, no ornamented borders or additional feature work without an explicit request. Regen's stacked upward chevrons and centered estimate tilde are drawn as geometry rather than font glyphs, because custom fonts placed the symbols too high.
 - Separate Your ability casts and Your spell casts: action categories 4 and 2, server-confirmed execution from ActionEffectHook, not cast start. Weaponskills (category 3) intentionally excluded. New spell category appended to enum for saved-config/capture compatibility; default off to avoid clutter. Preview, filters, routing and combat capture include it. Chain Stratagem was earlier investigated and the user confirmed its event setting was off; check settings before modifying hooks.
 
+### Hit text sizes (1.4.2.15, unpublished)
+
+General > Text & names > Hit sizes provides independent percentages for Crit (125%), DirectHit (115%) and CritDirectHit (145%), clamped to 100–200%. Existing configurations inherit the defaults; 100% restores the original size. LineComposer uses the existing enabled display modifier (including critical healing); hidden words/marks do not disable scaling. Aggregated lines retain their existing modifier policy: a merged total without a displayed modifier stays at normal size. Amounts, attribution, aggregation and native hooks are unchanged.
+
+ScrollAreaRuntime resolves the event-specific font size or the normal/sticky style size first, then applies the multiplier once for both the drawn rest size and vertical row height. Icons and actor sublines scale with the line; entrance/zoom/glow and the reference static slot pitch remain unchanged. The sample preview includes all three hit modifiers. Regression cases cover defaults, independent selection, bounded percentages, override precedence and static clearance; package build and live visual confirmation are pending.
+
 ### Static free-slot margin
 
 Reported repeatedly even after .7. The previous rule counted extra empty rows and scaled the distance using each incoming text height. Large crits/two-line heals exaggerated the margin; expired rows in the other stream could block placement; backfilling the clear run could starve restart.

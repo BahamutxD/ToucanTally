@@ -16,6 +16,7 @@ internal sealed class Preview
     private static readonly CombatEvent[] Samples =
     [
         new() { Category = EventCategory.OutgoingDamage, Label = "Heavy Swing", Amount = 12345, IconId = SampleActionIcon },
+        new() { Category = EventCategory.OutgoingDamage, Label = "Maim", Amount = 15431, IconId = SampleActionIcon, Modifier = Modifier.DirectHit },
         new() { Category = EventCategory.OutgoingDamage, Label = "Attack", Amount = 2300, IsAutoAttack = true, IconId = AutoAttackIcons.Player },
         new() { Category = EventCategory.OutgoingDamage, Label = "Pet Attack", Amount = 1400, IsAutoAttack = true, IconId = AutoAttackIcons.Pet },
         new() { Category = EventCategory.IncomingHeal, Label = "Cure II", Actor = "Healer Name", ActorRole = Role.Healer, Amount = 8210, IconId = SampleActionIcon },
@@ -35,7 +36,7 @@ internal sealed class Preview
         new() { Category = EventCategory.OutgoingHeal, Label = "Whispering Dawn", Amount = 2810, IsTick = true, IconId = SampleActionIcon },
         new() { Category = EventCategory.IncomingShield, Label = "Galvanize", Amount = 26520, IconId = SampleStatusIcon },
         new() { Category = EventCategory.OutgoingShield, Label = "Divine Benison", Amount = 18000, IconId = SampleActionIcon },
-        new() { Category = EventCategory.OutgoingHeal, Label = "Adloquium", Amount = 14545, ShieldAmount = 26181, IconId = SampleActionIcon },
+        new() { Category = EventCategory.OutgoingHeal, Label = "Adloquium", Amount = 14545, ShieldAmount = 26181, IconId = SampleActionIcon, Modifier = Modifier.Crit },
         new() { Category = EventCategory.BuffFade, Label = "- Sprint", IconId = SampleStatusIcon },
         new() { Category = EventCategory.MpGain, Label = "Lucid Dreaming", Amount = 550, IconId = SampleActionIcon },
     ];
