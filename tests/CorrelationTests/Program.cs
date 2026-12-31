@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ToucanTally.Events;
+using ToucanTally.Formatting;
+using System.Numerics;
 using ToucanTally.Rendering;
 
 static void Check(bool condition, string message)
@@ -125,6 +127,41 @@ notificationMemory.Clear();
 Check(notificationMemory.Gain(50, 0, 1, 150) == 0, "Clearing zone/session state removes icon evidence");
 Check(PeriodicIconAlias.Find("Bloodwhetting").ActionId == 0 && PeriodicIconAlias.Find("Stem the Tide").ActionId == 0
     && PeriodicIconAlias.Find(null).ActionId == 0, "Unrelated or missing statuses are not aliased");
+// Healing symbols are an optional, presentation-only setting.
+List<Segment> ComposeLabel(CombatEvent e, bool hideSymbols)
+{
+    var segments = new List<Segment>();
+    if (e.Amount > 0) segments.Add(new Segment("+100", Vector4.One));
+    LabelComposer.Append(segments, e, Vector4.One, hideSymbols);
+    return segments;
+}
+foreach (var category in new[] { EventCategory.IncomingHeal, EventCategory.OutgoingHeal })
+{
+    var regen = new CombatEvent { Category = category, Label = "Regen", LabelIsSkill = false, Amount = 100, IsTick = true };
+    var estimatedRegen = new CombatEvent { Category = category, Label = "~ Regen", LabelIsSkill = false, Amount = 100, IsTick = true };
+    var namedHeal = new CombatEvent { Category = category, Label = "~ Whispering Dawn", Amount = 100, IsTick = true };
+    Check(ComposeLabel(regen, false).Any(s => s.Symbol == SegmentSymbol.Regen)
+        && ComposeLabel(estimatedRegen, false).Count(s => s.Symbol != SegmentSymbol.None) == 2,
+        "Default healing label geometry remains visible");
+    Check(ComposeLabel(regen, true).Count == 1 && ComposeLabel(estimatedRegen, true).Count == 1,
+        "Hidden Regen and estimate symbols leave just the amount, with no trailing space");
+    var namedSegments = ComposeLabel(namedHeal, true);
+    Check(namedSegments.Count == 2 && namedSegments[1].Text == " Whispering Dawn"
+        && namedSegments[1].Symbol == SegmentSymbol.None && namedHeal.Label == "~ Whispering Dawn",
+        "Named estimated heal retains name, spacing and original provenance");
+    Check(ComposeLabel(namedHeal, false).Any(s => s.Symbol == SegmentSymbol.Estimate),
+        "Default named heal still shows its estimate symbol");
+    var directHeal = new CombatEvent { Category = category, Label = "Cure II", Amount = 100 };
+    Check(ComposeLabel(directHeal, true).SequenceEqual(ComposeLabel(directHeal, false)),
+        "Ordinary direct healing text is unchanged");
+    var noAmount = new CombatEvent { Category = category, Label = "~ Regen", LabelIsSkill = false };
+    Check(ComposeLabel(noAmount, true).Single().Text == "Regen", "A label-only event does not become blank");
+}
+var estimatedDamage = new CombatEvent { Category = EventCategory.OutgoingDamage, Label = "~ Combust III", Amount = 100, IsTick = true };
+Check(ComposeLabel(estimatedDamage, true).SequenceEqual(ComposeLabel(estimatedDamage, false))
+    && ComposeLabel(estimatedDamage, true).Any(s => s.Symbol == SegmentSymbol.Estimate),
+    "Hiding healing symbols never suppresses damage estimate markers");
+
 // Hit scaling uses the displayed modifier independently of the animation or hit count.
 int HitPercent(Modifier? modifier) => HitTextScale.ForModifier(modifier,
     HitTextScale.DefaultCritPercent, HitTextScale.DefaultDirectHitPercent, HitTextScale.DefaultCritDirectHitPercent);

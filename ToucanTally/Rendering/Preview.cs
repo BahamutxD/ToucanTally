@@ -33,7 +33,7 @@ internal sealed class Preview
         new() { Category = EventCategory.KillingBlow, Label = "Killing blow", Actor = "Skydeep Horror", IconId = SampleActionIcon },
         new() { Category = EventCategory.OutgoingDamage, Label = "~ Combust III", Amount = 8420, IsTick = true, IconId = SampleActionIcon },
         new() { Category = EventCategory.IncomingHeal, Label = "Regen", LabelIsSkill = false, Amount = 3420, IsTick = true },
-        new() { Category = EventCategory.OutgoingHeal, Label = "Whispering Dawn", Amount = 2810, IsTick = true, IconId = SampleActionIcon },
+        new() { Category = EventCategory.OutgoingHeal, Label = "~ Whispering Dawn", Amount = 2810, IsTick = true, IconId = SampleActionIcon },
         new() { Category = EventCategory.IncomingShield, Label = "Galvanize", Amount = 26520, IconId = SampleStatusIcon },
         new() { Category = EventCategory.OutgoingShield, Label = "Divine Benison", Amount = 18000, IconId = SampleActionIcon },
         new() { Category = EventCategory.OutgoingHeal, Label = "Adloquium", Amount = 14545, ShieldAmount = 26181, IconId = SampleActionIcon, Modifier = Modifier.Crit },

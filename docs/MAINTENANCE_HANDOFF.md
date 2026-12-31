@@ -82,6 +82,10 @@ General > Text & names > Hit sizes provides independent percentages for Crit (12
 
 ScrollAreaRuntime resolves the event-specific font size or the normal/sticky style size first, then applies the multiplier once for both the drawn rest size and vertical row height. Icons and actor sublines scale with the line; entrance/zoom/glow and the reference static slot pitch remain unchanged. The sample preview includes all three hit modifiers. Regression cases cover defaults, independent selection, bounded percentages, override precedence and static clearance; package build and live visual confirmation are pending.
 
+### Optional healing symbols (1.4.2.16, unpublished)
+
+General > Healing > Hide Regen and estimate symbols (^ / ~) optionally suppresses the geometric Regen and estimate symbols for incoming and outgoing heals. Default off preserves the previous appearance. LabelComposer removes these symbols before rendering, without leaving their spacing; named heals retain their names and generic Regen keeps the amount. Damage estimate markers, skill/status icons, raw labels, attribution, filtering and captures remain unchanged. The preview includes named estimated healing and generic Regen. Regression cases cover both heal directions, default behavior, no stray spaces, retained names/provenance and damage estimates; package build and live visual confirmation are pending.
+
 ### Static free-slot margin
 
 Reported repeatedly even after .7. The previous rule counted extra empty rows and scaled the distance using each incoming text height. Large crits/two-line heals exaggerated the margin; expired rows in the other stream could block placement; backfilling the clear run could starve restart.

@@ -604,6 +604,18 @@ internal sealed class ConfigWindow : Window
             changed = true;
         }
 
+        var hideHealingSymbols = configuration.HideHealingSymbols;
+        if (ImGui.Checkbox("Hide Regen and estimate symbols (^ / ~)", ref hideHealingSymbols))
+        {
+            configuration.HideHealingSymbols = hideHealingSymbols;
+            changed = true;
+        }
+
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip("Hides the Regen chevrons and estimate tilde on incoming/outgoing heals only. Named heals keep their names; damage estimate markers are unchanged. Estimated heals remain estimates.");
+        }
+
         var outgoingHots = configuration.ShowOutgoingHots;
         if (ImGui.Checkbox("Show your heal-over-time ticks on others", ref outgoingHots))
         {

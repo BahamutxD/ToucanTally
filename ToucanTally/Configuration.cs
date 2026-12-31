@@ -193,6 +193,7 @@ public class Configuration : IPluginConfiguration
     public Vector4 HealerColor { get; set; } = new(0.4f, 0.9f, 0.45f, 1); 
     public Vector4 DpsColor { get; set; } = new(1, 0.4f, 0.4f, 1);
     public bool ShowNamesOnHeals { get; set; }
+    public bool HideHealingSymbols { get; set; }
     public bool ShowNamesOnIncomingDamage { get; set; } = true;
     public bool ShowOutgoingHots { get; set; } = true;
     // Explicit opt-in; older configurations retain the legacy engine until selected.

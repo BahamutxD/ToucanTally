@@ -27,7 +27,7 @@ Normal updates use the same custom repository; no local compilation is needed. T
 - Vertical static areas can prefer the first slot. A free-slot margin of 2 means the nearest remaining text must be at least two normal row steps away; larger text must also physically fit. Normal and sticky text share the same margin, including in preview.
 - Player and pet auto-attack icons, owned pet/summon attribution and named periodic effects.
 - Automatic cast-based damage and direct healing aggregation, optional inclusion of self-healing, standalone shield merging and grouped HoT recipient-wave merging.
-- Optional overheal display, hiding full overheals, and combining healing with a corresponding shield gain.
+- Optional overheal display, hiding full overheals, and combining healing with a corresponding shield gain. General > Healing can hide Regen chevrons and estimate tildes on healing text only.
 - Independent experimental grouped DoT and HoT engines; ambiguous overlapping owned DoTs can share one multi-icon damage notification. Optional spell/status filters and minimum amounts.
 - Local opt-in diagnostics, structured recordings and development regression tools.
 
@@ -47,7 +47,7 @@ Ability and spell notifications are independently configurable under **Events > 
 
 ## Scope and limitations
 
-Extended is a presentation plugin, not a DPS meter or an accuracy-certified combat parser. It does not need ACT or IINACT. Overlapping periodic effects, shield gauge changes and some ownership/overheal decisions require estimates; a tilde marks estimated labels when names are shown. Some events may be missed, filtered, delayed, split or dropped to keep text readable. The grouped engines remain opt-in and experimental. Native hooks can require updates after game patches.
+Extended is a presentation plugin, not a DPS meter or an accuracy-certified combat parser. It does not need ACT or IINACT. Overlapping periodic effects, shield gauge changes and some ownership/overheal decisions require estimates; a tilde marks estimated labels when names are shown (unless the optional healing-symbol setting hides it for healing). Some events may be missed, filtered, delayed, split or dropped to keep text readable. The grouped engines remain opt-in and experimental. Native hooks can require updates after game patches.
 
 Diagnostics are disabled by default. Share only short, relevant, reviewed recordings when reporting an issue: raw debug logs may include character names and other identifiers. Structured captures contain numeric actor IDs. See [troubleshooting and validation](docs/COMBAT_VALIDATION.md).
 
