@@ -162,6 +162,40 @@ Check(ComposeLabel(estimatedDamage, true).SequenceEqual(ComposeLabel(estimatedDa
     && ComposeLabel(estimatedDamage, true).Any(s => s.Symbol == SegmentSymbol.Estimate),
     "Hiding healing symbols never suppresses damage estimate markers");
 
+// Floating damage is a routing and visual policy, never a new combat event source.
+var rollingHit = new CombatEvent { Category = EventCategory.OutgoingDamage, Amount = 12345, TargetId = 42 };
+var rollingHeal = new CombatEvent { Category = EventCategory.OutgoingHeal, Amount = 12345, TargetId = 42 };
+Check(!DamageTextMotion.Separate(rollingHit, DamageTextPlacement.ScrollAreas)
+    && DamageTextMotion.Separate(rollingHit, DamageTextPlacement.FollowEnemy)
+    && DamageTextMotion.Separate(rollingHit, DamageTextPlacement.ImpactPosition)
+    && !DamageTextMotion.Separate(rollingHeal, DamageTextPlacement.FollowEnemy),
+    "Only positive outgoing damage bypasses cross-target merging in floating modes");
+foreach (var amount in new[] { 1u, 1000u, 12345u, uint.MaxValue })
+{
+    uint previousAmount = 0;
+    for (var step = 0; step <= 100; step++)
+    {
+        var value = DamageTextMotion.CountAt(amount, step / 100f, 1f);
+        Check(value >= previousAmount && value <= amount, "Count-up is monotonic and bounded");
+        previousAmount = value;
+    }
+    Check(previousAmount == amount, "Count-up ends at exact observed amount");
+}
+Check(DamageTextMotion.CountAt(1000, 0.25f, 1f) < 100
+    && DamageTextMotion.CountAt(1000, 0.75f, 1f) > 100, "Lower decimal places are revealed before higher ones");
+var animatedHit = new DamageNumber(12345, ToucanTally.NumberFormat.Full, DamageNumberAnimation.CountUp, 0.4f);
+Check(animatedHit.Frame(0f, 1.2f).Text == "0" && animatedHit.Frame(0.4f, 1.2f).Text == null
+    && animatedHit.Frame(1f, 1.2f).Scale == 1f, "Count-up returns to original formatted text and scale");
+Check(DamageTextMotion.CountDuration(0.8f, 0.5f) < 0.5f, "Short scroll lifetimes still settle before expiry");
+var popHit = new DamageNumber(12345, ToucanTally.NumberFormat.Full, DamageNumberAnimation.ImpactPop, 0.4f);
+Check(popHit.Frame(0f, 1.2f).Scale > 1f && popHit.Frame(1f, 1.2f).Scale == 1f
+    && popHit.Frame(0f, 1.2f).Text == null, "Impact pop keeps true damage text and settles");
+Check(DamageTextMotion.FreeSlot(0) == 0 && DamageTextMotion.FreeSlot(0b00000101) == 1
+    && DamageTextMotion.FreeSlot(0xff) == -1, "Floating text uses a bounded independent slot pool");
+Check(DamageTextMotion.Offset(0, 26, 1, 0) != DamageTextMotion.Offset(1, 26, 1, 0)
+    && DamageTextMotion.Alpha(0) == 1f && DamageTextMotion.Alpha(1) == 0f,
+    "Floating numbers fan out and expire");
+ 
 // Hit scaling uses the displayed modifier independently of the animation or hit count.
 int HitPercent(Modifier? modifier) => HitTextScale.ForModifier(modifier,
     HitTextScale.DefaultCritPercent, HitTextScale.DefaultDirectHitPercent, HitTextScale.DefaultCritDirectHitPercent);

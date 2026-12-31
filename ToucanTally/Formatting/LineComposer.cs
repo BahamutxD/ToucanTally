@@ -14,6 +14,8 @@ internal sealed class ComposedLine
 
     /// <summary>Smaller second line (used for healer name, if enabled)</summary>
     public Segment? SubLine { get; init; }
+    public Segment? AboveLine { get; init; }
+    public DamageNumber? AnimatedDamage { get; init; }
 
     public uint IconId { get; init; }
     public bool IconIsStatus { get; init; }
@@ -34,7 +36,7 @@ internal sealed class ComposedLine
 /// </summary>
 internal static class LineComposer
 {
-    public static ComposedLine Compose(CombatEvent combatEvent, EventSetting setting, Configuration configuration)
+    public static ComposedLine Compose(CombatEvent combatEvent, EventSetting setting, Configuration configuration, bool floating = false)
     {
         var segments = new List<Segment>(5);
         var color = setting.Color;
@@ -93,14 +95,25 @@ internal static class LineComposer
             segments.Add(new Segment(" Shield", shieldGreen));
 
         var plainAuto = combatEvent.IsAutoAttack && configuration.AutoAttacks == AutoAttackDisplay.Plain;
-        var hideLabel = (configuration.HideSkillNames || plainAuto) && (combatEvent.Amount > 0 || combatEvent.ShieldAmount > 0) && combatEvent.LabelIsSkill;
+        var numbersOnly = floating && configuration.FloatingDamageNumbersOnly;
+        var hideLabel = (configuration.HideSkillNames || plainAuto || numbersOnly) && (combatEvent.Amount > 0 || combatEvent.ShieldAmount > 0) && combatEvent.LabelIsSkill;
         if (!hideLabel)
             LabelComposer.Append(segments, combatEvent, color, configuration.HideHealingSymbols);
+        else if (numbersOnly && combatEvent.Label.StartsWith('~'))
+        {
+            // Keep the existing uncertainty convention even in the condensed floating display.
+            segments.Add(new Segment(" ", color));
+            segments.Add(new Segment(string.Empty, color, SegmentSymbol.Estimate));
+        }
 
+        Segment? aboveLine = null;
         var overhealShownAsAmount = combatEvent.Modifier == Modifier.Overheal && configuration.ShowOverhealAmount;
         if (modifier != null && modifier.Text.Length > 0 && !overhealShownAsAmount && !configuration.HideModifierText && !(mark.Length > 0 && combatEvent.Amount > 0))
         {
-            segments.Add(new Segment(" " + modifier.Text, modifierColor));
+            if (floating && configuration.FloatingModifierAbove)
+                aboveLine = new Segment(modifier.Text, modifierColor);
+            else
+                segments.Add(new Segment(" " + modifier.Text, modifierColor));
         }
 
         if (combatEvent.Overheal > 0 && configuration.ShowOverhealAmount)
@@ -128,11 +141,15 @@ internal static class LineComposer
         {
             Segments = segments,
             SubLine = subLine,
+            AboveLine = aboveLine,
+            AnimatedDamage = DamageTextMotion.IsDamage(combatEvent) && configuration.DamageAnimation != DamageNumberAnimation.Instant
+                ? new DamageNumber(combatEvent.Amount, configuration.Numbers, configuration.DamageAnimation, configuration.DamageCountSeconds)
+                : null,
             IconId = combatEvent.IconId,
             IconIsStatus = combatEvent.IconIsStatus,
             IconColor = setting.Color,
             PeriodicIcons = combatEvent.PeriodicIcons,
-            HideIcon = configuration.HideIcons || plainAuto,
+            HideIcon = configuration.HideIcons || plainAuto || numbersOnly,
             Sticky = sticky,
             FontSize = setting.FontSize,
             // Honor the same enabled modifier used for color, labels and sticky behavior.

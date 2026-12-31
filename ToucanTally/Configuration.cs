@@ -186,6 +186,13 @@ public class Configuration : IPluginConfiguration
     public Vector4 IconBorderColor { get; set; } = new(0.7f, 0.75f, 0.8f, 1f);
     public bool HideNative { get; set; } = true;
     public bool SnapAreas { get; set; } = true;
+    public DamageTextPlacement DamagePlacement { get; set; } = DamageTextPlacement.ScrollAreas;
+    public DamageNumberAnimation DamageAnimation { get; set; } = DamageNumberAnimation.Instant;
+    public float DamageCountSeconds { get; set; } = 0.4f;
+    public float FloatingDamageSeconds { get; set; } = 1.2f;
+    public float FloatingDamageSpread { get; set; } = 1f;
+    public bool FloatingDamageNumbersOnly { get; set; } = true;
+    public bool FloatingModifierAbove { get; set; } = true;
     public MasterStyle Master { get; set; } = new();
     public NumberFormat Numbers { get; set; } = NumberFormat.Full;
     public bool ColorNamesByRole { get; set; } = true;

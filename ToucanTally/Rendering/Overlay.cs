@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
+using System.Threading;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using ToucanTally.Events;
@@ -38,6 +39,8 @@ internal sealed class Overlay : IDisposable
     private readonly List<CombatEvent> routed = new();
     private readonly List<CombatEvent> ready = new();
     private readonly Preview preview = new();
+    private readonly FloatingDamageRuntime floatingDamage = new();
+    private int invalidateWorldTargets;
 
     private const float SnapReachPixels = 8f;
     // Shield gauge observations can precede staggered screen-log heals by over two seconds.
@@ -87,6 +90,7 @@ internal sealed class Overlay : IDisposable
     public void Clear()
     {
         runtimes.Clear();
+        floatingDamage.Clear();
         queue.Clear();
         shieldPairs.Clear();
         aggregator.Clear();
@@ -95,6 +99,9 @@ internal sealed class Overlay : IDisposable
         ready.Clear();
         grab = GrabState.None;
     }
+
+    // Zone/login callbacks may arrive outside the draw loop.
+    public void InvalidateWorldTargets() => Interlocked.Exchange(ref invalidateWorldTargets, 1);
 
     public void Dispose()
     {
@@ -114,6 +121,18 @@ internal sealed class Overlay : IDisposable
         var configuration = plugin.Configuration;
         var viewport = ImGuiHelpers.MainViewport;
         var deltaSeconds = ImGui.GetIO().DeltaTime;
+        if (Interlocked.Exchange(ref invalidateWorldTargets, 0) != 0)
+        {
+            floatingDamage.Clear();
+            if (DamageTextMotion.IsFloating(configuration.DamagePlacement))
+            {
+                // Pending events with old entity IDs must not attach to newly loaded objects.
+                queue.Clear();
+                aggregator.Clear();
+            }
+        }
+        if (!DamageTextMotion.IsFloating(configuration.DamagePlacement) && floatingDamage.ActiveCount != 0)
+            floatingDamage.Clear();
 
         if (PreviewMode)
         {
@@ -138,6 +157,7 @@ internal sealed class Overlay : IDisposable
                         runtime.Draw(area, configuration, fonts, drawList, viewport.Pos, viewport.Size, deltaSeconds);
                     }
                 }
+                floatingDamage.Draw(configuration, fonts, drawList, viewport.Pos, viewport.Size, deltaSeconds, PreviewMode);
             }
         }
         finally
@@ -154,7 +174,7 @@ internal sealed class Overlay : IDisposable
         {
             var ended = Stopwatch.GetTimestamp();
             var pending = 0;
-            var active = 0;
+            var active = floatingDamage.ActiveCount;
             foreach (var runtime in runtimes.Values)
             {
                 pending += runtime.PendingCount;
@@ -256,6 +276,13 @@ internal sealed class Overlay : IDisposable
                 CountFilteredImpact(combatEvent, configuration);
                 continue;
             }
+            // Floating hits keep their actual individual recipients and must never enter
+            // the cast-wide aggregation path, even if an unavailable target later falls back.
+            if (DamageTextMotion.Separate(combatEvent, configuration.DamagePlacement))
+            {
+                ready.Add(combatEvent);
+                continue;
+            }
             // How long to wait for more hits of the same skill before showing them as one text, for example
             // "18,210 Overpower (5 hits)" for an AoE. Zero shows every hit on its own.
             var window = setting.ThrottleSeconds;
@@ -293,18 +320,23 @@ internal sealed class Overlay : IDisposable
         foreach (var combatEvent in ready)
         {
             if (!configuration.Events.TryGetValue(combatEvent.Category, out var setting) || !setting.Enabled || Filtered(combatEvent, setting, configuration)) continue;
-            if (!runtimes.TryGetValue(setting.AreaId, out var runtime))
+            bool dropped;
+            if (DamageTextMotion.Separate(combatEvent, configuration.DamagePlacement)
+                && HasArea(configuration, setting.AreaId)
+                && floatingDamage.TryAdd(combatEvent, setting, configuration, PreviewMode, out dropped))
             {
-                if (!HasArea(configuration, setting.AreaId))
-                {
-                    continue;
-                }
-
-                runtime = new ScrollAreaRuntime();
-                runtimes[setting.AreaId] = runtime;
+                // Successfully routed to the world renderer; do not emit a second scroll line.
             }
-
-            var dropped = runtime.Add(LineComposer.Compose(combatEvent, setting, configuration));
+            else
+            {
+                if (!runtimes.TryGetValue(setting.AreaId, out var runtime))
+                {
+                    if (!HasArea(configuration, setting.AreaId)) continue;
+                    runtime = new ScrollAreaRuntime();
+                    runtimes[setting.AreaId] = runtime;
+                }
+                dropped = runtime.Add(LineComposer.Compose(combatEvent, setting, configuration));
+            }
             if (measuring)
             {
                 routedCount++;
@@ -329,7 +361,8 @@ internal sealed class Overlay : IDisposable
 
     private static bool AutomaticMerge(CombatEvent combatEvent, Configuration configuration)
         => configuration.AutomaticAoeMerging &&
-            ((configuration.MergeAoe && combatEvent.Category == EventCategory.OutgoingDamage) ||
+            ((configuration.MergeAoe && combatEvent.Category == EventCategory.OutgoingDamage &&
+                !DamageTextMotion.IsFloating(configuration.DamagePlacement)) ||
              (configuration.MergeHeals && Aggregator.HasMultipleDirectHealImpacts(combatEvent)));
 
     // Category filters and per-recipient shield pairing run before consolidation.

@@ -63,6 +63,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IFlyTextGui FlyTextGui { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
+    [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
     [PluginService] internal static IClientState ClientState { get; private set; } = null!;
     [PluginService] internal static IGameConfig GameConfig { get; private set; } = null!;
     [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
@@ -193,6 +194,7 @@ public sealed class Plugin : IDalamudPlugin
     private void ClearActorCorrelations()
     {
         // Clear zone-specific state, but retain the already selected authority.
+        Overlay.InvalidateWorldTargets();
         PeriodicObserver.Invalidate(keepAuthority: true);
         var startCapture = CorrelationCaptureArmed && EventLog.Enabled;
         StopCorrelationCapture();

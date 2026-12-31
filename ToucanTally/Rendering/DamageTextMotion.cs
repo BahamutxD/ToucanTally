@@ -1,0 +1,88 @@
+using System;
+using System.Numerics;
+using ToucanTally.Events;
+using ToucanTally.Formatting;
+
+namespace ToucanTally.Rendering;
+
+public enum DamageTextPlacement
+{
+    ScrollAreas,
+    FollowEnemy,
+    ImpactPosition,
+}
+
+public enum DamageNumberAnimation
+{
+    Instant,
+    CountUp,
+    ImpactPop,
+}
+
+/// <summary>Presentation only. The original amount and modifier are never changed.</summary>
+internal readonly record struct DamageNumber(uint Amount, NumberFormat Format,
+    DamageNumberAnimation Animation, float CountSeconds)
+{
+    public (string? Text, float Scale, float AtlasScale) Frame(float elapsed, float lifetime)
+    {
+        if (Animation == DamageNumberAnimation.CountUp)
+        {
+            var duration = DamageTextMotion.CountDuration(CountSeconds, lifetime);
+            if (elapsed < duration)
+                return (NumberFormatter.Format(DamageTextMotion.CountAt(Amount, elapsed, duration), Format), 1f, 1.15f);
+            var settle = Math.Clamp((elapsed - duration) / 0.14f, 0f, 1f);
+            return (null, 1f + 0.15f * MathF.Sin(MathF.PI * settle), 1.15f);
+        }
+
+        if (Animation == DamageNumberAnimation.ImpactPop)
+        {
+            var u = Math.Clamp(elapsed / 0.18f, 0f, 1f);
+            return (null, 1f + 0.28f * (1f - u) * (1f - u), 1.28f);
+        }
+
+        return (null, 1f, 1f);
+    }
+}
+
+internal static class DamageTextMotion
+{
+    internal const int MaxActive = 96;
+    internal const int SlotsPerTarget = 8;
+    public static bool IsFloating(DamageTextPlacement placement) =>
+        placement is DamageTextPlacement.FollowEnemy or DamageTextPlacement.ImpactPosition;
+    public static bool IsDamage(CombatEvent e) => e.Category == EventCategory.OutgoingDamage && e.Amount > 0;
+    public static bool Separate(CombatEvent e, DamageTextPlacement placement) => IsFloating(placement) && IsDamage(e);
+
+    public static float CountDuration(float seconds, float lifetime) =>
+        MathF.Min(Math.Clamp(float.IsFinite(seconds) ? seconds : 0.4f, 0.1f, 0.8f),
+            MathF.Max(0.01f, lifetime * 0.65f));
+
+    public static uint CountAt(uint amount, float elapsed, float duration)
+    {
+        if (elapsed >= duration || duration <= 0f) return amount;
+        if (elapsed <= 0f) return 0;
+        // Accelerate through the lower place values before revealing the highest digits.
+        var t = (double)elapsed / duration;
+        return (uint)Math.Floor(amount * t * t * t);
+    }
+
+    public static float Lifetime(float seconds) => Math.Clamp(float.IsFinite(seconds) ? seconds : 1.2f, 0.5f, 3f);
+    public static float Spread(float value) => Math.Clamp(float.IsFinite(value) ? value : 1f, 0.5f, 2f);
+    public static float Alpha(float progress) => 1f - Math.Clamp((progress - 0.65f) / 0.35f, 0f, 1f);
+
+    public static int FreeSlot(int occupied)
+    {
+        for (var slot = 0; slot < SlotsPerTarget; slot++)
+            if ((occupied & (1 << slot)) == 0) return slot;
+        return -1;
+    }
+
+    public static Vector2 Offset(int slot, float fontSize, float spread, float progress)
+    {
+        // Three columns and multiple rows; the first hit is centred, later hits fan outward.
+        var column = slot % 3 == 0 ? 0 : slot % 3 == 1 ? -1 : 1;
+        var row = slot / 3;
+        var scale = fontSize * Spread(spread);
+        return new Vector2(column * scale * 3.2f, -(row * scale * 1.8f + progress * scale * 1.6f));
+    }
+}

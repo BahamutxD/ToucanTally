@@ -388,6 +388,62 @@ internal sealed class ConfigWindow : Window
             ImGui.SetTooltip("A dragged area jumps onto the edges and middle of other areas and of the screen.\nHold Shift while dragging to place it freely.");
         }
 
+        Heading("Outgoing damage display");
+        changed |= EnumCombo("Display mode", configuration.DamagePlacement, value => configuration.DamagePlacement = value);
+        changed |= EnumCombo("Number animation", configuration.DamageAnimation, value => configuration.DamageAnimation = value);
+        if (ImGui.Button("Rolling floating preset"))
+        {
+            configuration.DamagePlacement = DamageTextPlacement.FollowEnemy;
+            configuration.DamageAnimation = DamageNumberAnimation.CountUp;
+            changed = true;
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Impact floating preset"))
+        {
+            configuration.DamagePlacement = DamageTextPlacement.ImpactPosition;
+            configuration.DamageAnimation = DamageNumberAnimation.ImpactPop;
+            changed = true;
+        }
+
+        if (configuration.DamageAnimation == DamageNumberAnimation.CountUp)
+        {
+            var countDuration = configuration.DamageCountSeconds;
+            if (ImGui.SliderFloat("Count-up time (s)", ref countDuration, 0.1f, 0.8f, "%.2f"))
+            {
+                configuration.DamageCountSeconds = countDuration;
+                changed = true;
+            }
+        }
+
+        if (DamageTextMotion.IsFloating(configuration.DamagePlacement))
+        {
+            ImGui.TextWrapped("Individual outgoing hits appear around their recipient. AoE merging and outgoing damage throttling are bypassed; missing or off-screen targets use the assigned scroll area. Other event categories are unchanged.");
+            var duration = configuration.FloatingDamageSeconds;
+            if (ImGui.SliderFloat("Floating duration (s)", ref duration, 0.5f, 3f, "%.1f"))
+            {
+                configuration.FloatingDamageSeconds = duration;
+                changed = true;
+            }
+            var spread = configuration.FloatingDamageSpread;
+            if (ImGui.SliderFloat("Hit spread", ref spread, 0.5f, 2f, "%.1fx"))
+            {
+                configuration.FloatingDamageSpread = spread;
+                changed = true;
+            }
+            var numbersOnly = configuration.FloatingDamageNumbersOnly;
+            if (ImGui.Checkbox("Floating numbers only", ref numbersOnly))
+            {
+                configuration.FloatingDamageNumbersOnly = numbersOnly;
+                changed = true;
+            }
+            var modifierAbove = configuration.FloatingModifierAbove;
+            if (ImGui.Checkbox("Place modifier label above damage", ref modifierAbove))
+            {
+                configuration.FloatingModifierAbove = modifierAbove;
+                changed = true;
+            }
+        }
+
         Heading("Master font");
         changed |= FontCombo("Font##master", configuration.Master);
         var size = configuration.Master.FontSize;

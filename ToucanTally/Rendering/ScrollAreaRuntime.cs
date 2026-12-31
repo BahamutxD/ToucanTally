@@ -207,7 +207,16 @@ internal sealed class ScrollAreaRuntime
             }
 
             var glow = CosmeticEffects.Glow(style.Glow, line.Progress * style.TravelSeconds, style.GlowStrength);
-            var width = DrawLine(line.Content, area, configuration, font, customFont, atlasSize, drawSize, outline, fonts, drawList, origin, x, placement.Sideways, y, alpha, glow);
+            string? numberText = null;
+            if (line.Content.AnimatedDamage is { } animated)
+            {
+                var frame = animated.Frame(line.Progress * style.TravelSeconds, style.TravelSeconds);
+                numberText = frame.Text;
+                y -= drawSize * (frame.Scale - 1f) / 2f;
+                drawSize *= frame.Scale;
+                atlasSize *= frame.AtlasScale;
+            }
+            var width = DrawLine(line.Content, area, configuration, font, customFont, atlasSize, drawSize, outline, fonts, drawList, origin, x, placement.Sideways, y, alpha, glow, numberText);
             line.Width = drawSize > 0 ? width * restSize / drawSize : width;
         }
     }
@@ -387,7 +396,7 @@ internal sealed class ScrollAreaRuntime
     /// The horizontal position comes from the animation, or from the box's alignment setting when the text moves
     /// straight up or down.
     /// </summary>
-    private static float DrawLine(ComposedLine content, ScrollAreaConfig area, Configuration configuration, GameFontFamily family, string customFont, float atlasSize, float drawSize, Outline outline, FontService fonts, ImDrawListPtr drawList, Vector2 origin, float? centerX, float sideways, float y, float alpha, float glow)
+    internal static float DrawLine(ComposedLine content, ScrollAreaConfig area, Configuration configuration, GameFontFamily family, string customFont, float atlasSize, float drawSize, Outline outline, FontService fonts, ImDrawListPtr drawList, Vector2 origin, float? centerX, float sideways, float y, float alpha, float glow, string? numberText = null)
     {
         var handle = fonts.Get(family, customFont, atlasSize);
         using var pushed = handle?.Push();
@@ -403,6 +412,9 @@ internal sealed class ScrollAreaRuntime
             widths[i] = segment.Symbol == SegmentSymbol.None
                 ? text.Width(segment.Text, drawSize)
                 : SymbolWidth(drawSize);
+            // Reserve the final number width during count-up so the name, icon and centre do not jump.
+            if (i == 0 && numberText != null)
+                widths[i] = MathF.Max(widths[i], text.Width(numberText, drawSize));
             textWidth += widths[i];
         }
 
@@ -510,10 +522,16 @@ internal sealed class ScrollAreaRuntime
                 for (var i = 0; i < segmentCount; i++)
                 {
                     var segment = content.Segments[i];
+                    var numberOffset = 0f;
+                    if (i == 0 && numberText != null)
+                    {
+                        segment = segment with { Text = numberText };
+                        numberOffset = widths[i] - text.Width(numberText, drawSize);
+                    }
                     if (segment.Symbol != SegmentSymbol.None || !string.IsNullOrWhiteSpace(segment.Text))
                     {
                         var glowColor = ImGui.ColorConvertFloat4ToU32(segment.Color with { W = segment.Color.W * glowAlpha });
-                        DrawSegment(drawList, text, drawSize, new Vector2(glowCursor, top), segment, glowAlpha, ring, glowColor);
+                        DrawSegment(drawList, text, drawSize, new Vector2(glowCursor + numberOffset, top), segment, glowAlpha, ring, glowColor);
                     }
                     glowCursor += widths[i];
                 }
@@ -521,10 +539,24 @@ internal sealed class ScrollAreaRuntime
         }
         for (var i = 0; i < segmentCount; i++)
         {
-            DrawSegment(drawList, text, drawSize, new Vector2(cursor, top), content.Segments[i], alpha, offsets[..count], outlineColor);
+            var segment = content.Segments[i];
+            var numberOffset = 0f;
+            if (i == 0 && numberText != null)
+            {
+                segment = segment with { Text = numberText };
+                numberOffset = widths[i] - text.Width(numberText, drawSize);
+            }
+            DrawSegment(drawList, text, drawSize, new Vector2(cursor + numberOffset, top), segment, alpha, offsets[..count], outlineColor);
             cursor += widths[i];
         }
 
+        if (content.AboveLine is { } above)
+        {
+            var labelSize = drawSize * 0.7f;
+            var labelX = textX + (textWidth - text.Width(above.Text, labelSize)) / 2f;
+            var labelCount = FillOutlineOffsets(offsets, outline, outlineOffset * 0.7f);
+            DrawSegment(drawList, text, labelSize, new Vector2(labelX, top - labelSize), above, alpha, offsets[..labelCount], outlineColor);
+        }
         if (content.SubLine is { } subLine)
         {
             var subSize = drawSize * SubLineScale;
@@ -548,7 +580,8 @@ internal sealed class ScrollAreaRuntime
         }
 
         var primary = ImGui.GetFont();
-        var missing = content.SubLine is { } sub && TextFonts.Lacks(primary, sub.Text);
+        var missing = (content.SubLine is { } sub && TextFonts.Lacks(primary, sub.Text))
+            || (content.AboveLine is { } above && TextFonts.Lacks(primary, above.Text));
         foreach (var segment in content.Segments)
         {
             missing = missing || TextFonts.Lacks(primary, segment.Text);

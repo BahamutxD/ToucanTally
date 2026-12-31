@@ -27,6 +27,7 @@
     <Compile Include="../../ToucanTally/Rendering/StatusIconLayout.cs" Link="StatusIconLayout.cs" />
     <Compile Include="../../ToucanTally/Rendering/StaticSlotLayout.cs" Link="StaticSlotLayout.cs" />
     <Compile Include="../../ToucanTally/Rendering/HitTextScale.cs" Link="HitTextScale.cs" />
+    <Compile Include="../../ToucanTally/Rendering/DamageTextMotion.cs" Link="DamageTextMotion.cs" />
     <Compile Include="../../ToucanTally/Events/StatusNotificationMemory.cs" Link="StatusNotificationMemory.cs" />
     <Compile Include="../../ToucanTally/Events/AutoAttackIcons.cs" Link="AutoAttackIcons.cs" />
     <Compile Include="../../ToucanTally/Events/Aggregator.cs" Link="Aggregator.cs" />
