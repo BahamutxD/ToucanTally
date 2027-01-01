@@ -397,7 +397,7 @@ internal sealed class ConfigWindow : Window
                 changed = true;
             }
         }
-        ImGui.TextWrapped("Final Fantasy XIV restores classic scroll areas and the game font. Presets set the font, outline, placement and number animation; your area layout and other settings are kept.");
+        ImGui.TextWrapped("Final Fantasy XIV restores classic scroll areas and the Meidinger Mid game font. Presets set the font, outline, placement and number animation; your area layout and other settings are kept.");
 
         Heading("Combat number display");
         changed |= EnumCombo("Display mode", configuration.DamagePlacement, value => configuration.DamagePlacement = value, value => value switch
@@ -497,7 +497,7 @@ internal sealed class ConfigWindow : Window
         configuration.FloatingDamageNumbersOnly = true;
         configuration.FloatingModifierAbove = preset.ModifierAbove;
         configuration.Master.CustomFont = preset.FontId;
-        if (preset.UsesGameFont) configuration.Master.Font = GameFontFamily.Jupiter;
+        if (preset.UsesGameFont) configuration.Master.Font = GameFontFamily.MiedingerMid;
         configuration.Master.Outline = preset.ThickOutline ? Outline.Thick : Outline.Thin;
 
         // Explicit per-area overrides would otherwise defeat the chosen preset. Keep
@@ -513,7 +513,7 @@ internal sealed class ConfigWindow : Window
             {
                 if (style.InheritFont) continue;
                 style.CustomFont = preset.FontId;
-                if (preset.UsesGameFont) style.Font = GameFontFamily.Jupiter;
+                if (preset.UsesGameFont) style.Font = GameFontFamily.MiedingerMid;
                 style.Outline = configuration.Master.Outline;
             }
         }

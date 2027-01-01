@@ -9,4 +9,4 @@ Two bundled fonts are available under General > Display > Master font or an indi
 
 Both font files are byte-for-byte unchanged; VI's filename was normalized for packaging. The VI community font's uploader describes it as a contribution of additional characters to a pre-existing typeface; the copyright and license statements above are the ones embedded in the supplied TTF, not an assertion about ownership of the original game's typography. Font licenses are separate from the plugin's AGPL source license.
 
-Only VI and XIII use bundled game-inspired font presets. The Final Fantasy XIV classic preset restores the built-in Jupiter game font without a bundled font. Older unavailable preset font selections fall back to the configured game font. User-supplied TTF/OTF files and the generic animation controls remain available.
+Only VI and XIII use bundled game-inspired font presets. The Final Fantasy XIV classic preset restores the built-in Meidinger Mid game font without a bundled font. Older unavailable preset font selections fall back to the configured game font. User-supplied TTF/OTF files and the generic animation controls remain available.
