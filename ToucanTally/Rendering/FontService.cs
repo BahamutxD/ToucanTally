@@ -18,20 +18,6 @@ internal sealed class FontService : IDisposable
 
     private readonly Dictionary<(GameFontFamily Family, string File, int Size), IFontHandle> handles = new();
 
-    // Local preset fonts can be dropped into the folder while the plugin is active.
-    // Avoid filesystem probing during every combat text draw; retry at most every two seconds.
-    private readonly Dictionary<string, (long CheckedAt, string Path)> localPaths = new();
-
-    private string ResolveLocal(string id)
-    {
-        var now = Environment.TickCount64;
-        if (localPaths.TryGetValue(id, out var cached) && now - cached.CheckedAt < 2000)
-            return cached.Path;
-        var path = BundledFonts.Resolve(id, null, Path.Combine(Plugin.PluginInterface.GetPluginConfigDirectory(), "Fonts"));
-        localPaths[id] = (now, path);
-        return path;
-    }
-
     /// <summary>
     /// Returns the font at that size. customFile is a path to a font file, or empty to use the game font. A file that
     /// does not exist falls back to the game font. Returns null for the first frame or two while Dalamud is still
@@ -41,7 +27,6 @@ internal sealed class FontService : IDisposable
     {
         var size = Math.Clamp((int)MathF.Round(sizePx), MinSize, MaxSize);
         var file = customFile ?? string.Empty;
-        if (BundledFonts.IsLocal(file)) file = ResolveLocal(file);
         if (!handles.TryGetValue((family, file, size), out var handle))
         {
             var path = BundledFonts.Resolve(file, Plugin.PluginInterface.AssemblyLocation.DirectoryName);
@@ -70,6 +55,5 @@ internal sealed class FontService : IDisposable
         }
 
         handles.Clear();
-        localPaths.Clear();
     }
 }

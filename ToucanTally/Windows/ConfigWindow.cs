@@ -398,7 +398,6 @@ internal sealed class ConfigWindow : Window
             }
         }
         ImGui.TextWrapped("Presets set the font, outline, placement, animation, healing and floating options. You can still customise the settings below.");
-        ImGui.TextWrapped("VII and IX require your own Optima and Vivi font files. Use Open fonts folder below; the presets select them automatically when present.");
 
         Heading("Combat number display");
         changed |= EnumCombo("Display mode", configuration.DamagePlacement, value => configuration.DamagePlacement = value, value => value switch
@@ -412,8 +411,8 @@ internal sealed class ConfigWindow : Window
         {
             DamageNumberAnimation.Instant => "Instant",
             DamageNumberAnimation.CountUp => "Count-up (FFXIII-inspired)",
-            DamageNumberAnimation.ImpactPop => "Stationary grow & fade (FFVII-inspired)",
-            DamageNumberAnimation.SingleBounce => "Single bounce (FFVI / FFVIII / FFIX-inspired)",
+            DamageNumberAnimation.ImpactPop => "Stationary grow & fade",
+            DamageNumberAnimation.SingleBounce => "Single bounce (FFVI-inspired)",
             _ => value.ToString(),
         });
 
@@ -1424,16 +1423,6 @@ internal sealed class ConfigWindow : Window
                     }
                 }
                 ImGui.Separator();
-                ImGui.TextUnformatted("Local game preset fonts");
-                foreach (var font in BundledFonts.LocalChoices)
-                {
-                    if (ImGui.Selectable(font.Label, string.Equals(owner.CustomFont, font.Id, StringComparison.Ordinal)))
-                    {
-                        owner.CustomFont = font.Id;
-                        changed = true;
-                    }
-                }
-                ImGui.Separator();
                 ImGui.TextUnformatted("Fonts installed on this PC");
                 ImGui.SetNextItemWidth(-1);
                 ImGui.InputText("##fontfilter", ref fontFilter, 64);
@@ -1473,9 +1462,7 @@ internal sealed class ConfigWindow : Window
 
         ImGui.SameLine();
         ImGui.TextDisabled("Drop .ttf / .otf files in there; they appear in the list.");
-        if (BundledFonts.IsLocal(owner.CustomFont))
-            ImGui.TextWrapped(BundledFonts.LocalInstructions(owner.CustomFont) ?? string.Empty);
-        else if (BundledFonts.DisplayName(owner.CustomFont) != null)
+        if (BundledFonts.DisplayName(owner.CustomFont) != null)
             ImGui.TextDisabled("Bundled selection is saved across plugin updates.");
 
         var path = owner.CustomFont;
@@ -1489,19 +1476,16 @@ internal sealed class ConfigWindow : Window
         {
             ImGui.TextDisabled("Or paste the path of any .ttf / .otf file in the box above.");
         }
-        else if (!BundledFonts.Exists(owner.CustomFont, Plugin.PluginInterface.AssemblyLocation.DirectoryName,
-            Path.Combine(Plugin.PluginInterface.GetPluginConfigDirectory(), "Fonts")))
+        else if (!BundledFonts.Exists(owner.CustomFont, Plugin.PluginInterface.AssemblyLocation.DirectoryName))
         {
-            var warning = BundledFonts.IsLocal(owner.CustomFont)
-                ? "Local preset font not found, using the game font until you add it."
-                : BundledFonts.DisplayName(owner.CustomFont) != null
-                    ? "Bundled font file missing from the installation, using the game font."
-                    : "File not found, using the game font.";
+            var warning = BundledFonts.DisplayName(owner.CustomFont) != null
+                ? "Bundled font file missing from the installation, using the game font."
+                : "File not found, using the game font.";
             ImGui.TextColored(new System.Numerics.Vector4(1f, 0.5f, 0.4f, 1f), warning);
         }
         else if (BundledFonts.DisplayName(owner.CustomFont) != null)
         {
-            ImGui.TextDisabled(BundledFonts.IsLocal(owner.CustomFont) ? "Local preset font found." : "Bundled font file found.");
+            ImGui.TextDisabled("Bundled font file found.");
         }
 
         return changed;
