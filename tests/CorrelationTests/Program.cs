@@ -277,12 +277,17 @@ Check(classicBounceNumber.VerticalOffset(0f, 1.0f) == 0f
     && classicBounceNumber.Frame(0.15f, 1.0f).Text == null
     && classicBounceNumber.Frame(0.15f, 1.0f).Scale == 1f,
     "Classic bouncing numbers hop once, stay the same size, and return to the anchor");
-Check(CombatStylePresets.Choices.Length == 2
-    && CombatStylePresets.Choices.Select(p => p.FontId).Distinct().Count() == 2
-    && CombatStylePresets.Choices.All(p => BundledFonts.DisplayName(p.FontId) != null)
+Check(CombatStylePresets.Choices.Length == 3
+    && CombatStylePresets.Choices.Select(p => p.FontId).Distinct().Count() == 3
+    && CombatStylePresets.Choices.All(p => p.UsesGameFont || BundledFonts.DisplayName(p.FontId) != null)
     && CombatStylePresets.Choices.Any(p => p.FontId == BundledFonts.VI && p.Animation == DamageNumberAnimation.SingleBounce && p.Placement == DamageTextPlacement.FollowEnemy)
     && CombatStylePresets.Choices.Any(p => p.FontId == BundledFonts.XIII && p.Animation == DamageNumberAnimation.CountUp && p.Placement == DamageTextPlacement.FollowEnemy),
     "VI and XIII preserve their previous presets");
+Check(CombatStylePresets.Choices.Count(p => p.UsesGameFont) == 1
+    && CombatStylePresets.Choices.Any(p => p.Label.StartsWith("Final Fantasy XIV", StringComparison.Ordinal)
+        && p.UsesGameFont && p.Placement == DamageTextPlacement.ScrollAreas
+        && p.Animation == DamageNumberAnimation.Instant && !p.ThickOutline),
+    "XIV restores the normal game font, thin outline, scroll areas and instant combat numbers");
 Check(DamageTextMotion.FreeSlot(0) == 0 && DamageTextMotion.FreeSlot(0b00000101) == 1
     && DamageTextMotion.FreeSlot(0xff) == -1, "Floating text uses a bounded independent slot pool");
 Check(DamageTextMotion.Offset(0, 26, 1, 0) != DamageTextMotion.Offset(1, 26, 1, 0)
