@@ -163,14 +163,17 @@ Check(ComposeLabel(estimatedDamage, true).SequenceEqual(ComposeLabel(estimatedDa
     "Hiding healing symbols never suppresses damage estimate markers");
 
 // Bundled font choices survive versioned plugin installation directories.
-Check(BundledFonts.Choices.Length == 2 && BundledFonts.DisplayName(BundledFonts.VI) != null
+Check(BundledFonts.Choices.Length == 3 && BundledFonts.LocalChoices.Length == 2
+    && BundledFonts.DisplayName(BundledFonts.VIII) != null && BundledFonts.DisplayName(BundledFonts.VI) != null
     && BundledFonts.DisplayName(BundledFonts.XIII) != null,
-    "Only VI and XIII font alternatives remain selectable");
+    "VI, VIII and XIII are bundled; VII and IX are local font choices");
 Check(BundledFonts.Resolve(BundledFonts.XIII, "v2") == System.IO.Path.Combine("v2", "Fonts", "Bundled", "ChakraPetch-BoldItalic.ttf"),
     "XIII-inspired italic face resolves relative to the installed assembly");
 Check(BundledFonts.Resolve(BundledFonts.VI, "v1") == System.IO.Path.Combine("v1", "Fonts", "Bundled", "FinalFantasy36-Regular.ttf")
     && BundledFonts.Resolve(BundledFonts.VI, "v2") == System.IO.Path.Combine("v2", "Fonts", "Bundled", "FinalFantasy36-Regular.ttf"),
     "VI font identifiers survive installation upgrades");
+Check(BundledFonts.Resolve(BundledFonts.VIII, "v2") == System.IO.Path.Combine("v2", "Fonts", "Bundled", "FF8.ttf"),
+    "VIII resolves to the bundled Apache-licensed font");
 Check(BundledFonts.NormalizeSelection("bundled:silkscreen-bold") == BundledFonts.VI
     && BundledFonts.Resolve("bundled:silkscreen-bold", "v2") == BundledFonts.Resolve(BundledFonts.VI, "v2"),
     "Existing VI selections use the replacement font");
@@ -196,6 +199,21 @@ try
     System.IO.File.WriteAllText(fontTestPath, "test fixture; file existence only");
     Check(BundledFonts.Exists("bundled:chakra-petch-bold-italic", fontTestDirectory)
         && BundledFonts.Exists(fontTestPath, null), "Bundled identifier and custom path both validate");
+    Check(BundledFonts.IsLocal(BundledFonts.VII) && BundledFonts.IsLocal(BundledFonts.IX)
+        && !BundledFonts.Exists(BundledFonts.VII, fontTestDirectory, fontTestDirectory)
+        && !BundledFonts.Exists(BundledFonts.IX, fontTestDirectory, fontTestDirectory),
+        "Missing personal fonts fall back without resolving bundled files");
+    var optima = System.IO.Path.Combine(fontTestDirectory, "OPTIMA.TTF");
+    var medium = System.IO.Path.Combine(fontTestDirectory, "Optima Medium.ttf");
+    var vivi = System.IO.Path.Combine(fontTestDirectory, "vivi.ttf");
+    System.IO.File.WriteAllText(optima, "test fixture");
+    Check(BundledFonts.Resolve(BundledFonts.VII, null, fontTestDirectory) == optima, "VII accepts regular Optima");
+    System.IO.File.WriteAllText(medium, "test fixture");
+    System.IO.File.WriteAllText(vivi, "test fixture");
+    Check(BundledFonts.Resolve(BundledFonts.VII, null, fontTestDirectory) == medium
+        && BundledFonts.Resolve(BundledFonts.IX, null, fontTestDirectory) == vivi
+        && BundledFonts.Exists(BundledFonts.IX, null, fontTestDirectory),
+        "VII prefers medium Optima; IX selects personal Vivi");
 }
 finally
 {
@@ -277,12 +295,16 @@ Check(classicBounceNumber.VerticalOffset(0f, 1.0f) == 0f
     && classicBounceNumber.Frame(0.15f, 1.0f).Text == null
     && classicBounceNumber.Frame(0.15f, 1.0f).Scale == 1f,
     "Classic bouncing numbers hop once, stay the same size, and return to the anchor");
-Check(CombatStylePresets.Choices.Length == 2
-    && CombatStylePresets.Choices.Select(p => p.FontId).Distinct().Count() == 2
+Check(CombatStylePresets.Choices.Length == 5
+    && CombatStylePresets.Choices.Select(p => p.FontId).Distinct().Count() == 5
     && CombatStylePresets.Choices.All(p => BundledFonts.DisplayName(p.FontId) != null)
     && CombatStylePresets.Choices.Any(p => p.FontId == BundledFonts.VI && p.Animation == DamageNumberAnimation.SingleBounce && p.Placement == DamageTextPlacement.FollowEnemy)
     && CombatStylePresets.Choices.Any(p => p.FontId == BundledFonts.XIII && p.Animation == DamageNumberAnimation.CountUp && p.Placement == DamageTextPlacement.FollowEnemy),
-    "Only VI single-bounce and XIII count-up presets are offered with matching fonts");
+    "VI and XIII preserve their previous presets");
+Check(CombatStylePresets.Choices.Any(p => p.FontId == BundledFonts.VII && p.Animation == DamageNumberAnimation.ImpactPop && p.Placement == DamageTextPlacement.ImpactPosition)
+    && CombatStylePresets.Choices.Any(p => p.FontId == BundledFonts.VIII && p.Animation == DamageNumberAnimation.SingleBounce && p.Placement == DamageTextPlacement.FollowEnemy)
+    && CombatStylePresets.Choices.Any(p => p.FontId == BundledFonts.IX && p.Animation == DamageNumberAnimation.SingleBounce && p.Placement == DamageTextPlacement.FollowEnemy),
+    "VII uses stationary impact growth/fade; VIII and IX use a single bounce");
 Check(DamageTextMotion.FreeSlot(0) == 0 && DamageTextMotion.FreeSlot(0b00000101) == 1
     && DamageTextMotion.FreeSlot(0xff) == -1, "Floating text uses a bounded independent slot pool");
 Check(DamageTextMotion.Offset(0, 26, 1, 0) != DamageTextMotion.Offset(1, 26, 1, 0)

@@ -72,7 +72,7 @@ jobs:
           foreach ($required in @('ToucanTallyExtended.dll', 'LICENSE', 'AI_DISCLOSURE.md', 'SOURCE.txt')) {
             if (!(Test-Path "$env:RUNNER_TEMP/package-check/$required" -PathType Leaf)) { throw "Missing packaged file: $required" }
           }
-          foreach ($fontFile in @('FinalFantasy36-Regular.ttf', 'FinalFantasy36-CC-BY.txt', 'ChakraPetch-BoldItalic.ttf', 'ChakraPetch-OFL.txt')) {
+          foreach ($fontFile in @('FinalFantasy36-Regular.ttf', 'FinalFantasy36-CC-BY.txt', 'FF8.ttf', 'FF8-APACHE.txt', 'ChakraPetch-BoldItalic.ttf', 'ChakraPetch-OFL.txt')) {
             $sourceFont = "ToucanTally/Fonts/Bundled/$fontFile"
             $packagedFont = "$env:RUNNER_TEMP/package-check/Fonts/Bundled/$fontFile"
             if (!(Test-Path $packagedFont -PathType Leaf)) { throw "Missing bundled font file: $fontFile" }
