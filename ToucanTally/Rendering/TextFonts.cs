@@ -71,11 +71,14 @@ internal readonly struct TextFonts
     /// <summary>Draws the outline copies first, then the text itself on top.</summary>
     public void Draw(ImDrawListPtr drawList, string text, float size, Vector2 position, uint color, ReadOnlySpan<Vector2> outlineOffsets, uint outlineColor)
     {
+        // ImGui independently truncates AddText origins. Snap the shared origin
+        // and each relative offset so the fill, outline and glow move together.
+        position = TextPixelAlignment.Origin(position);
         if (!NeedsFallback(text))
         {
             foreach (var offset in outlineOffsets)
             {
-                drawList.AddText(primary, size, position + offset, outlineColor, text);
+                drawList.AddText(primary, size, position + TextPixelAlignment.Offset(offset), outlineColor, text);
             }
 
             drawList.AddText(primary, size, position, color, text);
@@ -88,7 +91,7 @@ internal readonly struct TextFonts
         var baselineShift = BaselineShift(size);
         foreach (var offset in outlineOffsets)
         {
-            DrawRuns(drawList, text, used, size, baselineShift, position + offset, outlineColor);
+            DrawRuns(drawList, text, used, size, baselineShift, position + TextPixelAlignment.Offset(offset), outlineColor);
         }
 
         DrawRuns(drawList, text, used, size, baselineShift, position, color);
@@ -134,7 +137,7 @@ internal readonly struct TextFonts
     {
         foreach (var run in runs)
         {
-            drawList.AddText(run.IsFallback ? fallback : primary, size, position + new Vector2(run.X, run.IsFallback ? baselineShift : 0f), color, text.AsSpan(run.Start, run.Length));
+            drawList.AddText(run.IsFallback ? fallback : primary, size, position + TextPixelAlignment.Origin(new Vector2(run.X, run.IsFallback ? baselineShift : 0f)), color, text.AsSpan(run.Start, run.Length));
         }
     }
 

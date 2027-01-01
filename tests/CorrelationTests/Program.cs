@@ -329,6 +329,29 @@ Check(MathF.Abs(HitTextScale.Resolve(null, 40f, HitPercent(Modifier.Crit)) - 46f
     && MathF.Abs(HitTextScale.Resolve(20, 40f, HitPercent(Modifier.CritDirectHit)) - 25f) < 0.001f
     && HitTextScale.Resolve(null, 26f, 100) == 26f,
     "Scale applies after normal/sticky font or explicit event override is resolved");
+// Text is emitted through separate ImGui AddText calls. Truncating their fractional
+// origins independently can change the relative displacement while the fill moves.
+var outlineVector = new System.Numerics.Vector2(2.6f, -2.6f);
+var snappedOutline = TextPixelAlignment.Offset(outlineVector);
+Check(snappedOutline == new System.Numerics.Vector2(3f, -3f)
+    && TextPixelAlignment.Offset(-outlineVector) == -snappedOutline,
+    "Pixel-aligned outline offsets are symmetric");
+var oldDisplacements = new System.Collections.Generic.HashSet<float>();
+System.Numerics.Vector2 ImGuiTextOrigin(System.Numerics.Vector2 point) =>
+    new(MathF.Truncate(point.X), MathF.Truncate(point.Y));
+for (var step = 0; step < 40; step++)
+{
+    var moving = new System.Numerics.Vector2(20.1f + step * 0.31f, 50.2f - step * 0.27f);
+    var origin = TextPixelAlignment.Origin(moving);
+    var run = TextPixelAlignment.Origin(new System.Numerics.Vector2(7.6f, -1.3f));
+    oldDisplacements.Add((ImGuiTextOrigin(moving + outlineVector) - ImGuiTextOrigin(moving)).X);
+    Check(ImGuiTextOrigin(origin + snappedOutline) - ImGuiTextOrigin(origin) == snappedOutline
+        && ImGuiTextOrigin(origin + snappedOutline + run) - ImGuiTextOrigin(origin + run) == snappedOutline,
+        "Moving main and fallback glyphs keep the same outline displacement");
+    Check(MathF.Abs(origin.X - moving.X) <= 0.5f && MathF.Abs(origin.Y - moving.Y) <= 0.5f,
+        "Pixel alignment moves the fill by at most half a pixel per axis");
+}
+Check(oldDisplacements.Count > 1, "Independent fractional text origins reproduce the old outline jitter");
 var scaledCritHeight = HitTextScale.Resolve(null, 20f, HitPercent(Modifier.Crit));
 Check(StaticSlotLayout.Find(new[] { new StaticSlot(24f, 20f) }, 100f, scaledCritHeight, 4f,
     false, true, 0, true, 24f, 20f, 24f) == 48f,

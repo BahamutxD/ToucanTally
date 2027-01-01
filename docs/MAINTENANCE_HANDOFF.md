@@ -134,6 +134,10 @@ The maintainer reported artifacts with Silver and asked to remove all provisiona
 
 Maintainer supplied Vivi (IX) and Optima (VII), and linked the Apache-2.0 rustyworks/my-programming-font repository (VIII). FF8.ttf is bundled unchanged with upstream Apache license and attribution at the pinned revision; the three font binaries were checked for common combat glyph coverage. Vivi's license prohibits redistribution; the Optima archive has no redistribution grant. Both are supported as personal file presets only, with persistent local tokens and an explicit missing-file hint. The renderer caches local path checks for two seconds and uses the configured game font until the specified file appears. VII uses stationary grow/fade at impact, VIII and IX a single recipient-anchored bounce; thin outlines are used pending in-game feedback. VI/XIII and generic settings remain unchanged. No Pixel Remaster or XV preset was restored. Compile/package/live validation pending.
 
+### Moving text outline stability (1.4.2.26)
+
+Maintainer reports subtle shaking as text moves, especially larger critical/direct-hit text. ImGui truncates each AddText origin independently; fractional outline offsets and moving fractional positions can change the apparent outline displacement by one pixel. Align the shared text origin and independently round relative outline/glow offsets symmetrically before drawing; fallback glyph runs use stable relative pixel origins too. The motion path, critical percentages, number animation, atlas sizes, symbols and width calculations are unchanged. Regression checks cover symmetric offsets and stable relative displacement over fractional motion. This addresses a plausible visual cause, not a confirmed gameplay diagnosis; compile and in-game validation pending. Existing font files are untouched.
+
 ### Static free-slot margin
 
 Reported repeatedly even after .7. The previous rule counted extra empty rows and scaled the distance using each incoming text height. Large crits/two-line heals exaggerated the margin; expired rows in the other stream could block placement; backfilling the clear run could starve restart.
