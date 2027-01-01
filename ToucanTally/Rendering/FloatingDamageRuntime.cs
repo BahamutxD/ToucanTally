@@ -22,18 +22,32 @@ internal sealed class FloatingDamageRuntime
         public required int Slot { get; init; }
         public required float Lifetime { get; init; }
         public Vector3 Anchor;
+        public FloatingScreenAnchor Projection;
         public float Elapsed;
     }
 
     private readonly List<Line> lines = new(DamageTextMotion.MaxActive);
-    // One object lookup per followed actor per frame. Never retain object wrappers across frames.
-    private readonly Dictionary<ulong, Vector3?> frameAnchors = new();
+    // One lookup, projection and stabilized screen position per followed recipient per frame.
+    // Key by both IDs; never retain an actor wrapper or reuse a different recipient's filter.
+    private sealed class RecipientAnchor
+    {
+        public Vector3 World;
+        public FloatingScreenAnchor Projection;
+        public Vector2 Screen;
+        public bool Visible;
+        public long Frame;
+    }
+
+    private readonly Dictionary<(ulong ObjectId, uint EntityId), RecipientAnchor> recipientAnchors = new();
+    private readonly List<(ulong ObjectId, uint EntityId)> staleAnchors = new();
+    private long frameNumber;
     public int ActiveCount => lines.Count;
 
     public void Clear()
     {
         lines.Clear();
-        frameAnchors.Clear();
+        recipientAnchors.Clear();
+        staleAnchors.Clear();
     }
 
     private static Vector3 Anchor(IGameObject actor)
@@ -104,8 +118,13 @@ internal sealed class FloatingDamageRuntime
     public void Draw(Configuration configuration, FontService fonts, ImDrawListPtr drawList,
         Vector2 viewportPos, Vector2 viewportSize, float deltaSeconds, bool previewMode)
     {
-        if (lines.Count == 0) return;
-        frameAnchors.Clear();
+        if (lines.Count == 0)
+        {
+            recipientAnchors.Clear();
+            return;
+        }
+
+        frameNumber++;
         var kept = 0;
         for (var i = 0; i < lines.Count; i++)
         {
@@ -126,17 +145,19 @@ internal sealed class FloatingDamageRuntime
             {
                 if (line.Follow)
                 {
-                    if (!frameAnchors.TryGetValue(line.ObjectId, out var updated))
-                    {
-                        var actor = Plugin.ObjectTable.SearchById(line.ObjectId);
-                        updated = actor != null && actor.IsValid() && actor.EntityId == line.EntityId ? Anchor(actor) : null;
-                        frameAnchors[line.ObjectId] = updated;
-                    }
-                    // If the actor disappears, finish at the last known world position;
-                    // never attach to the current target or another object sharing an entity ID.
-                    if (updated is { } known) line.Anchor = known;
+                    if (!TryFollow(line, deltaSeconds, out screen)) continue;
                 }
-                if (!Project(line.Anchor, out screen)) continue;
+                else
+                {
+                    // Fixed world impact still needs to project with the camera, but
+                    // each impact retains its own anchor rather than following an actor.
+                    if (!Project(line.Anchor, out var projected))
+                    {
+                        line.Projection.Reset();
+                        continue;
+                    }
+                    screen = line.Projection.Update(projected, deltaSeconds);
+                }
             }
 
             var style = line.Content.Sticky ? area.Sticky : area.Normal;
@@ -159,6 +180,42 @@ internal sealed class FloatingDamageRuntime
                 outline, fonts, drawList, screen, offset.X, 0f, offset.Y - drawSize / 2f, alpha, glow, number, overhealText);
         }
         if (kept < lines.Count) lines.RemoveRange(kept, lines.Count - kept);
+
+        // Only retain filters used by a live line this frame. Bounded by active recipients.
+        staleAnchors.Clear();
+        foreach (var pair in recipientAnchors)
+            if (pair.Value.Frame != frameNumber) staleAnchors.Add(pair.Key);
+        foreach (var key in staleAnchors)
+            recipientAnchors.Remove(key);
+        staleAnchors.Clear();
+    }
+
+    private bool TryFollow(Line line, float deltaSeconds, out Vector2 screen)
+    {
+        var key = (line.ObjectId, line.EntityId);
+        if (!recipientAnchors.TryGetValue(key, out var track))
+        {
+            track = new RecipientAnchor { World = line.Anchor };
+            recipientAnchors.Add(key, track);
+        }
+
+        if (track.Frame != frameNumber)
+        {
+            track.Frame = frameNumber;
+            var actor = Plugin.ObjectTable.SearchById(line.ObjectId);
+            // If the actor disappears, keep the last known position; never use another target.
+            if (actor != null && actor.IsValid() && actor.EntityId == line.EntityId)
+                track.World = Anchor(actor);
+            track.Visible = Project(track.World, out var projected);
+            if (track.Visible)
+                track.Screen = track.Projection.Update(projected, deltaSeconds);
+            else
+                track.Projection.Reset(); // re-entry starts at the new visible position
+        }
+
+        line.Anchor = track.World;
+        screen = track.Screen;
+        return track.Visible;
     }
 
     private static ScrollAreaConfig? FindArea(Configuration configuration, Guid id)

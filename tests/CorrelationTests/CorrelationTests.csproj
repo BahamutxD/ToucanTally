@@ -46,6 +46,7 @@
     <Compile Include="../../ToucanTally/NumberFormat.cs" Link="NumberFormat.cs" />
     <Compile Include="../../ToucanTally/Rendering/TextRunSplitter.cs" Link="TextRunSplitter.cs" />
     <Compile Include="../../ToucanTally/Rendering/TextPixelAlignment.cs" Link="TextPixelAlignment.cs" />
+    <Compile Include="../../ToucanTally/Rendering/FloatingScreenAnchor.cs" Link="FloatingScreenAnchor.cs" />
     <Compile Include="../../ToucanTally/Rendering/OverlayProfile.cs" Link="OverlayProfile.cs" />
   </ItemGroup>
 </Project>

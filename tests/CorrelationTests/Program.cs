@@ -288,6 +288,34 @@ Check(CombatStylePresets.Choices.Count(p => p.UsesGameFont) == 1
         && p.UsesGameFont && p.Placement == DamageTextPlacement.ScrollAreas
         && p.Animation == DamageNumberAnimation.Instant && !p.ThickOutline),
     "XIV restores the normal game font, thin outline, scroll areas and instant combat numbers");
+// Floating anchors stabilize projected jitter independently of animation offsets.
+var anchorFilter = new FloatingScreenAnchor();
+var anchorStart = new System.Numerics.Vector2(320.25f, 190.25f);
+Check(anchorFilter.Update(anchorStart, 1f / 60f) == anchorStart, "Floating text starts exactly at its projected anchor");
+for (var sample = 0; sample < 120; sample++)
+{
+    var sign = sample % 2 == 0 ? 1f : -1f;
+    var noisy = anchorStart + new System.Numerics.Vector2(sign * 0.90f, -sign * 0.60f);
+    Check(anchorFilter.Update(noisy, 1f / 60f) == anchorStart, "Small projection noise does not shake floating text");
+}
+var smallMove = anchorStart + new System.Numerics.Vector2(4f, 0f);
+var filteredMove = anchorFilter.Update(smallMove, 1f / 60f);
+Check(filteredMove.X > anchorStart.X && filteredMove.X < smallMove.X && filteredMove.Y == anchorStart.Y,
+    "Small actor movement is smoothed without overshoot");
+var fastMove = anchorStart + new System.Numerics.Vector2(25f, 0f);
+var fastFiltered = anchorFilter.Update(fastMove, 1f / 60f);
+Check(fastMove.X - fastFiltered.X < 8f, "Fast camera/actor motion catches up quickly");
+var cameraCut = anchorStart + new System.Numerics.Vector2(200f, -80f);
+Check(anchorFilter.Update(cameraCut, 1f / 60f) == cameraCut, "Camera cuts do not drag floating text across the screen");
+anchorFilter.Reset();
+Check(anchorFilter.Update(anchorStart, 1f / 60f) == anchorStart, "Returning on-screen resets the filter");
+Check(anchorFilter.Update(smallMove, 0.2f) == smallMove, "Long frame gaps snap directly to the new anchor");
+var bounceAnchor = new FloatingScreenAnchor();
+var bounce = new DamageNumber(1000, ToucanTally.NumberFormat.Full, DamageNumberAnimation.SingleBounce, 0.4f);
+var bouncePeak = bounceAnchor.Update(anchorStart, 1f / 60f).Y + 36f * bounce.VerticalOffset(0.15f, 1.0f);
+var bounceEnd = bounceAnchor.Update(anchorStart, 1f / 60f).Y + 36f * bounce.VerticalOffset(0.30f, 1.0f);
+Check(bouncePeak < anchorStart.Y - 25f && bounceEnd == anchorStart.Y,
+    "Anchor filtering never delays the intentional single bounce");
 Check(DamageTextMotion.FreeSlot(0) == 0 && DamageTextMotion.FreeSlot(0b00000101) == 1
     && DamageTextMotion.FreeSlot(0xff) == -1, "Floating text uses a bounded independent slot pool");
 Check(DamageTextMotion.Offset(0, 26, 1, 0) != DamageTextMotion.Offset(1, 26, 1, 0)
