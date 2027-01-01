@@ -8,20 +8,28 @@ internal readonly record struct BundledFont(string Id, string Label, string File
 /// <summary>Stable saved IDs resolve against the installed plugin, not a version-specific path.</summary>
 internal static class BundledFonts
 {
+    internal const string VI = "bundled:final-fantasy-36";
+    internal const string XIII = "bundled:chakra-petch-bold-italic";
+
     internal static readonly BundledFont[] Choices =
     [
-        new("bundled:silver-latin", "FF Pixel Remaster-inspired (Silver, Latin subset)", "Silver-Latin.ttf"),
-        new("bundled:silkscreen-bold", "FFVI-inspired (Silkscreen Bold)", "Silkscreen-Bold.ttf"),
-        new("bundled:jersey15", "FFVIII-inspired (Jersey 15)", "Jersey15-Regular.ttf"),
-        new("bundled:jersey20", "FFIX-inspired (Jersey 20)", "Jersey20-Regular.ttf"),
-        new("bundled:barlow-regular", "FFXV-inspired (Barlow Regular)", "Barlow-Regular.ttf"),
-        new("bundled:chakra-petch-bold-italic", "FFXIII-inspired (Chakra Petch Bold Italic)", "ChakraPetch-BoldItalic.ttf"),
-        new("bundled:orbitron-bold", "Orbitron Bold (upright geometric)", "Orbitron-Bold.ttf"),
-        new("bundled:barlow-medium", "FFVII Remake / Rebirth-inspired (Barlow Medium)", "Barlow-Medium.ttf"),
+        new(VI, "FFVI-inspired (Final Fantasy 3/6 Font)", "FinalFantasy36-Regular.ttf"),
+        new(XIII, "FFXIII-inspired (Chakra Petch Bold Italic)", "ChakraPetch-BoldItalic.ttf"),
     ];
+
+    // Keep an existing VI selection working after replacing its trial font.
+    // Retired trials fall back to the configured game font, not a missing file.
+    public static string NormalizeSelection(string value) => value switch
+    {
+        "bundled:silkscreen-bold" => VI,
+        "bundled:silver-latin" or "bundled:jersey15" or "bundled:jersey20"
+            or "bundled:barlow-regular" or "bundled:barlow-medium" or "bundled:orbitron-bold" => string.Empty,
+        _ => value,
+    };
 
     public static string? DisplayName(string value)
     {
+        value = NormalizeSelection(value);
         foreach (var font in Choices)
             if (string.Equals(value, font.Id, StringComparison.Ordinal)) return font.Label;
         return null;
@@ -31,6 +39,7 @@ internal static class BundledFonts
 
     public static string Resolve(string value, string? assemblyDirectory)
     {
+        value = NormalizeSelection(value);
         foreach (var font in Choices)
             if (string.Equals(value, font.Id, StringComparison.Ordinal))
                 return string.IsNullOrEmpty(assemblyDirectory)

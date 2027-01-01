@@ -1,0 +1,11 @@
+Final Fantasy 3/6 Font Regular, version 1.0
+Copyright Veylon 2010 (as stated in the supplied TTF).
+Published on FontStruct: https://fontstruct.com/fontstructions/show/324181/final_fantasy_3_6_font
+The uploader describes adding accented characters, Greek letters and symbols to a pre-existing font.
+
+The supplied TTF declares Creative Commons Attribution 3.0:
+https://creativecommons.org/licenses/by/3.0/
+Full license: https://creativecommons.org/licenses/by/3.0/legalcode
+
+Font bytes unmodified; only the filename was changed for packaging.
+FontStruct is a trademark of FSI FontShop International GmbH.

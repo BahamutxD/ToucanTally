@@ -411,8 +411,8 @@ internal sealed class ConfigWindow : Window
         {
             DamageNumberAnimation.Instant => "Instant",
             DamageNumberAnimation.CountUp => "Count-up (FFXIII-inspired)",
-            DamageNumberAnimation.ImpactPop => "Stationary grow & fade (FFVII / FFXV-inspired)",
-            DamageNumberAnimation.SingleBounce => "Single bounce (FFVI / FFVIII / FFIX-inspired)",
+            DamageNumberAnimation.ImpactPop => "Stationary grow & fade",
+            DamageNumberAnimation.SingleBounce => "Single bounce (FFVI-inspired)",
             _ => value.ToString(),
         });
 

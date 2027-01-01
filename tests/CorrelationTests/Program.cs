@@ -163,19 +163,27 @@ Check(ComposeLabel(estimatedDamage, true).SequenceEqual(ComposeLabel(estimatedDa
     "Hiding healing symbols never suppresses damage estimate markers");
 
 // Bundled font choices survive versioned plugin installation directories.
-Check(BundledFonts.DisplayName("bundled:orbitron-bold") != null && BundledFonts.DisplayName("bundled:barlow-medium") != null
-    && BundledFonts.DisplayName("bundled:chakra-petch-bold-italic") != null,
-    "All packaged font identifiers resolve to readable labels");
-Check(BundledFonts.Resolve("bundled:chakra-petch-bold-italic", "v2") == System.IO.Path.Combine("v2", "Fonts", "Bundled", "ChakraPetch-BoldItalic.ttf"),
+Check(BundledFonts.Choices.Length == 2 && BundledFonts.DisplayName(BundledFonts.VI) != null
+    && BundledFonts.DisplayName(BundledFonts.XIII) != null,
+    "Only VI and XIII font alternatives remain selectable");
+Check(BundledFonts.Resolve(BundledFonts.XIII, "v2") == System.IO.Path.Combine("v2", "Fonts", "Bundled", "ChakraPetch-BoldItalic.ttf"),
     "XIII-inspired italic face resolves relative to the installed assembly");
-Check(BundledFonts.Resolve("bundled:orbitron-bold", "v1") == System.IO.Path.Combine("v1", "Fonts", "Bundled", "Orbitron-Bold.ttf"),
-    "Orbitron resolves relative to the installed assembly");
-Check(BundledFonts.Resolve("bundled:orbitron-bold", "v2") == System.IO.Path.Combine("v2", "Fonts", "Bundled", "Orbitron-Bold.ttf"),
-    "Font identifiers survive installation upgrades");
-Check(BundledFonts.Resolve("bundled:barlow-medium", "v2") == System.IO.Path.Combine("v2", "Fonts", "Bundled", "Barlow-Medium.ttf"),
-    "Barlow resolves relative to the installed assembly");
-Check(BundledFonts.Resolve("myfont.ttf", "v2") == "myfont.ttf", "Existing custom font paths are preserved");
-Check(string.IsNullOrEmpty(BundledFonts.Resolve("bundled:orbitron-bold", null)), "Missing assembly directory safely falls back");
+Check(BundledFonts.Resolve(BundledFonts.VI, "v1") == System.IO.Path.Combine("v1", "Fonts", "Bundled", "FinalFantasy36-Regular.ttf")
+    && BundledFonts.Resolve(BundledFonts.VI, "v2") == System.IO.Path.Combine("v2", "Fonts", "Bundled", "FinalFantasy36-Regular.ttf"),
+    "VI font identifiers survive installation upgrades");
+Check(BundledFonts.NormalizeSelection("bundled:silkscreen-bold") == BundledFonts.VI
+    && BundledFonts.Resolve("bundled:silkscreen-bold", "v2") == BundledFonts.Resolve(BundledFonts.VI, "v2"),
+    "Existing VI selections use the replacement font");
+foreach (var retired in new[] { "bundled:silver-latin", "bundled:jersey15", "bundled:jersey20",
+    "bundled:barlow-regular", "bundled:barlow-medium", "bundled:orbitron-bold" })
+{
+    Check(BundledFonts.NormalizeSelection(retired) == string.Empty
+        && BundledFonts.Resolve(retired, "v2") == string.Empty
+        && BundledFonts.DisplayName(retired) == null, "Removed font falls back to the game font: " + retired);
+}
+Check(BundledFonts.NormalizeSelection("myfont.ttf") == "myfont.ttf"
+    && BundledFonts.Resolve("myfont.ttf", "v2") == "myfont.ttf", "Existing custom font paths are preserved");
+Check(string.IsNullOrEmpty(BundledFonts.Resolve(BundledFonts.VI, null)), "Missing assembly directory safely falls back");
 
 // The text box validates the exact same resolved path as the renderer.
 var fontTestDirectory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), System.Guid.NewGuid().ToString("N"));
@@ -269,15 +277,12 @@ Check(classicBounceNumber.VerticalOffset(0f, 1.0f) == 0f
     && classicBounceNumber.Frame(0.15f, 1.0f).Text == null
     && classicBounceNumber.Frame(0.15f, 1.0f).Scale == 1f,
     "Classic bouncing numbers hop once, stay the same size, and return to the anchor");
-Check(CombatStylePresets.Choices.Length == 7
-    && CombatStylePresets.Choices.Select(p => p.FontId).Distinct().Count() == 7
+Check(CombatStylePresets.Choices.Length == 2
+    && CombatStylePresets.Choices.Select(p => p.FontId).Distinct().Count() == 2
     && CombatStylePresets.Choices.All(p => BundledFonts.DisplayName(p.FontId) != null)
-    && CombatStylePresets.Choices.Count(p => p.Animation == DamageNumberAnimation.SingleBounce) == 4
-    && CombatStylePresets.Choices.Count(p => p.Animation == DamageNumberAnimation.ImpactPop && p.Placement == DamageTextPlacement.ImpactPosition) == 2,
-    "Game presets have independently selectable bundled fonts and appropriate motion");
-Check(BundledFonts.Resolve("bundled:silver-latin", "v2") == System.IO.Path.Combine("v2", "Fonts", "Bundled", "Silver-Latin.ttf")
-    && CombatStylePresets.Choices.Any(p => p.FontId == "bundled:silver-latin" && p.Animation == DamageNumberAnimation.SingleBounce),
-    "Pixel Remaster-inspired preset resolves Silver Latin with a single bounce");
+    && CombatStylePresets.Choices.Any(p => p.FontId == BundledFonts.VI && p.Animation == DamageNumberAnimation.SingleBounce && p.Placement == DamageTextPlacement.FollowEnemy)
+    && CombatStylePresets.Choices.Any(p => p.FontId == BundledFonts.XIII && p.Animation == DamageNumberAnimation.CountUp && p.Placement == DamageTextPlacement.FollowEnemy),
+    "Only VI single-bounce and XIII count-up presets are offered with matching fonts");
 Check(DamageTextMotion.FreeSlot(0) == 0 && DamageTextMotion.FreeSlot(0b00000101) == 1
     && DamageTextMotion.FreeSlot(0xff) == -1, "Floating text uses a bounded independent slot pool");
 Check(DamageTextMotion.Offset(0, 26, 1, 0) != DamageTextMotion.Offset(1, 26, 1, 0)

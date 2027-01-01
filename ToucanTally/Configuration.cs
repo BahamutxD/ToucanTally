@@ -282,6 +282,13 @@ public class Configuration : IPluginConfiguration
             });
         }
 
+        Master.CustomFont = BundledFonts.NormalizeSelection(Master.CustomFont);
+        foreach (var area in Areas)
+        {
+            area.Normal.CustomFont = BundledFonts.NormalizeSelection(area.Normal.CustomFont);
+            area.Sticky.CustomFont = BundledFonts.NormalizeSelection(area.Sticky.CustomFont);
+        }
+
         var outgoing = Areas[0].Id;
         var incoming = Areas.Count > 1 ? Areas[1].Id : outgoing;
         var notifications = Areas.Count > 2 ? Areas[2].Id : outgoing;
